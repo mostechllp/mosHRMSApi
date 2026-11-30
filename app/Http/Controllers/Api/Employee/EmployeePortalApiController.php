@@ -26,6 +26,99 @@ use Illuminate\Http\JsonResponse;
 class EmployeePortalApiController extends ApiController
 {
     /**
+     * Evaluate active leave sessions for today and whether punch-in / late rules apply right now.
+     * Sessions: Morning 09:00-13:00 | Lunch 13:00-14:00 | Afternoon 14:00-18:00
+     */
+    private function resolveTodayLeaveState(int $employeeId, string $today, Carbon $now): array
+    {
+        $leaves = LeaveRequest::where('employee_id', $employeeId)
+            ->whereDate('start_date', '<=', $today)
+            ->whereDate('end_date', '>=', $today)
+            ->whereIn('status', ['approved', 'pending'])
+            ->get();
+
+        if ($leaves->isEmpty()) {
+            return [
+                'is_blocked_by_leave' => false,
+                'leave_session' => null,
+                'exempt_from_late' => false,
+            ];
+        }
+
+        $targetDate = Carbon::parse($today);
+        $occupied = [];
+
+        foreach ($leaves as $leave) {
+            $startDate = Carbon::parse($leave->start_date);
+            $endDate = Carbon::parse($leave->end_date);
+            $s1 = $leave->session1;
+            $s2 = $leave->session2;
+
+            if ($startDate->isSameDay($endDate)) {
+                if ((empty($s1) && empty($s2)) || ($s1 === 'morning' && $s2 === 'afternoon')) {
+                    $occupied[] = 'morning';
+                    $occupied[] = 'afternoon';
+                } elseif ($s1 === 'morning' || $s2 === 'morning') {
+                    $occupied[] = 'morning';
+                } elseif ($s1 === 'afternoon' || $s2 === 'afternoon') {
+                    $occupied[] = 'afternoon';
+                } else {
+                    $occupied[] = 'morning';
+                    $occupied[] = 'afternoon';
+                }
+            } else {
+                if ($targetDate->isSameDay($startDate)) {
+                    if ($s1 === 'afternoon') {
+                        $occupied[] = 'afternoon';
+                    } else {
+                        $occupied[] = 'morning';
+                        $occupied[] = 'afternoon';
+                    }
+                } elseif ($targetDate->isSameDay($endDate)) {
+                    if ($s2 === 'morning') {
+                        $occupied[] = 'morning';
+                    } else {
+                        $occupied[] = 'morning';
+                        $occupied[] = 'afternoon';
+                    }
+                } else {
+                    $occupied[] = 'morning';
+                    $occupied[] = 'afternoon';
+                }
+            }
+        }
+
+        $occupied = array_values(array_unique($occupied));
+        $hasMorningLeave = in_array('morning', $occupied, true);
+        $hasAfternoonLeave = in_array('afternoon', $occupied, true);
+        $currentTime = $now->format('H:i:s');
+
+        if ($hasMorningLeave && $hasAfternoonLeave) {
+            return [
+                'is_blocked_by_leave' => true,
+                'leave_session' => 'full_day',
+                'exempt_from_late' => true,
+            ];
+        }
+
+        if ($hasMorningLeave) {
+            // Morning leave (09:00-13:00 + 13:00-14:00 lunch): allow punch-in in afternoon (>= 14:00) without HR approval
+            return [
+                'is_blocked_by_leave' => $currentTime < '14:00:00',
+                'leave_session' => 'morning',
+                'exempt_from_late' => true,
+            ];
+        }
+
+        // Afternoon leave (14:00-18:00): allow punch-in in morning (< 13:00) with standard 10:00 AM late cutoff
+        return [
+            'is_blocked_by_leave' => $currentTime >= '13:00:00',
+            'leave_session' => 'afternoon',
+            'exempt_from_late' => false,
+        ];
+    }
+
+    /**
      * Format a stored datetime string (saved in the shift's timezone) into the target display timezone.
      */
     private function formatStoredTime(?string $value, ?string $storedTz, string $displayTz, string $format = 'h:i A'): string
@@ -63,12 +156,15 @@ class EmployeePortalApiController extends ApiController
         $reqTz = $request->timezone ?: $request->header('X-Timezone');
         if ($reqTz) {
             try {
-                $today = Carbon::now($reqTz)->toDateString();
+                $dashNow = Carbon::now($reqTz);
+                $today = $dashNow->toDateString();
             } catch (\Throwable $e) {
                 $reqTz = null;
-                $today = Carbon::today()->toDateString();
+                $dashNow = Carbon::now();
+                $today = $dashNow->toDateString();
             }
         } else {
+            $dashNow = Carbon::now('Asia/Dubai');
             $today = Carbon::today()->toDateString();
         }
 
@@ -87,14 +183,11 @@ class EmployeePortalApiController extends ApiController
         $hasLeaveToday = false;
 
         if ($user->employee) {
-            $hasLeaveToday = LeaveRequest::where('employee_id', $user->employee->id)
-                ->whereDate('start_date', '<=', $today)
-                ->whereDate('end_date', '>=', $today)
-                ->whereIn('status', ['approved', 'pending'])
-                ->exists();
+            $leaveState = $this->resolveTodayLeaveState($user->employee->id, $today, $dashNow);
+            $hasLeaveToday = !$attendance && $leaveState['is_blocked_by_leave'];
 
             if ($hasLeaveToday) {
-                // If leave applied for today, punch-in is blocked and timer does not run
+                // Blocked by active leave for current session
                 $showTimer = false;
                 $approvalStatus = null;
             } else {
@@ -610,16 +703,14 @@ class EmployeePortalApiController extends ApiController
         $cutoffDateTime = Carbon::createFromFormat('Y-m-d H:i:s', "{$today} {$lateCutoffTime}", $tz);
         $isPastCutoff = $now->greaterThan($cutoffDateTime);
 
-        // Check if employee applied for leave today (pending or approved)
-        $hasLeaveToday = LeaveRequest::where('employee_id', $employee->id)
-            ->whereDate('start_date', '<=', $today)
-            ->whereDate('end_date', '>=', $today)
-            ->whereIn('status', ['approved', 'pending'])
-            ->exists();
+        // Evaluate session-aware leave status for today
+        $leaveState = $this->resolveTodayLeaveState($employee->id, $today, $now);
 
         $attendance = AttendanceLog::where('userid', $user->id)
             ->whereDate('log_date', $today)
             ->first();
+
+        $hasLeaveToday = !$attendance && $leaveState['is_blocked_by_leave'];
 
         $lateRequest = AttendanceRequest::where('employee_id', $employee->id)
             ->where('request_date', $today)
@@ -642,7 +733,7 @@ class EmployeePortalApiController extends ApiController
                 $showTimer = true;
             }
         } else {
-            // Not yet punched in: if on leave, cannot punch in
+            // Not yet punched in: if blocked by leave for this session, cannot punch in
             $canPunchIn = !$hasLeaveToday;
             $showTimer = false;
             $approvalStatus = null;
@@ -657,7 +748,9 @@ class EmployeePortalApiController extends ApiController
             'raw_punch_in'     => ($attendance && $attendance->punch_in) ? $this->formatStoredTime($attendance->punch_in, $storedTz, $tz, 'Y-m-d H:i:s') : null,
             'current_time'     => $now->format('h:i A'),
             'cutoff_time'      => '10:00 AM',
-            'is_late'          => $isPastCutoff,
+            'is_late'          => ($hasLeaveToday || $leaveState['exempt_from_late']) ? false : $isPastCutoff,
+            'exempt_from_late' => (bool) $leaveState['exempt_from_late'],
+            'leave_session'    => $leaveState['leave_session'],
             'has_leave_today'  => $hasLeaveToday,
             'can_punch_in'     => $canPunchIn,
             'show_timer'       => $showTimer,
@@ -717,22 +810,18 @@ class EmployeePortalApiController extends ApiController
             return $this->error('Already punched in today.', 400);
         }
 
-        // Check if employee applied for leave today (pending or approved)
-        $hasLeaveToday = LeaveRequest::where('employee_id', $employee->id)
-            ->whereDate('start_date', '<=', $today)
-            ->whereDate('end_date', '>=', $today)
-            ->whereIn('status', ['approved', 'pending'])
-            ->exists();
+        // Evaluate session-aware leave status for today
+        $leaveState = $this->resolveTodayLeaveState($employee->id, $today, $now);
 
-        // If employee applied for leave today, punch-in is NOT permitted
-        if ($hasLeaveToday) {
-            return $this->error('You have applied for leave today. Punch-in is not permitted.', 403);
+        // If employee has leave for the current session (or full day), punch-in is NOT permitted
+        if ($leaveState['is_blocked_by_leave']) {
+            return $this->error('You have applied for leave for this session. Punch-in is not permitted.', 403);
         }
 
-        // Strictly 10:00:00 (10:00 AM) cutoff for all locations
+        // Strictly 10:00:00 (10:00 AM) cutoff for working morning sessions; exempt when punching in afternoon after morning leave
         $lateCutoffTime = '10:00:00';
         $cutoffDateTime = Carbon::createFromFormat('Y-m-d H:i:s', "{$today} {$lateCutoffTime}", $tz);
-        $isLate = $now->greaterThan($cutoffDateTime);
+        $isLate = $leaveState['exempt_from_late'] ? false : $now->greaterThan($cutoffDateTime);
 
         if ($isLate) {
             $reason = $request->input('reason') ?? $request->input('late_reason');

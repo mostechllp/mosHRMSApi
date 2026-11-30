@@ -15,7 +15,9 @@ use App\Http\Controllers\Api\Admin\DashboardApiController;
 use App\Http\Controllers\Api\Admin\PartyApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ContactPersonApiController;
 use App\Http\Controllers\Api\Admin\Accounts\CustomerApiController as AccountsCustomerApiController;
+use App\Http\Controllers\Api\Admin\Accounts\InvoiceApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ItemApiController;
+use App\Http\Controllers\Api\Admin\Accounts\RecurringInvoiceApiController;
 use App\Http\Controllers\Api\Admin\Accounts\QuoteApiController;
 use App\Http\Controllers\Api\Admin\Accounts\VendorApiController;
 use App\Http\Controllers\Api\Admin\DocumentApiController;
@@ -813,6 +815,19 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::get('items/form-options', [ItemApiController::class, 'formOptions']);
         Route::apiResource('items', ItemApiController::class);
 
+        // Sales -> Invoices (/api/admin/accounts/sales/invoices)
+        Route::get('sales/invoices/form-options', [InvoiceApiController::class, 'formOptions']);
+        Route::get('sales/invoices/number-settings', [InvoiceApiController::class, 'getNumberSettings']);
+        Route::put('sales/invoices/number-settings', [InvoiceApiController::class, 'updateNumberSettings']);
+        Route::patch('sales/invoices/{invoice}/status', [InvoiceApiController::class, 'updateStatus']);
+        Route::delete('sales/invoices/{invoice}/attachments/{attachment}', [InvoiceApiController::class, 'deleteAttachment']);
+        Route::apiResource('sales/invoices', InvoiceApiController::class);
+
+        // Sales -> Recurring Invoices (/api/admin/accounts/sales/recurring)
+        Route::get('sales/recurring/form-options', [RecurringInvoiceApiController::class, 'formOptions']);
+        Route::patch('sales/recurring/{recurring}/status', [RecurringInvoiceApiController::class, 'updateStatus']);
+        Route::post('sales/recurring/{recurring}/generate-invoice', [RecurringInvoiceApiController::class, 'generateInvoice']);
+        Route::apiResource('sales/recurring', RecurringInvoiceApiController::class);
         // Revenue -> Quotes (Primary: /api/admin/accounts/revenue/quotes + alias /api/admin/accounts/quotes)
         foreach (['revenue/quotes', 'quotes'] as $quotePrefix) {
             Route::get("{$quotePrefix}/export", [QuoteApiController::class, 'export']);
@@ -870,6 +885,19 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::get('items/form-options', [ItemApiController::class, 'formOptions']);
     Route::apiResource('items', ItemApiController::class);
 
+    // Sales -> Invoices (/api/accounts/sales/invoices)
+    Route::get('sales/invoices/form-options', [InvoiceApiController::class, 'formOptions']);
+    Route::get('sales/invoices/number-settings', [InvoiceApiController::class, 'getNumberSettings']);
+    Route::put('sales/invoices/number-settings', [InvoiceApiController::class, 'updateNumberSettings']);
+    Route::patch('sales/invoices/{invoice}/status', [InvoiceApiController::class, 'updateStatus']);
+    Route::delete('sales/invoices/{invoice}/attachments/{attachment}', [InvoiceApiController::class, 'deleteAttachment']);
+    Route::apiResource('sales/invoices', InvoiceApiController::class);
+
+    // Sales -> Recurring Invoices (/api/accounts/sales/recurring)
+    Route::get('sales/recurring/form-options', [RecurringInvoiceApiController::class, 'formOptions']);
+    Route::patch('sales/recurring/{recurring}/status', [RecurringInvoiceApiController::class, 'updateStatus']);
+    Route::post('sales/recurring/{recurring}/generate-invoice', [RecurringInvoiceApiController::class, 'generateInvoice']);
+    Route::apiResource('sales/recurring', RecurringInvoiceApiController::class);
     // Quotes (/api/accounts/revenue/quotes & /api/accounts/quotes)
     foreach (['revenue/quotes', 'quotes'] as $quotePrefix) {
         Route::get("{$quotePrefix}/export", [QuoteApiController::class, 'export']);
@@ -952,6 +980,20 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
     Route::patch('meetings/{meeting}', [MeetingApiController::class, 'update']);
     Route::delete('meetings/{meeting}', [MeetingApiController::class, 'destroy']);
 
+
+    // Accounts -> Sales -> Invoices (/api/employee/accounts/sales/invoices)
+    Route::get('accounts/sales/invoices/form-options', [InvoiceApiController::class, 'formOptions']);
+    Route::get('accounts/sales/invoices/number-settings', [InvoiceApiController::class, 'getNumberSettings']);
+    Route::put('accounts/sales/invoices/number-settings', [InvoiceApiController::class, 'updateNumberSettings']);
+    Route::patch('accounts/sales/invoices/{invoice}/status', [InvoiceApiController::class, 'updateStatus']);
+    Route::delete('accounts/sales/invoices/{invoice}/attachments/{attachment}', [InvoiceApiController::class, 'deleteAttachment']);
+    Route::apiResource('accounts/sales/invoices', InvoiceApiController::class);
+
+    // Accounts -> Sales -> Recurring Invoices (/api/employee/accounts/sales/recurring)
+    Route::get('accounts/sales/recurring/form-options', [RecurringInvoiceApiController::class, 'formOptions']);
+    Route::patch('accounts/sales/recurring/{recurring}/status', [RecurringInvoiceApiController::class, 'updateStatus']);
+    Route::post('accounts/sales/recurring/{recurring}/generate-invoice', [RecurringInvoiceApiController::class, 'generateInvoice']);
+    Route::apiResource('accounts/sales/recurring', RecurringInvoiceApiController::class);
 
     // Profile Settings
     Route::post('change-password', [ProfileApiController::class, 'changePassword']);
