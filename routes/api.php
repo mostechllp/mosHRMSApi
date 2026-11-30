@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\Admin\Accounts\CustomerApiController as AccountsCus
 use App\Http\Controllers\Api\Admin\Accounts\InvoiceApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ItemApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringInvoiceApiController;
+use App\Http\Controllers\Api\Admin\Accounts\QuoteApiController;
 use App\Http\Controllers\Api\Admin\Accounts\VendorApiController;
 use App\Http\Controllers\Api\Admin\DocumentApiController;
 use App\Http\Controllers\Api\Admin\FolderApiController;
@@ -835,6 +836,20 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::patch('sales/recurring/{recurring}/status', [RecurringInvoiceApiController::class, 'updateStatus']);
         Route::post('sales/recurring/{recurring}/generate-invoice', [RecurringInvoiceApiController::class, 'generateInvoice']);
         Route::apiResource('sales/recurring', RecurringInvoiceApiController::class);
+        // Revenue -> Quotes (Primary: /api/admin/accounts/revenue/quotes + alias /api/admin/accounts/quotes)
+        foreach (['revenue/quotes', 'quotes'] as $quotePrefix) {
+            Route::get("{$quotePrefix}/export", [QuoteApiController::class, 'export']);
+            Route::get("{$quotePrefix}/export/excel", [QuoteApiController::class, 'exportExcel']);
+            Route::get("{$quotePrefix}/export/pdf", [QuoteApiController::class, 'exportPdf']);
+            Route::post("{$quotePrefix}/import", [QuoteApiController::class, 'import']);
+            Route::get("{$quotePrefix}/form-options", [QuoteApiController::class, 'formOptions']);
+            Route::get("{$quotePrefix}/customer-details/{customerId}", [QuoteApiController::class, 'customerDetails']);
+            Route::get("{$quotePrefix}/number-preferences", [QuoteApiController::class, 'numberPreferences']);
+            Route::put("{$quotePrefix}/number-preferences", [QuoteApiController::class, 'updateNumberPreferences']);
+            Route::patch("{$quotePrefix}/{id}/status", [QuoteApiController::class, 'updateStatus']);
+            Route::get("{$quotePrefix}/{id}/pdf", [QuoteApiController::class, 'downloadPdf']);
+            Route::apiResource($quotePrefix, QuoteApiController::class);
+        }
     });
 });
 
@@ -899,6 +914,20 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::patch('sales/recurring/{recurring}/status', [RecurringInvoiceApiController::class, 'updateStatus']);
     Route::post('sales/recurring/{recurring}/generate-invoice', [RecurringInvoiceApiController::class, 'generateInvoice']);
     Route::apiResource('sales/recurring', RecurringInvoiceApiController::class);
+    // Quotes (/api/accounts/revenue/quotes & /api/accounts/quotes)
+    foreach (['revenue/quotes', 'quotes'] as $quotePrefix) {
+        Route::get("{$quotePrefix}/export", [QuoteApiController::class, 'export']);
+        Route::get("{$quotePrefix}/export/excel", [QuoteApiController::class, 'exportExcel']);
+        Route::get("{$quotePrefix}/export/pdf", [QuoteApiController::class, 'exportPdf']);
+        Route::post("{$quotePrefix}/import", [QuoteApiController::class, 'import']);
+        Route::get("{$quotePrefix}/form-options", [QuoteApiController::class, 'formOptions']);
+        Route::get("{$quotePrefix}/customer-details/{customerId}", [QuoteApiController::class, 'customerDetails']);
+        Route::get("{$quotePrefix}/number-preferences", [QuoteApiController::class, 'numberPreferences']);
+        Route::put("{$quotePrefix}/number-preferences", [QuoteApiController::class, 'updateNumberPreferences']);
+        Route::patch("{$quotePrefix}/{id}/status", [QuoteApiController::class, 'updateStatus']);
+        Route::get("{$quotePrefix}/{id}/pdf", [QuoteApiController::class, 'downloadPdf']);
+        Route::apiResource($quotePrefix, QuoteApiController::class);
+    }
 });
 
 
