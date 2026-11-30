@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\Admin\Accounts\ContactPersonApiController;
 use App\Http\Controllers\Api\Admin\Accounts\CustomerApiController as AccountsCustomerApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ItemApiController;
 use App\Http\Controllers\Api\Admin\Accounts\VendorApiController;
+use App\Http\Controllers\Api\Admin\Accounts\DeliveryChallanApiController;
 use App\Http\Controllers\Api\Admin\DocumentApiController;
 use App\Http\Controllers\Api\Admin\FolderApiController;
 use App\Http\Controllers\Api\Admin\LeaveApiController;
@@ -809,6 +810,15 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::post('items/import', [ItemApiController::class, 'import']);
         Route::get('items/form-options', [ItemApiController::class, 'formOptions']);
         Route::apiResource('items', ItemApiController::class);
+
+        // Delivery Challans
+        Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
+        Route::get('delivery-challans/export', [DeliveryChallanApiController::class, 'export']);
+        Route::get('delivery-challans/export/excel', [DeliveryChallanApiController::class, 'exportExcel']);
+        Route::get('delivery-challans/export/pdf', [DeliveryChallanApiController::class, 'exportPdf']);
+        Route::post('delivery-challans/import', [DeliveryChallanApiController::class, 'import']);
+        Route::get('delivery-challans/form-options', [DeliveryChallanApiController::class, 'formOptions']);
+        Route::apiResource('delivery-challans', DeliveryChallanApiController::class);
     });
 });
 
@@ -851,6 +861,15 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::post('items/import', [ItemApiController::class, 'import']);
     Route::get('items/form-options', [ItemApiController::class, 'formOptions']);
     Route::apiResource('items', ItemApiController::class);
+
+    // Delivery Challans (/api/accounts/delivery-challans)
+    Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
+    Route::get('delivery-challans/export', [DeliveryChallanApiController::class, 'export']);
+    Route::get('delivery-challans/export/excel', [DeliveryChallanApiController::class, 'exportExcel']);
+    Route::get('delivery-challans/export/pdf', [DeliveryChallanApiController::class, 'exportPdf']);
+    Route::post('delivery-challans/import', [DeliveryChallanApiController::class, 'import']);
+    Route::get('delivery-challans/form-options', [DeliveryChallanApiController::class, 'formOptions']);
+    Route::apiResource('delivery-challans', DeliveryChallanApiController::class);
 });
 
 
