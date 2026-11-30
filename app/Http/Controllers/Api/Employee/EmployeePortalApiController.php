@@ -26,9 +26,122 @@ use Illuminate\Http\JsonResponse;
 class EmployeePortalApiController extends ApiController
 {
     /**
+     * Evaluate active leave sessions for today and whether punch-in / late rules apply right now.
+     * Sessions: Morning 09:00-13:00 | Lunch 13:00-14:00 | Afternoon 14:00-18:00
+     */
+    private function resolveTodayLeaveState(int $employeeId, string $today, Carbon $now): array
+    {
+        $leaves = LeaveRequest::where('employee_id', $employeeId)
+            ->whereDate('start_date', '<=', $today)
+            ->whereDate('end_date', '>=', $today)
+            ->whereIn('status', ['approved', 'pending'])
+            ->get();
+
+        if ($leaves->isEmpty()) {
+            return [
+                'is_blocked_by_leave' => false,
+                'leave_session' => null,
+                'exempt_from_late' => false,
+            ];
+        }
+
+        $targetDate = Carbon::parse($today);
+        $occupied = [];
+
+        foreach ($leaves as $leave) {
+            $startDate = Carbon::parse($leave->start_date);
+            $endDate = Carbon::parse($leave->end_date);
+            $s1 = $leave->session1;
+            $s2 = $leave->session2;
+
+            if ($startDate->isSameDay($endDate)) {
+                if ((empty($s1) && empty($s2)) || ($s1 === 'morning' && $s2 === 'afternoon')) {
+                    $occupied[] = 'morning';
+                    $occupied[] = 'afternoon';
+                } elseif ($s1 === 'morning' || $s2 === 'morning') {
+                    $occupied[] = 'morning';
+                } elseif ($s1 === 'afternoon' || $s2 === 'afternoon') {
+                    $occupied[] = 'afternoon';
+                } else {
+                    $occupied[] = 'morning';
+                    $occupied[] = 'afternoon';
+                }
+            } else {
+                if ($targetDate->isSameDay($startDate)) {
+                    if ($s1 === 'afternoon') {
+                        $occupied[] = 'afternoon';
+                    } else {
+                        $occupied[] = 'morning';
+                        $occupied[] = 'afternoon';
+                    }
+                } elseif ($targetDate->isSameDay($endDate)) {
+                    if ($s2 === 'morning') {
+                        $occupied[] = 'morning';
+                    } else {
+                        $occupied[] = 'morning';
+                        $occupied[] = 'afternoon';
+                    }
+                } else {
+                    $occupied[] = 'morning';
+                    $occupied[] = 'afternoon';
+                }
+            }
+        }
+
+        $occupied = array_values(array_unique($occupied));
+        $hasMorningLeave = in_array('morning', $occupied, true);
+        $hasAfternoonLeave = in_array('afternoon', $occupied, true);
+        $currentTime = $now->format('H:i:s');
+
+        if ($hasMorningLeave && $hasAfternoonLeave) {
+            return [
+                'is_blocked_by_leave' => true,
+                'leave_session' => 'full_day',
+                'exempt_from_late' => true,
+            ];
+        }
+
+        if ($hasMorningLeave) {
+            // Morning leave (09:00-13:00 + 13:00-14:00 lunch): allow punch-in in afternoon (>= 14:00) without HR approval
+            return [
+                'is_blocked_by_leave' => $currentTime < '14:00:00',
+                'leave_session' => 'morning',
+                'exempt_from_late' => true,
+            ];
+        }
+
+        // Afternoon leave (14:00-18:00): allow punch-in in morning (< 13:00) with standard 10:00 AM late cutoff
+        return [
+            'is_blocked_by_leave' => $currentTime >= '13:00:00',
+            'leave_session' => 'afternoon',
+            'exempt_from_late' => false,
+        ];
+    }
+
+    /**
+     * Format a stored datetime string (saved in the shift's timezone) into the target display timezone.
+     */
+    private function formatStoredTime(?string $value, ?string $storedTz, string $displayTz, string $format = 'h:i A'): string
+    {
+        if (!$value || $value === '--') {
+            return '--';
+        }
+
+        $sourceTz = $storedTz ?: $displayTz;
+
+        try {
+            return Carbon::parse($value, $sourceTz)
+                ->setTimezone($displayTz)
+                ->format($format);
+        } catch (\Throwable $e) {
+            return Carbon::parse($value)->format($format);
+        }
+    }
+
+    /**
      * Get Employee Dashboard Data
      */
-    public function dashboard(): JsonResponse
+    public function dashboard(Request $request): JsonResponse
     {
         $user = auth('api')->user();
         if (!$user)
@@ -40,27 +153,63 @@ class EmployeePortalApiController extends ApiController
 
         $user->load('department', 'company', 'designation', 'role');
 
-        $today = Carbon::today()->toDateString();
+        $reqTz = $request->timezone ?: $request->header('X-Timezone');
+        if ($reqTz) {
+            try {
+                $dashNow = Carbon::now($reqTz);
+                $today = $dashNow->toDateString();
+            } catch (\Throwable $e) {
+                $reqTz = null;
+                $dashNow = Carbon::now();
+                $today = $dashNow->toDateString();
+            }
+        } else {
+            $dashNow = Carbon::now('Asia/Dubai');
+            $today = Carbon::today()->toDateString();
+        }
 
         // Attendance stats for today
         $attendance = AttendanceLog::where('userid', $user->id)
             ->whereDate('log_date', $today)
-            ->select('punch_in', 'punch_out', 'punch_in_latitude', 'punch_in_longitude', 'punch_in_address', 'punch_out_latitude', 'punch_out_longitude', 'punch_out_address', 'working_hours')
+            ->select('punch_in', 'punch_out', 'punch_in_latitude', 'punch_in_longitude', 'punch_in_address', 'punch_out_latitude', 'punch_out_longitude', 'punch_out_address', 'working_hours', 'timezone')
             ->first();
 
         // Store raw punch_out status BEFORE formatting
         $isPunchedOut = $attendance && !is_null($attendance->punch_out);
 
+        $lateRequest = null;
+        $showTimer = (bool) $attendance;
+        $approvalStatus = null;
+        $hasLeaveToday = false;
+
+        if ($user->employee) {
+            $leaveState = $this->resolveTodayLeaveState($user->employee->id, $today, $dashNow);
+            $hasLeaveToday = !$attendance && $leaveState['is_blocked_by_leave'];
+
+            if ($hasLeaveToday) {
+                // Blocked by active leave for current session
+                $showTimer = false;
+                $approvalStatus = null;
+            } else {
+                $lateRequest = AttendanceRequest::where('employee_id', $user->employee->id)
+                    ->where('request_date', $today)
+                    ->where('type', 'late_check_in')
+                    ->latest()
+                    ->first();
+
+                if ($lateRequest) {
+                    $approvalStatus = $lateRequest->status;
+                    $showTimer = ($lateRequest->status === 'approved');
+                }
+            }
+        }
+
         if ($attendance) {
-            $tz = config('app.timezone', 'Asia/Dubai');
+            $storedTz = $attendance->timezone ?: ($reqTz ?: config('app.timezone', 'Asia/Dubai'));
+            $tz = $reqTz ?: $storedTz;
 
-            $attendance->punch_in = $attendance->punch_in
-                ? Carbon::parse($attendance->punch_in)->setTimezone($tz)->format('h:i A')
-                : '--';
-
-            $attendance->punch_out = $attendance->punch_out
-                ? Carbon::parse($attendance->punch_out)->setTimezone($tz)->format('h:i A')
-                : '--';
+            $attendance->punch_in = $this->formatStoredTime($attendance->punch_in, $storedTz, $tz, 'h:i A');
+            $attendance->punch_out = $this->formatStoredTime($attendance->punch_out, $storedTz, $tz, 'h:i A');
 
             // Format working_minutes → "8 hrs 30 mins"
             $minutes = $attendance->working_hours ?? 0;
@@ -87,25 +236,21 @@ class EmployeePortalApiController extends ApiController
 
         $attendanceHistory = AttendanceLog::where('userid', $user->id)
             ->whereBetween('log_date', [$from, $to])
-            ->select('log_date', 'punch_in', 'punch_out', 'punch_in_latitude', 'punch_in_longitude', 'punch_in_address', 'punch_out_latitude', 'punch_out_longitude', 'punch_out_address', 'working_hours')
+            ->select('log_date', 'punch_in', 'punch_out', 'punch_in_latitude', 'punch_in_longitude', 'punch_in_address', 'punch_out_latitude', 'punch_out_longitude', 'punch_out_address', 'working_hours', 'timezone')
             ->orderByDesc('log_date')
             ->get();
 
         if ($attendanceHistory) {
-            $attendanceHistory->transform(function ($log) {
-                $tz = config('app.timezone', 'Asia/Kolkata');
+            $attendanceHistory->transform(function ($log) use ($reqTz) {
+                $storedTz = $log->timezone ?: ($reqTz ?: config('app.timezone', 'Asia/Kolkata'));
+                $tz = $reqTz ?: $storedTz;
 
                 $log->log_date = $log->log_date
                     ? Carbon::parse($log->log_date)->format('d/m/Y')
                     : '--';
 
-                $log->punch_in = $log->punch_in
-                    ? Carbon::parse($log->punch_in)->setTimezone($tz)->format('h:i A')
-                    : '--';
-
-                $log->punch_out = $log->punch_out
-                    ? Carbon::parse($log->punch_out)->setTimezone($tz)->format('h:i A')
-                    : '--';
+                $log->punch_in = $this->formatStoredTime($log->punch_in, $storedTz, $tz, 'h:i A');
+                $log->punch_out = $this->formatStoredTime($log->punch_out, $storedTz, $tz, 'h:i A');
 
                 // Format working_hours → "8 hrs 30 mins"
                 $minutes = $log->working_hours ?? 0;
@@ -154,6 +299,11 @@ class EmployeePortalApiController extends ApiController
                 ->whereDate('date', $today)
                 ->where('status', 'Approved')
                 ->exists();
+        }
+
+        // If employee has applied for leave today, punch-in is blocked
+        if ($hasLeaveToday) {
+            $canPunch = false;
         }
 
         // ── Task sections ──────────────────────────────────────────────
@@ -446,6 +596,13 @@ class EmployeePortalApiController extends ApiController
                 'punched_out' => $isPunchedOut,
                 'punch_in_time' => $attendance ? $attendance->punch_in : null,
                 'punch_out_time' => $attendance ? $attendance->punch_out : null,
+                'show_timer' => $showTimer,
+                'approval_status' => $approvalStatus,
+                'late_request' => $lateRequest ? [
+                    'id' => $lateRequest->id,
+                    'status' => $lateRequest->status,
+                    'reason' => $lateRequest->reason,
+                ] : null,
                 'punch_in_location' => [
                     'latitude' => $attendance ? $attendance->punch_in_latitude : null,
                     'longitude' => $attendance ? $attendance->punch_in_longitude : null,
@@ -465,6 +622,7 @@ class EmployeePortalApiController extends ApiController
             ],
             'attendance_history' => $attendanceHistory,
             'can_punch' => $canPunch,
+            'has_leave_today' => $hasLeaveToday,
             'pending_wfh_count' => WfhRequest::where('employee_id', $user->employee->id)->where('status', 'pending')->count(),
             'recent_leaves' => LeaveRequest::where('employee_id', $user->employee->id)->latest()->take(5)->get(),
             'leaves_today' => $leavesToday,
@@ -530,29 +688,29 @@ class EmployeePortalApiController extends ApiController
             return $this->error('Employee profile not found', 404);
         }
 
-        $tz = $request->timezone ?: config('app.timezone', 'Asia/Dubai');
-        $now = Carbon::now($tz);
+        $tz = $request->timezone ?: ($request->header('X-Timezone') ?: 'Asia/Dubai');
+        try {
+            $now = Carbon::now($tz);
+        } catch (\Throwable $e) {
+            $tz = 'Asia/Dubai';
+            $now = Carbon::now($tz);
+        }
         $today = $now->toDateString();
         $dayName = $now->format('l');
 
-        // Determine late threshold (default 10:00:00 or 1 hour after scheduled working hour start)
-        $workingHour = WorkingHour::where('day', $dayName)->where('is_enabled', true)->first();
+        // Strictly 10:00:00 (10:00 AM) cutoff for all locations (India and UAE)
         $lateCutoffTime = '10:00:00';
-        if ($workingHour && !empty($workingHour->start_time)) {
-            try {
-                $scheduledStart = Carbon::createFromFormat('H:i:s', $workingHour->start_time, $tz);
-                $lateCutoffTime = $scheduledStart->copy()->addHour()->format('H:i:s');
-            } catch (\Exception $e) {
-                $lateCutoffTime = '10:00:00';
-            }
-        }
-
         $cutoffDateTime = Carbon::createFromFormat('Y-m-d H:i:s', "{$today} {$lateCutoffTime}", $tz);
         $isPastCutoff = $now->greaterThan($cutoffDateTime);
+
+        // Evaluate session-aware leave status for today
+        $leaveState = $this->resolveTodayLeaveState($employee->id, $today, $now);
 
         $attendance = AttendanceLog::where('userid', $user->id)
             ->whereDate('log_date', $today)
             ->first();
+
+        $hasLeaveToday = !$attendance && $leaveState['is_blocked_by_leave'];
 
         $lateRequest = AttendanceRequest::where('employee_id', $employee->id)
             ->where('request_date', $today)
@@ -560,23 +718,44 @@ class EmployeePortalApiController extends ApiController
             ->latest()
             ->first();
 
+        $approvalStatus = null;
+        $showTimer = false;
         $canPunchIn = false;
-        if (!$attendance) {
-            if (!$isPastCutoff) {
-                $canPunchIn = true;
-            } elseif ($lateRequest && $lateRequest->status === 'approved') {
-                $canPunchIn = true;
+
+        if ($attendance) {
+            $canPunchIn = false;
+            if ($lateRequest) {
+                $approvalStatus = $lateRequest->status; // 'pending', 'approved', 'rejected'
+                $showTimer = ($lateRequest->status === 'approved');
+            } else {
+                // Punched in on time (no late approval needed)
+                $approvalStatus = null;
+                $showTimer = true;
             }
+        } else {
+            // Not yet punched in: if blocked by leave for this session, cannot punch in
+            $canPunchIn = !$hasLeaveToday;
+            $showTimer = false;
+            $approvalStatus = null;
         }
 
+        $storedTz = ($attendance && !empty($attendance->timezone)) ? $attendance->timezone : $tz;
+
         return $this->success([
-            'is_punched_in'  => (bool)$attendance,
-            'is_punched_out' => $attendance && !is_null($attendance->punch_out),
-            'current_time'   => $now->format('h:i A'),
-            'cutoff_time'    => Carbon::parse($lateCutoffTime)->format('h:i A'),
-            'is_late'        => $isPastCutoff,
-            'can_punch_in'   => $canPunchIn,
-            'late_request'   => $lateRequest ? [
+            'is_punched_in'    => (bool)$attendance,
+            'is_punched_out'   => $attendance && !is_null($attendance->punch_out),
+            'punch_in_time'    => ($attendance && $attendance->punch_in) ? $this->formatStoredTime($attendance->punch_in, $storedTz, $tz, 'h:i A') : null,
+            'raw_punch_in'     => ($attendance && $attendance->punch_in) ? $this->formatStoredTime($attendance->punch_in, $storedTz, $tz, 'Y-m-d H:i:s') : null,
+            'current_time'     => $now->format('h:i A'),
+            'cutoff_time'      => '10:00 AM',
+            'is_late'          => ($hasLeaveToday || $leaveState['exempt_from_late']) ? false : $isPastCutoff,
+            'exempt_from_late' => (bool) $leaveState['exempt_from_late'],
+            'leave_session'    => $leaveState['leave_session'],
+            'has_leave_today'  => $hasLeaveToday,
+            'can_punch_in'     => $canPunchIn,
+            'show_timer'       => $showTimer,
+            'approval_status'  => $approvalStatus,
+            'late_request'     => $lateRequest ? [
                 'id'           => $lateRequest->id,
                 'status'       => $lateRequest->status,
                 'reason'       => $lateRequest->reason,
@@ -591,17 +770,18 @@ class EmployeePortalApiController extends ApiController
     public function punchIn(Request $request): JsonResponse
     {
         $request->validate([
-            'punch_in_latitude' => 'nullable|numeric',
+            'punch_in_latitude'  => 'nullable|numeric',
             'punch_in_longitude' => 'nullable|numeric',
-            'punch_in_address' => 'nullable|string',
-            'timezone' => 'nullable|string',
-            'reason' => 'nullable|string|max:1000',
-            'late_reason' => 'nullable|string|max:1000',
+            'punch_in_address'   => 'nullable|string',
+            'timezone'           => 'nullable|string',
+            'reason'             => 'nullable|string|max:1000',
+            'late_reason'        => 'nullable|string|max:1000',
         ]);
         $user = auth('api')->user();
         $employee = $user ? $user->employee : null;
-        if (!$employee)
+        if (!$employee) {
             return $this->error('Employee profile not found', 404);
+        }
 
         // Check for missing punch out on previous records
         $missingPunchOut = AttendanceLog::where('userid', $user->id)
@@ -613,7 +793,14 @@ class EmployeePortalApiController extends ApiController
             return $this->error("You have a pending punch-out for {$missingPunchOut->log_date}. Please complete your project timings and punch out for that day first.", 403);
         }
 
-        $today = Carbon::today()->toDateString();
+        $tz = $request->timezone ?: ($request->header('X-Timezone') ?: 'Asia/Dubai');
+        try {
+            $now = Carbon::now($tz);
+        } catch (\Throwable $e) {
+            $tz = 'Asia/Dubai';
+            $now = Carbon::now($tz);
+        }
+        $today = $now->toDateString();
 
         $alreadyPunched = AttendanceLog::where('userid', $user->id)
             ->whereDate('log_date', $today)
@@ -623,132 +810,119 @@ class EmployeePortalApiController extends ApiController
             return $this->error('Already punched in today.', 400);
         }
 
-        $tz = $request->timezone ?: config('app.timezone', 'Asia/Dubai');
-        $now = Carbon::now($tz);
-        $dayName = $now->format('l');
+        // Evaluate session-aware leave status for today
+        $leaveState = $this->resolveTodayLeaveState($employee->id, $today, $now);
 
-        // Determine late threshold (default 10:00:00 or 1 hour after scheduled working hour start)
-        $workingHour = WorkingHour::where('day', $dayName)->where('is_enabled', true)->first();
-        $lateCutoffTime = '10:00:00';
-        if ($workingHour && !empty($workingHour->start_time)) {
-            try {
-                $scheduledStart = Carbon::createFromFormat('H:i:s', $workingHour->start_time, $tz);
-                $lateCutoffTime = $scheduledStart->copy()->addHour()->format('H:i:s');
-            } catch (\Exception $e) {
-                $lateCutoffTime = '10:00:00';
-            }
+        // If employee has leave for the current session (or full day), punch-in is NOT permitted
+        if ($leaveState['is_blocked_by_leave']) {
+            return $this->error('You have applied for leave for this session. Punch-in is not permitted.', 403);
         }
 
+        // Strictly 10:00:00 (10:00 AM) cutoff for working morning sessions; exempt when punching in afternoon after morning leave
+        $lateCutoffTime = '10:00:00';
         $cutoffDateTime = Carbon::createFromFormat('Y-m-d H:i:s', "{$today} {$lateCutoffTime}", $tz);
-        $isLate = $now->greaterThan($cutoffDateTime);
+        $isLate = $leaveState['exempt_from_late'] ? false : $now->greaterThan($cutoffDateTime);
 
         if ($isLate) {
-            $lateRequest = AttendanceRequest::where('employee_id', $employee->id)
-                ->where('request_date', $today)
-                ->where('type', 'late_check_in')
-                ->latest()
-                ->first();
+            $reason = $request->input('reason') ?? $request->input('late_reason');
 
-            if ($lateRequest && $lateRequest->status === 'approved') {
-                // Approved by HR: allow punch in to proceed
-            } elseif ($lateRequest && $lateRequest->status === 'pending') {
+            if (empty(trim((string)$reason))) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Late Punch-in: Your late check-in request for today (' . Carbon::parse($lateCutoffTime)->format('h:i A') . ' cutoff) is currently pending HR approval. You cannot punch in until HR approves your request.',
-                    'data' => [
-                        'is_late' => true,
-                        'cutoff_time' => $lateCutoffTime,
-                        'request_status' => 'pending',
-                        'request_id' => $lateRequest->id,
-                        'can_punch_in' => false,
-                    ]
-                ], 403);
-            } elseif ($lateRequest && $lateRequest->status === 'rejected') {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Late Punch-in: Your late check-in request for today was rejected by HR. Please contact HR.',
-                    'data' => [
-                        'is_late' => true,
-                        'cutoff_time' => $lateCutoffTime,
-                        'request_status' => 'rejected',
-                        'request_id' => $lateRequest->id,
-                        'can_punch_in' => false,
-                    ]
-                ], 403);
-            } else {
-                // No request exists yet for today. Check if a reason was submitted in this request.
-                $reason = $request->input('reason') ?? $request->input('late_reason');
-
-                if (!empty($reason)) {
-                    $newRequest = AttendanceRequest::create([
-                        'employee_id' => $employee->id,
-                        'type' => 'late_check_in',
-                        'request_date' => $today,
-                        'request_time' => $now->format('H:i:s'),
-                        'reason' => trim($reason),
-                        'status' => 'pending',
-                    ]);
-
-                    // Notify HR / Admins
-                    try {
-                        $hrUsers = User::where(function ($q) {
-                            $q->whereIn('type', ['admin', 'hr'])
-                              ->orWhereHas('role', function ($rq) {
-                                  $rq->whereIn('name', ['Super Admin', 'Sub Admin', 'HR Manager', 'Admin']);
-                              });
-                        })->where('status', 'active')->get();
-
-                        if ($hrUsers->isNotEmpty()) {
-                            Notification::send($hrUsers, new LatePunchInRequestedNotification($newRequest));
-                        }
-                    } catch (\Throwable $e) {
-                        Log::error('Failed to notify HR of late punch-in request: ' . $e->getMessage());
-                    }
-
-                    return response()->json([
-                        'status' => 'error',
-                        'message' => 'Late Punch-in: You are punching in after ' . Carbon::parse($lateCutoffTime)->format('h:i A') . '. A late punch-in request has been submitted to HR. Please wait for HR approval.',
-                        'data' => [
-                            'is_late' => true,
-                            'cutoff_time' => $lateCutoffTime,
-                            'request_status' => 'pending',
-                            'request_id' => $newRequest->id,
-                            'can_punch_in' => false,
-                        ]
-                    ], 403);
-                }
-
-                // If no reason provided, inform the frontend/employee that a reason is required
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Late Punch-in: You are attempting to punch in after ' . Carbon::parse($lateCutoffTime)->format('h:i A') . '. HR approval is required. Please provide your reason to request HR approval.',
+                    'message' => 'Late Punch-in: You are attempting to punch in after 10:00 AM. HR approval is required. Please provide your reason to request HR approval.',
                     'data' => [
                         'is_late' => true,
                         'requires_reason' => true,
-                        'cutoff_time' => $lateCutoffTime,
+                        'cutoff_time' => '10:00 AM',
                         'can_punch_in' => false,
                     ]
                 ], 403);
             }
+
+            // 1. Create the late request for HR
+            $newRequest = AttendanceRequest::create([
+                'employee_id'  => $employee->id,
+                'type'         => 'late_check_in',
+                'request_date' => $today,
+                'request_time' => $now->format('H:i:s'),
+                'reason'       => trim($reason),
+                'status'       => 'pending',
+            ]);
+
+            // 2. IMMEDIATELY create the AttendanceLog with the exact current punch-in time!
+            $log = AttendanceLog::create([
+                'userid'              => $user->id,
+                'log_date'            => $now->toDateString(),
+                'punch_in'            => $now,
+                'status'              => 1,
+                'log_status'          => 'IN',
+                'attendance_status'   => 'late',
+                'punch_in_latitude'   => $request->punch_in_latitude,
+                'punch_in_longitude'  => $request->punch_in_longitude,
+                'punch_in_address'    => $request->punch_in_address,
+                'timezone'            => $tz
+            ]);
+
+            // 3. Notify HR / Admins
+            try {
+                $hrUsers = User::where(function ($q) {
+                    $q->whereIn('type', ['admin', 'hr'])
+                      ->orWhereHas('role', function ($rq) {
+                          $rq->whereIn('name', ['Super Admin', 'Sub Admin', 'HR Manager', 'Admin']);
+                      });
+                })->where('status', 'active')->get();
+
+                if ($hrUsers->isNotEmpty()) {
+                    Notification::send($hrUsers, new LatePunchInRequestedNotification($newRequest));
+                }
+            } catch (\Throwable $e) {
+                Log::error('Failed to notify HR of late punch-in request: ' . $e->getMessage());
+            }
+
+            return response()->json([
+                'status'  => 'success',
+                'message' => 'Punch-in recorded at ' . $now->format('h:i A') . '. Late approval request has been sent to HR. Waiting for HR approval.',
+                'data'    => [
+                    'attendance'      => $log,
+                    'is_late'         => true,
+                    'cutoff_time'     => '10:00 AM',
+                    'punch_in_time'   => $now->format('h:i A'),
+                    'raw_punch_in'    => $now->toDateTimeString(),
+                    'approval_status' => 'pending',
+                    'show_timer'      => false,
+                    'request_id'      => $newRequest->id,
+                ]
+            ], 201);
         }
 
-        $timezone = $request->timezone;
-
+        // On-time punch in (<= 10:00 AM)
         $log = AttendanceLog::create([
-            // 'company_id' => $user->company_id ?? 1,
-            'userid' => $user->id,
-            'log_date' => Carbon::now($timezone)->toDateString(),
-            'punch_in' => Carbon::now($timezone),
-            'status' => 1,
-            'log_status' => 'IN',
-            'attendance_status' => $isLate ? 'late' : 'present',
-            'punch_in_latitude' => $request->punch_in_latitude,
-            'punch_in_longitude' => $request->punch_in_longitude,
-            'punch_in_address' => $request->punch_in_address,
-            'timezone' => $request->timezone
+            'userid'              => $user->id,
+            'log_date'            => $now->toDateString(),
+            'punch_in'            => $now,
+            'status'              => 1,
+            'log_status'          => 'IN',
+            'attendance_status'   => 'present',
+            'punch_in_latitude'   => $request->punch_in_latitude,
+            'punch_in_longitude'  => $request->punch_in_longitude,
+            'punch_in_address'    => $request->punch_in_address,
+            'timezone'            => $tz
         ]);
 
-        return $this->success($log, 'Punched in successfully.', 201);
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Punched in successfully.',
+            'data'    => [
+                'attendance'      => $log,
+                'is_late'         => false,
+                'has_leave_today' => false,
+                'cutoff_time'     => '10:00 AM',
+                'punch_in_time'   => $now->format('h:i A'),
+                'raw_punch_in'    => $now->toDateTimeString(),
+                'approval_status' => null,
+                'show_timer'      => true,
+            ]
+        ], 201);
     }
 
     /**
@@ -1057,11 +1231,13 @@ class EmployeePortalApiController extends ApiController
             ? '0 mins'
             : ($tbHours == 0 ? "{$tbMins} mins" : ($tbMins == 0 ? "{$tbHours} hrs" : "{$tbHours} hrs {$tbMins} mins"));
 
+        $storedTz = $attendance->timezone ?: $tz;
+
         return $this->success([
             'attendance_log_id' => $attendance->id,
             'log_date' => $attendance->log_date,
-            'punch_in' => $attendance->punch_in ? Carbon::parse($attendance->punch_in)->setTimezone($tz)->format('h:i A') : '--',
-            'punch_out' => $attendance->punch_out ? Carbon::parse($attendance->punch_out)->setTimezone($tz)->format('h:i A') : '--',
+            'punch_in' => $this->formatStoredTime($attendance->punch_in, $storedTz, $tz, 'h:i A'),
+            'punch_out' => $this->formatStoredTime($attendance->punch_out, $storedTz, $tz, 'h:i A'),
             'breaks' => $breaks,
             'total_breaks_count' => $breaks->count(),
             'total_break_minutes' => $totalBreakMinutes,
