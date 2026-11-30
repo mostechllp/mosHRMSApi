@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\Admin\Accounts\CustomerApiController as AccountsCus
 use App\Http\Controllers\Api\Admin\Accounts\ItemApiController;
 use App\Http\Controllers\Api\Admin\Accounts\VendorApiController;
 use App\Http\Controllers\Api\Admin\Accounts\DeliveryChallanApiController;
+use App\Http\Controllers\Api\Admin\Accounts\PaymentReceiptApiController;
 use App\Http\Controllers\Api\Admin\DocumentApiController;
 use App\Http\Controllers\Api\Admin\FolderApiController;
 use App\Http\Controllers\Api\Admin\LeaveApiController;
@@ -819,6 +820,16 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::post('delivery-challans/import', [DeliveryChallanApiController::class, 'import']);
         Route::get('delivery-challans/form-options', [DeliveryChallanApiController::class, 'formOptions']);
         Route::apiResource('delivery-challans', DeliveryChallanApiController::class);
+
+        // Payments Received
+        Route::get('payments-received/customers', [PaymentReceiptApiController::class, 'customers']);
+        Route::get('payments-received/export', [PaymentReceiptApiController::class, 'export']);
+        Route::get('payments-received/export/excel', [PaymentReceiptApiController::class, 'exportExcel']);
+        Route::get('payments-received/export/pdf', [PaymentReceiptApiController::class, 'exportPdf']);
+        Route::post('payments-received/import', [PaymentReceiptApiController::class, 'import']);
+        Route::get('payments-received/form-options', [PaymentReceiptApiController::class, 'formOptions']);
+        Route::apiResource('payments-received', PaymentReceiptApiController::class);
+        Route::apiResource('payment-receipts', PaymentReceiptApiController::class);
     });
 });
 
@@ -870,6 +881,23 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::post('delivery-challans/import', [DeliveryChallanApiController::class, 'import']);
     Route::get('delivery-challans/form-options', [DeliveryChallanApiController::class, 'formOptions']);
     Route::apiResource('delivery-challans', DeliveryChallanApiController::class);
+
+    // Payments Received (/api/accounts/payments-received and /api/accounts/payment-receipts)
+    Route::get('payments-received/customers', [PaymentReceiptApiController::class, 'customers']);
+    Route::get('payments-received/export', [PaymentReceiptApiController::class, 'export']);
+    Route::get('payments-received/export/excel', [PaymentReceiptApiController::class, 'exportExcel']);
+    Route::get('payments-received/export/pdf', [PaymentReceiptApiController::class, 'exportPdf']);
+    Route::post('payments-received/import', [PaymentReceiptApiController::class, 'import']);
+    Route::get('payments-received/form-options', [PaymentReceiptApiController::class, 'formOptions']);
+    Route::apiResource('payments-received', PaymentReceiptApiController::class);
+
+    Route::get('payment-receipts/customers', [PaymentReceiptApiController::class, 'customers']);
+    Route::get('payment-receipts/export', [PaymentReceiptApiController::class, 'export']);
+    Route::get('payment-receipts/export/excel', [PaymentReceiptApiController::class, 'exportExcel']);
+    Route::get('payment-receipts/export/pdf', [PaymentReceiptApiController::class, 'exportPdf']);
+    Route::post('payment-receipts/import', [PaymentReceiptApiController::class, 'import']);
+    Route::get('payment-receipts/form-options', [PaymentReceiptApiController::class, 'formOptions']);
+    Route::apiResource('payment-receipts', PaymentReceiptApiController::class);
 });
 
 
