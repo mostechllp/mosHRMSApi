@@ -56,6 +56,16 @@ class CustomerApiController extends ApiController
             $query->where('customer_type', $request->customer_type);
         }
 
+        // Filter by Status (active / inactive)
+        if ($request->filled('status')) {
+            $query->where('status', strtolower($request->status));
+        }
+
+        // Filter by Source (user / import)
+        if ($request->filled('source')) {
+            $query->where('source', strtolower($request->source));
+        }
+
         $perPage = max(1, (int) $request->input('per_page', 15));
         $customers = $query->paginate($perPage);
 
@@ -95,6 +105,10 @@ class CustomerApiController extends ApiController
             'exchangeRates' => 'nullable|array',
             'opening_balance' => 'nullable|numeric',
             'openingBalance' => 'nullable|numeric',
+            'unused_credits' => 'nullable|numeric',
+            'unusedCredits' => 'nullable|numeric',
+            'source' => 'nullable|string|max:50',
+            'status' => 'nullable|in:active,inactive,Active,Inactive',
             'payment_terms' => 'nullable|string|max:100',
             'paymentTerms' => 'nullable|string|max:100',
             'portal_access' => 'nullable|boolean',
@@ -126,7 +140,8 @@ class CustomerApiController extends ApiController
 
         try {
             $customer->load('contactPersons');
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+        }
 
         return $this->success($customer, 'Customer created successfully', 201);
     }
@@ -187,7 +202,8 @@ class CustomerApiController extends ApiController
         $fresh = $customer->fresh();
         try {
             $fresh->load('contactPersons');
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+        }
 
         return $this->success($fresh, 'Customer updated successfully');
     }
@@ -354,6 +370,9 @@ class CustomerApiController extends ApiController
             'exchange_rates' => $exchangeRates,
             'receivable_account' => $request->input('receivableAccount') ?? $request->input('receivable_account', $existing?->receivable_account ?? 'Accounts Receivable'),
             'opening_balance' => (float) ($request->input('openingBalance') ?? $request->input('opening_balance', $existing?->opening_balance ?? 0)),
+            'unused_credits' => (float) ($request->input('unusedCredits') ?? $request->input('unused_credits', $existing?->unused_credits ?? 0)),
+            'source' => $request->input('source', $existing?->source ?? 'user'),
+            'status' => strtolower($request->input('status', $existing?->status ?? 'active')) === 'inactive' ? 'inactive' : 'active',
             'payment_terms' => $request->input('paymentTerms') ?? $request->input('payment_terms', $existing?->payment_terms ?? 'Due on receipt'),
             'portal_access' => (bool) ($request->input('portalAccess') ?? $request->input('portal_access', $existing?->portal_access ?? false)),
 
@@ -465,6 +484,8 @@ class CustomerApiController extends ApiController
 
     /**
      * Export Accounts Customers to PDF.
+     * Supports passing specific headings/columns via query parameter 'columns' (e.g., columns[]=Name&columns[]=Email)
+     * to avoid table congestion.
      */
     public function exportPdf(Request $request)
     {
@@ -475,14 +496,22 @@ class CustomerApiController extends ApiController
         }
 
         $customers = $this->buildFilteredQuery($request)->get();
-        $rows = $this->prepareExportRows($customers);
-        $export = new AccountsCustomerExport($rows);
+        $requestedColumns = $request->input('columns');
+
+        if (!empty($requestedColumns) && is_array($requestedColumns)) {
+            [$headings, $rows] = $this->prepareCustomPdfRows($customers, $requestedColumns);
+        } else {
+            $export = new AccountsCustomerExport($this->prepareExportRows($customers));
+            $headings = $export->headings();
+            $rows = $export->array();
+        }
+
         $filename = 'accounts_customers_' . now()->format('YmdHis') . '.pdf';
 
         $pdf = Pdf::loadView('reports.generic_pdf', [
-            'data'     => $export->array(),
-            'headings' => $export->headings(),
-            'title'    => 'Accounts Customers Report',
+            'data' => $rows,
+            'headings' => $headings,
+            'title' => 'Accounts Customers Report',
         ])->setPaper('a4', 'landscape');
 
         return $pdf->download($filename);
@@ -508,8 +537,8 @@ class CustomerApiController extends ApiController
 
             return $this->success([
                 'imported_count' => $importer->getImportedCount(),
-                'skipped_count'  => $importer->getSkippedCount(),
-                'errors'         => $importer->getErrors(),
+                'skipped_count' => $importer->getSkippedCount(),
+                'errors' => $importer->getErrors(),
             ], 'Customers imported successfully.');
         } catch (\Throwable $e) {
             return $this->error('Failed to import customers: ' . $e->getMessage(), 422);
@@ -555,6 +584,14 @@ class CustomerApiController extends ApiController
             $query->where('customer_type', $request->customer_type);
         }
 
+        if ($request->filled('status')) {
+            $query->where('status', strtolower($request->status));
+        }
+
+        if ($request->filled('source')) {
+            $query->where('source', strtolower($request->source));
+        }
+
         return $query;
     }
 
@@ -580,6 +617,8 @@ class CustomerApiController extends ApiController
                 $c->base_currency ?? 'INR',
                 $c->opening_balance ?? 0,
                 $c->payment_terms ?? 'Due on receipt',
+                $c->status ?? 'active',
+                $c->source ?? 'user',
                 $c->billing_attention ?? '',
                 $c->billing_country ?? '',
                 $c->billing_street1 ?? '',
@@ -600,6 +639,96 @@ class CustomerApiController extends ApiController
             ];
         }
         return $rows;
+    }
+
+    /**
+     * Map requested dynamic columns to customer fields for PDF generation.
+     */
+    private function prepareCustomPdfRows($customers, array $requestedColumns): array
+    {
+        $headings = [];
+        $columnKeys = [];
+
+        foreach ($requestedColumns as $col) {
+            $colName = trim((string) $col);
+            if ($colName === '') {
+                continue;
+            }
+            $headings[] = $colName;
+            $columnKeys[] = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $colName));
+        }
+
+        if (empty($headings)) {
+            $export = new AccountsCustomerExport($this->prepareExportRows($customers));
+            return [$export->headings(), $export->array()];
+        }
+
+        $rows = [];
+        foreach ($customers as $c) {
+            $currencyCode = strtoupper($c->base_currency ?? 'INR');
+            $currencySymbol = $this->getCurrencySymbol($currencyCode);
+
+            $receivablesVal = (float) ($c->opening_balance ?? 0);
+            $unusedCreditsVal = (float) ($c->unused_credits ?? 0);
+
+            $row = [];
+            foreach ($columnKeys as $normKey) {
+                $row[] = match ($normKey) {
+                    'name', 'displayname', 'customername' => $c->display_name ?? '-',
+                    'firstname' => $c->first_name ?? '',
+                    'lastname' => $c->last_name ?? '',
+                    'email', 'emailaddress' => $c->email ?? '',
+                    'phone', 'workphone' => $c->work_phone ?? ($c->mobile ?? ''),
+                    'mobile', 'mobilephone' => $c->mobile ?? '',
+                    'companyname', 'company' => $c->company_name ?? '',
+                    'receivablesbcy', 'receivables' => $currencySymbol . number_format($receivablesVal, 2),
+                    'unusedcreditsbcy', 'unusedcredits' => $currencySymbol . number_format($unusedCreditsVal, 2),
+                    'source', 'customersource' => $c->source ?? ($c->customer_source ?? 'user'),
+                    'status', 'customerstatus' => $c->status ?? 'active',
+                    'salutation' => $c->salutation ?? '',
+                    'customertype', 'type' => $c->customer_type ?? 'Business',
+                    'taxidpan', 'taxid', 'pan', 'gstinpan', 'gstin' => $c->gstin_pan ?? ($c->pan ?? ''),
+                    'currency', 'basecurrency' => $currencyCode,
+                    'paymentterms' => $c->payment_terms ?? 'Due on receipt',
+                    'portalaccess' => $c->portal_access ? 'Yes' : 'No',
+                    'openingbalance' => $currencySymbol . number_format($receivablesVal, 2),
+                    'receivableaccount' => $c->receivable_account ?? 'Accounts Receivable',
+                    'createdat', 'created' => $c->created_at ? $c->created_at->format('Y-m-d') : '-',
+                    'country' => $c->country ?? 'India',
+                    'billingaddress' => trim(($c->billing_street1 ?? '') . ' ' . ($c->billing_city ?? '') . ' ' . ($c->billing_state ?? '')),
+                    'shippingaddress' => trim(($c->shipping_street1 ?? '') . ' ' . ($c->shipping_city ?? '') . ' ' . ($c->shipping_state ?? '')),
+                    'remarks', 'notes', 'internalnotes' => $c->remarks ?? '',
+                    default => $c->{$normKey} ?? ($c->getAttribute($normKey) ?? '-')
+                };
+            }
+            $rows[] = $row;
+        }
+
+        return [$headings, $rows];
+    }
+
+    /**
+     * Helper to return currency symbol based on base currency code.
+     */
+    private function getCurrencySymbol(?string $currencyCode): string
+    {
+        $code = strtoupper(trim((string) $currencyCode));
+
+        return match ($code) {
+            'INR' => '₹',
+            'USD' => '$',
+            'EUR' => '€',
+            'GBP' => '£',
+            'AED' => 'AED ',
+            'SAR' => 'SAR ',
+            'JPY' => '¥',
+            'RUB' => '₽',
+            'CNY' => '¥',
+            'CAD' => 'CA$',
+            'AUD' => 'A$',
+            'SGD' => 'S$',
+            default => $code ? ($code . ' ') : '₹',
+        };
     }
 
     /**

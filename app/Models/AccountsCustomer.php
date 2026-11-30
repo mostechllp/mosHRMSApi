@@ -53,34 +53,38 @@ class AccountsCustomer extends Model
         'shipping_fax',
         'contact_persons',
         'remarks',
+        'source',
+        'status',
+        'unused_credits',
         'created_by',
         'updated_by',
     ];
 
     protected $casts = [
         'opening_balance' => 'decimal:2',
+        'unused_credits' => 'decimal:2',
         'portal_access' => 'boolean',
         'currencies' => 'array',
         'exchange_rates' => 'array',
         'contact_persons' => 'array',
     ];
 
-    protected $appends = [
-        'billing_address',
-        'shipping_address',
-        'displayName',
-        'firstName',
-        'lastName',
-        'companyName',
-        'workPhone',
-        'gstinPan',
-        'baseCurrency',
-        'exchangeRates',
-        'receivableAccount',
-        'openingBalance',
-        'paymentTerms',
-        'portalAccess',
-    ];
+    // protected $appends = [
+    //     'billing_address',
+    //     'shipping_address',
+    //     'displayName',
+    //     'firstName',
+    //     'lastName',
+    //     'companyName',
+    //     'workPhone',
+    //     'gstinPan',
+    //     'baseCurrency',
+    //     'exchangeRates',
+    //     'receivableAccount',
+    //     'openingBalance',
+    //     'paymentTerms',
+    //     'portalAccess',
+    // ];
 
     // Nested Address Accessors
     public function getBillingAddressAttribute(): array
