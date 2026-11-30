@@ -817,6 +817,10 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::apiResource('items', ItemApiController::class);
 
         // Sales -> Invoices (/api/admin/accounts/sales/invoices)
+        Route::get('sales/invoices/export', [InvoiceApiController::class, 'export']);
+        Route::get('sales/invoices/export/excel', [InvoiceApiController::class, 'exportExcel']);
+        Route::get('sales/invoices/export/pdf', [InvoiceApiController::class, 'exportPdf']);
+        Route::post('sales/invoices/import', [InvoiceApiController::class, 'import']);
         Route::get('sales/invoices/form-options', [InvoiceApiController::class, 'formOptions']);
         Route::get('sales/invoices/number-settings', [InvoiceApiController::class, 'getNumberSettings']);
         Route::put('sales/invoices/number-settings', [InvoiceApiController::class, 'updateNumberSettings']);
@@ -825,6 +829,10 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::apiResource('sales/invoices', InvoiceApiController::class);
 
         // Sales -> Recurring Invoices (/api/admin/accounts/sales/recurring)
+        Route::get('sales/recurring/export', [RecurringInvoiceApiController::class, 'export']);
+        Route::get('sales/recurring/export/excel', [RecurringInvoiceApiController::class, 'exportExcel']);
+        Route::get('sales/recurring/export/pdf', [RecurringInvoiceApiController::class, 'exportPdf']);
+        Route::post('sales/recurring/import', [RecurringInvoiceApiController::class, 'import']);
         Route::get('sales/recurring/form-options', [RecurringInvoiceApiController::class, 'formOptions']);
         Route::patch('sales/recurring/{recurring}/status', [RecurringInvoiceApiController::class, 'updateStatus']);
         Route::post('sales/recurring/{recurring}/generate-invoice', [RecurringInvoiceApiController::class, 'generateInvoice']);
@@ -905,6 +913,10 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::apiResource('items', ItemApiController::class);
 
     // Sales -> Invoices (/api/accounts/sales/invoices)
+    Route::get('sales/invoices/export', [InvoiceApiController::class, 'export']);
+    Route::get('sales/invoices/export/excel', [InvoiceApiController::class, 'exportExcel']);
+    Route::get('sales/invoices/export/pdf', [InvoiceApiController::class, 'exportPdf']);
+    Route::post('sales/invoices/import', [InvoiceApiController::class, 'import']);
     Route::get('sales/invoices/form-options', [InvoiceApiController::class, 'formOptions']);
     Route::get('sales/invoices/number-settings', [InvoiceApiController::class, 'getNumberSettings']);
     Route::put('sales/invoices/number-settings', [InvoiceApiController::class, 'updateNumberSettings']);
@@ -913,6 +925,10 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::apiResource('sales/invoices', InvoiceApiController::class);
 
     // Sales -> Recurring Invoices (/api/accounts/sales/recurring)
+    Route::get('sales/recurring/export', [RecurringInvoiceApiController::class, 'export']);
+    Route::get('sales/recurring/export/excel', [RecurringInvoiceApiController::class, 'exportExcel']);
+    Route::get('sales/recurring/export/pdf', [RecurringInvoiceApiController::class, 'exportPdf']);
+    Route::post('sales/recurring/import', [RecurringInvoiceApiController::class, 'import']);
     Route::get('sales/recurring/form-options', [RecurringInvoiceApiController::class, 'formOptions']);
     Route::patch('sales/recurring/{recurring}/status', [RecurringInvoiceApiController::class, 'updateStatus']);
     Route::post('sales/recurring/{recurring}/generate-invoice', [RecurringInvoiceApiController::class, 'generateInvoice']);
@@ -1019,6 +1035,10 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
 
 
     // Accounts -> Sales -> Invoices (/api/employee/accounts/sales/invoices)
+    Route::get('accounts/sales/invoices/export', [InvoiceApiController::class, 'export']);
+    Route::get('accounts/sales/invoices/export/excel', [InvoiceApiController::class, 'exportExcel']);
+    Route::get('accounts/sales/invoices/export/pdf', [InvoiceApiController::class, 'exportPdf']);
+    Route::post('accounts/sales/invoices/import', [InvoiceApiController::class, 'import']);
     Route::get('accounts/sales/invoices/form-options', [InvoiceApiController::class, 'formOptions']);
     Route::get('accounts/sales/invoices/number-settings', [InvoiceApiController::class, 'getNumberSettings']);
     Route::put('accounts/sales/invoices/number-settings', [InvoiceApiController::class, 'updateNumberSettings']);
@@ -1027,6 +1047,10 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
     Route::apiResource('accounts/sales/invoices', InvoiceApiController::class);
 
     // Accounts -> Sales -> Recurring Invoices (/api/employee/accounts/sales/recurring)
+    Route::get('accounts/sales/recurring/export', [RecurringInvoiceApiController::class, 'export']);
+    Route::get('accounts/sales/recurring/export/excel', [RecurringInvoiceApiController::class, 'exportExcel']);
+    Route::get('accounts/sales/recurring/export/pdf', [RecurringInvoiceApiController::class, 'exportPdf']);
+    Route::post('accounts/sales/recurring/import', [RecurringInvoiceApiController::class, 'import']);
     Route::get('accounts/sales/recurring/form-options', [RecurringInvoiceApiController::class, 'formOptions']);
     Route::patch('accounts/sales/recurring/{recurring}/status', [RecurringInvoiceApiController::class, 'updateStatus']);
     Route::post('accounts/sales/recurring/{recurring}/generate-invoice', [RecurringInvoiceApiController::class, 'generateInvoice']);
