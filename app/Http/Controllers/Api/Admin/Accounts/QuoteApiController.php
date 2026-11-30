@@ -420,19 +420,24 @@ class QuoteApiController extends ApiController
         $discountValue = (float) ($request->input('discount_value') ?? $request->input('discountValue') ?? $request->input('discount') ?? $quote->discount_value);
         $adjustment = $request->has('adjustment') ? (float) $request->input('adjustment') : (float) $quote->adjustment;
 
-        $itemsInput = $request->has('items')
-            ? $request->input('items', [])
-            : $quote->items()->get()->map(fn ($i) => [
-                'item_id'     => $i->item_id,
-                'item_name'   => $i->item_name,
-                'description' => $i->description,
-                'quantity'    => $i->quantity,
-                'rate'        => $i->rate,
-                'currency'    => $i->currency,
-                'gst_percent' => $i->gst_percent,
-            ])->toArray();
+        if ($request->has('items')) {
+            $itemsInput = $request->input('items', []);
+            $computed = $this->computeTotals($itemsInput, $discountType, $discountValue, $adjustment, $currency);
+        } else {
+            $subtotal = (float) $quote->subtotal;
+            $gstTotal = (float) $quote->gst_total;
+            $discountAmount = $discountType === 'percent'
+                ? round($subtotal * (min(100, max(0, $discountValue)) / 100), 2)
+                : round(min($subtotal, max(0, $discountValue)), 2);
 
-        $computed = $this->computeTotals($itemsInput, $discountType, $discountValue, $adjustment, $currency);
+            $computed = [
+                'items'           => [],
+                'subtotal'        => $subtotal,
+                'discount_amount' => $discountAmount,
+                'gst_total'       => $gstTotal,
+                'total'           => round($subtotal - $discountAmount + $gstTotal + $adjustment, 2),
+            ];
+        }
 
         $status = $request->filled('status')
             ? strtolower((string) $request->input('status'))

@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\Admin\Accounts\ContactPersonApiController;
 use App\Http\Controllers\Api\Admin\Accounts\CustomerApiController as AccountsCustomerApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ItemApiController;
 use App\Http\Controllers\Api\Admin\Accounts\QuoteApiController;
+use App\Http\Controllers\Api\Admin\Accounts\SalesOrderApiController;
 use App\Http\Controllers\Api\Admin\Accounts\VendorApiController;
 use App\Http\Controllers\Api\Admin\DocumentApiController;
 use App\Http\Controllers\Api\Admin\FolderApiController;
@@ -827,6 +828,24 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
             Route::get("{$quotePrefix}/{id}/pdf", [QuoteApiController::class, 'downloadPdf']);
             Route::apiResource($quotePrefix, QuoteApiController::class);
         }
+
+        // Revenue -> Sales Orders (Primary: /api/admin/accounts/revenue/sales-orders + alias /api/admin/accounts/sales-orders)
+        foreach (['revenue/sales-orders', 'sales-orders'] as $soPrefix) {
+            Route::get("{$soPrefix}/export", [SalesOrderApiController::class, 'export']);
+            Route::get("{$soPrefix}/export/excel", [SalesOrderApiController::class, 'exportExcel']);
+            Route::get("{$soPrefix}/export/pdf", [SalesOrderApiController::class, 'exportPdf']);
+            Route::post("{$soPrefix}/import", [SalesOrderApiController::class, 'import']);
+            Route::get("{$soPrefix}/form-options", [SalesOrderApiController::class, 'formOptions']);
+            Route::get("{$soPrefix}/customer-details/{customerId}", [SalesOrderApiController::class, 'customerDetails']);
+            Route::get("{$soPrefix}/number-preferences", [SalesOrderApiController::class, 'numberPreferences']);
+            Route::put("{$soPrefix}/number-preferences", [SalesOrderApiController::class, 'updateNumberPreferences']);
+            Route::patch("{$soPrefix}/{id}/status", [SalesOrderApiController::class, 'updateStatus']);
+            Route::post("{$soPrefix}/{id}/attachments", [SalesOrderApiController::class, 'uploadAttachments']);
+            Route::delete("{$soPrefix}/{id}/attachments/{attachmentId}", [SalesOrderApiController::class, 'deleteAttachment']);
+            Route::get("{$soPrefix}/{id}/attachments/{attachmentId}/download", [SalesOrderApiController::class, 'downloadAttachment']);
+            Route::get("{$soPrefix}/{id}/pdf", [SalesOrderApiController::class, 'downloadPdf']);
+            Route::apiResource($soPrefix, SalesOrderApiController::class);
+        }
     });
 });
 
@@ -883,6 +902,24 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
         Route::patch("{$quotePrefix}/{id}/status", [QuoteApiController::class, 'updateStatus']);
         Route::get("{$quotePrefix}/{id}/pdf", [QuoteApiController::class, 'downloadPdf']);
         Route::apiResource($quotePrefix, QuoteApiController::class);
+    }
+
+    // Sales Orders (/api/accounts/revenue/sales-orders & /api/accounts/sales-orders)
+    foreach (['revenue/sales-orders', 'sales-orders'] as $soPrefix) {
+        Route::get("{$soPrefix}/export", [SalesOrderApiController::class, 'export']);
+        Route::get("{$soPrefix}/export/excel", [SalesOrderApiController::class, 'exportExcel']);
+        Route::get("{$soPrefix}/export/pdf", [SalesOrderApiController::class, 'exportPdf']);
+        Route::post("{$soPrefix}/import", [SalesOrderApiController::class, 'import']);
+        Route::get("{$soPrefix}/form-options", [SalesOrderApiController::class, 'formOptions']);
+        Route::get("{$soPrefix}/customer-details/{customerId}", [SalesOrderApiController::class, 'customerDetails']);
+        Route::get("{$soPrefix}/number-preferences", [SalesOrderApiController::class, 'numberPreferences']);
+        Route::put("{$soPrefix}/number-preferences", [SalesOrderApiController::class, 'updateNumberPreferences']);
+        Route::patch("{$soPrefix}/{id}/status", [SalesOrderApiController::class, 'updateStatus']);
+        Route::post("{$soPrefix}/{id}/attachments", [SalesOrderApiController::class, 'uploadAttachments']);
+        Route::delete("{$soPrefix}/{id}/attachments/{attachmentId}", [SalesOrderApiController::class, 'deleteAttachment']);
+        Route::get("{$soPrefix}/{id}/attachments/{attachmentId}/download", [SalesOrderApiController::class, 'downloadAttachment']);
+        Route::get("{$soPrefix}/{id}/pdf", [SalesOrderApiController::class, 'downloadPdf']);
+        Route::apiResource($soPrefix, SalesOrderApiController::class);
     }
 });
 
