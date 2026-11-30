@@ -2,18 +2,22 @@
 
 namespace App\Http\Controllers\Api\Admin\Accounts;
 
+use App\Exports\AccountsInvoiceExport;
 use App\Http\Controllers\Api\ApiController;
+use App\Imports\AccountsInvoiceImport;
 use App\Models\AccountsCustomer;
 use App\Models\AccountsInvoice;
 use App\Models\AccountsInvoiceAttachment;
 use App\Models\AccountsItem;
 use App\Models\AccountsTransactionNumberSetting;
 use App\Models\Employee;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Maatwebsite\Excel\Facades\Excel;
 
 class InvoiceApiController extends ApiController
 {
@@ -43,38 +47,85 @@ class InvoiceApiController extends ApiController
      */
     public function index(Request $request): JsonResponse
     {
-        $user = auth('api')->user();
-        $query = AccountsInvoice::with(['items', 'attachments', 'customer:id,display_name,email']);
-        $this->scopeCompany($query, $user);
-
-        if ($search = trim((string) $request->input('search', ''))) {
-            $query->where(function ($q) use ($search) {
-                $q->where('invoice_number', 'like', "%{$search}%")
-                    ->orWhere('customer_name', 'like', "%{$search}%")
-                    ->orWhere('order_number', 'like', "%{$search}%")
-                    ->orWhere('subject', 'like', "%{$search}%");
-            });
-        }
-
-        if ($status = $request->input('status')) {
-            if (strtolower($status) !== 'all') {
-                $query->where('status', $status);
-            }
-        }
-
-        if ($customerId = $request->input('customer_id')) {
-            $query->where('customer_id', $customerId);
-        }
-
-        match ($request->input('sort_by', 'date_desc')) {
-            'date_asc' => $query->orderBy('invoice_date', 'asc')->orderBy('id', 'asc'),
-            'amount_desc' => $query->orderBy('total', 'desc'),
-            'amount_asc' => $query->orderBy('total', 'asc'),
-            default => $query->orderBy('invoice_date', 'desc')->orderBy('id', 'desc'),
-        };
-
+        $query = $this->buildFilteredQuery($request);
         $perPage = max(1, (int) $request->input('per_page', 15));
         return $this->success($query->paginate($perPage));
+    }
+
+    /**
+     * Unified Export for Accounts Invoices (supports format=xlsx, csv, pdf).
+     */
+    public function export(Request $request)
+    {
+        $format = strtolower((string) $request->input('format', 'xlsx'));
+        if ($format === 'pdf') {
+            return $this->exportPdf($request);
+        }
+
+        return $this->exportExcel($request);
+    }
+
+    /**
+     * Export Accounts Invoices to Excel or CSV.
+     */
+    public function exportExcel(Request $request)
+    {
+        $invoices = $this->buildFilteredQuery($request)->get();
+        $rows = $this->prepareExportRows($invoices);
+        $filename = 'accounts_invoices_' . now()->format('YmdHis');
+
+        $format = strtolower((string) $request->input('format', 'xlsx'));
+        if ($format === 'csv') {
+            return Excel::download(new AccountsInvoiceExport($rows), $filename . '.csv', \Maatwebsite\Excel\Excel::CSV);
+        }
+
+        return Excel::download(new AccountsInvoiceExport($rows), $filename . '.xlsx', \Maatwebsite\Excel\Excel::XLSX);
+    }
+
+    /**
+     * Export Accounts Invoices to PDF.
+     */
+    public function exportPdf(Request $request)
+    {
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+
+        $invoices = $this->buildFilteredQuery($request)->get();
+        $export = new AccountsInvoiceExport($this->prepareExportRows($invoices));
+
+        $pdf = Pdf::loadView('reports.generic_pdf', [
+            'data' => $export->array(),
+            'headings' => $export->headings(),
+            'title' => 'Accounts Invoices Report',
+        ])->setPaper('a4', 'landscape');
+
+        return $pdf->download('accounts_invoices_' . now()->format('YmdHis') . '.pdf');
+    }
+
+    /**
+     * Import Accounts Invoices from an Excel or CSV file.
+     */
+    public function import(Request $request): JsonResponse
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:xlsx,xls,csv,txt',
+        ]);
+
+        $user = auth('api')->user();
+        $importer = new AccountsInvoiceImport($user?->company_id, $user?->id);
+
+        try {
+            Excel::import($importer, $request->file('file'));
+
+            return $this->success([
+                'imported_count' => $importer->getImportedCount(),
+                'skipped_count' => $importer->getSkippedCount(),
+                'errors' => $importer->getErrors(),
+            ], 'Invoices imported successfully.');
+        } catch (\Throwable $e) {
+            return $this->error('Failed to import invoices: ' . $e->getMessage(), 422);
+        }
     }
 
     /**
@@ -512,6 +563,70 @@ class InvoiceApiController extends ApiController
     }
 
     /* ── Private Helpers ────────────────────────────────────────────────────── */
+
+    private function buildFilteredQuery(Request $request)
+    {
+        $user = auth('api')->user();
+        $query = AccountsInvoice::with(['items', 'attachments', 'customer:id,display_name,email']);
+        $this->scopeCompany($query, $user);
+
+        if ($search = trim((string) $request->input('search', ''))) {
+            $query->where(function ($q) use ($search) {
+                $q->where('invoice_number', 'like', "%{$search}%")
+                    ->orWhere('customer_name', 'like', "%{$search}%")
+                    ->orWhere('order_number', 'like', "%{$search}%")
+                    ->orWhere('subject', 'like', "%{$search}%");
+            });
+        }
+
+        if ($status = $request->input('status')) {
+            if (strtolower($status) !== 'all') {
+                $query->where('status', $status);
+            }
+        }
+
+        if ($customerId = $request->input('customer_id')) {
+            $query->where('customer_id', $customerId);
+        }
+
+        match ($request->input('sort_by', 'date_desc')) {
+            'date_asc' => $query->orderBy('invoice_date', 'asc')->orderBy('id', 'asc'),
+            'amount_desc' => $query->orderBy('total', 'desc'),
+            'amount_asc' => $query->orderBy('total', 'asc'),
+            default => $query->orderBy('invoice_date', 'desc')->orderBy('id', 'desc'),
+        };
+
+        return $query;
+    }
+
+    private function prepareExportRows($invoices): array
+    {
+        $rows = [];
+        foreach ($invoices as $invoice) {
+            $rows[] = [
+                $invoice->invoice_number,
+                $invoice->customer_name,
+                $invoice->customer_email ?? '',
+                $invoice->order_number ?? '',
+                $invoice->subject ?? '',
+                $invoice->invoice_date ? $invoice->invoice_date->format('Y-m-d') : '',
+                $invoice->due_date ? $invoice->due_date->format('Y-m-d') : '',
+                $invoice->payment_terms ?? '',
+                $invoice->salesperson ?? '',
+                $invoice->status ?? 'Draft',
+                $invoice->currency ?? 'INR',
+                number_format((float) $invoice->subtotal, 2, '.', ''),
+                number_format((float) $invoice->discount_amount, 2, '.', ''),
+                number_format((float) $invoice->tax_total, 2, '.', ''),
+                number_format((float) $invoice->adjustment, 2, '.', ''),
+                number_format((float) $invoice->total, 2, '.', ''),
+                number_format((float) $invoice->amount_paid, 2, '.', ''),
+                number_format((float) $invoice->balance_due, 2, '.', ''),
+            ];
+        }
+
+        return $rows;
+    }
 
     private function scopeCompany($query, $user): void
     {

@@ -2,18 +2,22 @@
 
 namespace App\Http\Controllers\Api\Admin\Accounts;
 
+use App\Exports\AccountsRecurringInvoiceExport;
 use App\Http\Controllers\Api\ApiController;
+use App\Imports\AccountsRecurringInvoiceImport;
 use App\Models\AccountsCustomer;
 use App\Models\AccountsInvoice;
 use App\Models\AccountsItem;
 use App\Models\AccountsRecurringInvoice;
 use App\Models\AccountsTransactionNumberSetting;
 use App\Models\Employee;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Maatwebsite\Excel\Facades\Excel;
 
 class RecurringInvoiceApiController extends ApiController
 {
@@ -47,42 +51,85 @@ class RecurringInvoiceApiController extends ApiController
      */
     public function index(Request $request): JsonResponse
     {
-        $user = auth('api')->user();
-        $query = AccountsRecurringInvoice::with([
-            'items',
-            'customer:id,display_name,email',
-            'childInvoices:id,recurring_invoice_id,invoice_number,invoice_date,total,status',
-        ]);
-        $this->scopeCompany($query, $user);
-
-        if ($search = trim((string) $request->input('search', ''))) {
-            $query->where(function ($q) use ($search) {
-                $q->where('profile_name', 'like', "%{$search}%")
-                    ->orWhere('customer_name', 'like', "%{$search}%")
-                    ->orWhere('order_number', 'like', "%{$search}%")
-                    ->orWhere('subject', 'like', "%{$search}%");
-            });
-        }
-
-        if ($status = $request->input('status')) {
-            if (strtolower($status) !== 'all') {
-                $query->where('status', $status);
-            }
-        }
-
-        if ($customerId = $request->input('customer_id')) {
-            $query->where('customer_id', $customerId);
-        }
-
-        match ($request->input('sort_by', 'date_desc')) {
-            'date_asc' => $query->orderBy('start_date', 'asc')->orderBy('id', 'asc'),
-            'name_asc' => $query->orderBy('profile_name', 'asc'),
-            'name_desc' => $query->orderBy('profile_name', 'desc'),
-            default => $query->orderBy('start_date', 'desc')->orderBy('id', 'desc'),
-        };
-
+        $query = $this->buildFilteredQuery($request);
         $perPage = max(1, (int) $request->input('per_page', 15));
         return $this->success($query->paginate($perPage));
+    }
+
+    /**
+     * Unified Export for Recurring Invoices (supports format=xlsx, csv, pdf).
+     */
+    public function export(Request $request)
+    {
+        $format = strtolower((string) $request->input('format', 'xlsx'));
+        if ($format === 'pdf') {
+            return $this->exportPdf($request);
+        }
+
+        return $this->exportExcel($request);
+    }
+
+    /**
+     * Export Recurring Invoices to Excel or CSV.
+     */
+    public function exportExcel(Request $request)
+    {
+        $profiles = $this->buildFilteredQuery($request)->get();
+        $rows = $this->prepareExportRows($profiles);
+        $filename = 'accounts_recurring_invoices_' . now()->format('YmdHis');
+
+        $format = strtolower((string) $request->input('format', 'xlsx'));
+        if ($format === 'csv') {
+            return Excel::download(new AccountsRecurringInvoiceExport($rows), $filename . '.csv', \Maatwebsite\Excel\Excel::CSV);
+        }
+
+        return Excel::download(new AccountsRecurringInvoiceExport($rows), $filename . '.xlsx', \Maatwebsite\Excel\Excel::XLSX);
+    }
+
+    /**
+     * Export Recurring Invoices to PDF.
+     */
+    public function exportPdf(Request $request)
+    {
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+
+        $profiles = $this->buildFilteredQuery($request)->get();
+        $export = new AccountsRecurringInvoiceExport($this->prepareExportRows($profiles));
+
+        $pdf = Pdf::loadView('reports.generic_pdf', [
+            'data' => $export->array(),
+            'headings' => $export->headings(),
+            'title' => 'Accounts Recurring Invoices Report',
+        ])->setPaper('a4', 'landscape');
+
+        return $pdf->download('accounts_recurring_invoices_' . now()->format('YmdHis') . '.pdf');
+    }
+
+    /**
+     * Import Recurring Invoices from an Excel or CSV file.
+     */
+    public function import(Request $request): JsonResponse
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:xlsx,xls,csv,txt',
+        ]);
+
+        $user = auth('api')->user();
+        $importer = new AccountsRecurringInvoiceImport($user?->company_id, $user?->id);
+
+        try {
+            Excel::import($importer, $request->file('file'));
+
+            return $this->success([
+                'imported_count' => $importer->getImportedCount(),
+                'skipped_count' => $importer->getSkippedCount(),
+                'errors' => $importer->getErrors(),
+            ], 'Recurring invoices imported successfully.');
+        } catch (\Throwable $e) {
+            return $this->error('Failed to import recurring invoices: ' . $e->getMessage(), 422);
+        }
     }
 
     /**
@@ -503,6 +550,74 @@ class RecurringInvoiceApiController extends ApiController
     }
 
     /* ── Private Helpers ────────────────────────────────────────────────────── */
+
+    private function buildFilteredQuery(Request $request)
+    {
+        $user = auth('api')->user();
+        $query = AccountsRecurringInvoice::with([
+            'items',
+            'customer:id,display_name,email',
+            'childInvoices:id,recurring_invoice_id,invoice_number,invoice_date,total,status',
+        ]);
+        $this->scopeCompany($query, $user);
+
+        if ($search = trim((string) $request->input('search', ''))) {
+            $query->where(function ($q) use ($search) {
+                $q->where('profile_name', 'like', "%{$search}%")
+                    ->orWhere('customer_name', 'like', "%{$search}%")
+                    ->orWhere('order_number', 'like', "%{$search}%")
+                    ->orWhere('subject', 'like', "%{$search}%");
+            });
+        }
+
+        if ($status = $request->input('status')) {
+            if (strtolower($status) !== 'all') {
+                $query->where('status', $status);
+            }
+        }
+
+        if ($customerId = $request->input('customer_id')) {
+            $query->where('customer_id', $customerId);
+        }
+
+        match ($request->input('sort_by', 'date_desc')) {
+            'date_asc' => $query->orderBy('start_date', 'asc')->orderBy('id', 'asc'),
+            'name_asc' => $query->orderBy('profile_name', 'asc'),
+            'name_desc' => $query->orderBy('profile_name', 'desc'),
+            default => $query->orderBy('start_date', 'desc')->orderBy('id', 'desc'),
+        };
+
+        return $query;
+    }
+
+    private function prepareExportRows($profiles): array
+    {
+        $rows = [];
+        foreach ($profiles as $profile) {
+            $rows[] = [
+                $profile->profile_name,
+                $profile->customer_name,
+                $profile->customer_email ?? '',
+                $profile->order_number ?? '',
+                $profile->repeat_every ?? 'Month',
+                $profile->start_date ? $profile->start_date->format('Y-m-d') : '',
+                $profile->end_date ? $profile->end_date->format('Y-m-d') : '',
+                $profile->never_expires ? 'Yes' : 'No',
+                $profile->next_invoice_date ? $profile->next_invoice_date->format('Y-m-d') : '',
+                $profile->payment_terms ?? '',
+                $profile->salesperson ?? '',
+                $profile->status ?? 'Active',
+                $profile->currency ?? 'INR',
+                number_format((float) $profile->subtotal, 2, '.', ''),
+                number_format((float) $profile->discount_amount, 2, '.', ''),
+                number_format((float) $profile->tax_total, 2, '.', ''),
+                number_format((float) $profile->adjustment, 2, '.', ''),
+                number_format((float) $profile->total, 2, '.', ''),
+            ];
+        }
+
+        return $rows;
+    }
 
     private function scopeCompany($query, $user): void
     {
