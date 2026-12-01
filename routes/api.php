@@ -874,6 +874,9 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
             Route::put("{$quotePrefix}/number-preferences", [QuoteApiController::class, 'updateNumberPreferences']);
             Route::patch("{$quotePrefix}/{id}/status", [QuoteApiController::class, 'updateStatus']);
             Route::get("{$quotePrefix}/{id}/pdf", [QuoteApiController::class, 'downloadPdf']);
+            Route::post("{$quotePrefix}/{id}/convert-to-sales-order", [QuoteApiController::class, 'convertToSalesOrder']);
+            Route::get("{$quotePrefix}/{id}/email-preview", [QuoteApiController::class, 'emailPreview']);
+            Route::post("{$quotePrefix}/{id}/send-email", [QuoteApiController::class, 'sendEmail']);
             Route::apiResource($quotePrefix, QuoteApiController::class);
         }
 
@@ -1014,6 +1017,9 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
         Route::put("{$quotePrefix}/number-preferences", [QuoteApiController::class, 'updateNumberPreferences']);
         Route::patch("{$quotePrefix}/{id}/status", [QuoteApiController::class, 'updateStatus']);
         Route::get("{$quotePrefix}/{id}/pdf", [QuoteApiController::class, 'downloadPdf']);
+        Route::post("{$quotePrefix}/{id}/convert-to-sales-order", [QuoteApiController::class, 'convertToSalesOrder']);
+        Route::get("{$quotePrefix}/{id}/email-preview", [QuoteApiController::class, 'emailPreview']);
+        Route::post("{$quotePrefix}/{id}/send-email", [QuoteApiController::class, 'sendEmail']);
         Route::apiResource($quotePrefix, QuoteApiController::class);
     }
 

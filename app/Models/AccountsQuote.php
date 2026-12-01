@@ -90,6 +90,11 @@ class AccountsQuote extends Model
         return $this->hasMany(AccountsQuoteItem::class, 'quote_id')->orderBy('sort_order');
     }
 
+    public function salesOrders(): HasMany
+    {
+        return $this->hasMany(AccountsSalesOrder::class, 'quote_id');
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
