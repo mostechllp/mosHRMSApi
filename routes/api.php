@@ -14,10 +14,17 @@ use App\Http\Controllers\Api\Admin\HolidayApiController;
 use App\Http\Controllers\Api\Admin\DashboardApiController;
 use App\Http\Controllers\Api\Admin\PartyApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ContactPersonApiController;
+use App\Http\Controllers\Api\Admin\Accounts\CreditNoteApiController;
 use App\Http\Controllers\Api\Admin\Accounts\CustomerApiController as AccountsCustomerApiController;
+use App\Http\Controllers\Api\Admin\Accounts\InvoiceApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ItemApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ProjectApiController as AccountsProjectApiController;
+use App\Http\Controllers\Api\Admin\Accounts\RecurringInvoiceApiController;
+use App\Http\Controllers\Api\Admin\Accounts\QuoteApiController;
+use App\Http\Controllers\Api\Admin\Accounts\SalesOrderApiController;
 use App\Http\Controllers\Api\Admin\Accounts\VendorApiController;
+use App\Http\Controllers\Api\Admin\Accounts\DeliveryChallanApiController;
+use App\Http\Controllers\Api\Admin\Accounts\PaymentReceiptApiController;
 use App\Http\Controllers\Api\Admin\DocumentApiController;
 use App\Http\Controllers\Api\Admin\FolderApiController;
 use App\Http\Controllers\Api\Admin\LeaveApiController;
@@ -827,6 +834,99 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::delete('projects/time-logs/{timeLog}', [AccountsProjectApiController::class, 'destroyTimeLog']);
         Route::post('projects/{project}/time-logs', [AccountsProjectApiController::class, 'storeTimeLog']);
         Route::apiResource('projects', AccountsProjectApiController::class);
+        // Delivery Challans
+        Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
+        Route::get('delivery-challans/export', [DeliveryChallanApiController::class, 'export']);
+        Route::get('delivery-challans/export/excel', [DeliveryChallanApiController::class, 'exportExcel']);
+        Route::get('delivery-challans/export/pdf', [DeliveryChallanApiController::class, 'exportPdf']);
+        Route::post('delivery-challans/import', [DeliveryChallanApiController::class, 'import']);
+        Route::get('delivery-challans/form-options', [DeliveryChallanApiController::class, 'formOptions']);
+        Route::apiResource('delivery-challans', DeliveryChallanApiController::class);
+
+        // Payments Received
+        Route::get('payments-received/customers', [PaymentReceiptApiController::class, 'customers']);
+        Route::get('payments-received/export', [PaymentReceiptApiController::class, 'export']);
+        Route::get('payments-received/export/excel', [PaymentReceiptApiController::class, 'exportExcel']);
+        Route::get('payments-received/export/pdf', [PaymentReceiptApiController::class, 'exportPdf']);
+        Route::post('payments-received/import', [PaymentReceiptApiController::class, 'import']);
+        Route::get('payments-received/form-options', [PaymentReceiptApiController::class, 'formOptions']);
+        Route::apiResource('payments-received', PaymentReceiptApiController::class);
+        Route::apiResource('payment-receipts', PaymentReceiptApiController::class);
+        // Sales -> Invoices (/api/admin/accounts/sales/invoices)
+        Route::get('sales/invoices/export', [InvoiceApiController::class, 'export']);
+        Route::get('sales/invoices/export/excel', [InvoiceApiController::class, 'exportExcel']);
+        Route::get('sales/invoices/export/pdf', [InvoiceApiController::class, 'exportPdf']);
+        Route::post('sales/invoices/import', [InvoiceApiController::class, 'import']);
+        Route::get('sales/invoices/form-options', [InvoiceApiController::class, 'formOptions']);
+        Route::get('sales/invoices/number-settings', [InvoiceApiController::class, 'getNumberSettings']);
+        Route::put('sales/invoices/number-settings', [InvoiceApiController::class, 'updateNumberSettings']);
+        Route::patch('sales/invoices/{invoice}/status', [InvoiceApiController::class, 'updateStatus']);
+        Route::get('sales/invoices/{invoice}/pdf', [InvoiceApiController::class, 'downloadPdf']);
+        Route::post('sales/invoices/{invoice}/send-email', [InvoiceApiController::class, 'sendEmail']);
+        Route::get('sales/invoices/{invoice}/payments', [InvoiceApiController::class, 'payments']);
+        Route::post('sales/invoices/{invoice}/record-payment', [InvoiceApiController::class, 'recordPayment']);
+        Route::delete('sales/invoices/{invoice}/attachments/{attachment}', [InvoiceApiController::class, 'deleteAttachment']);
+        Route::apiResource('sales/invoices', InvoiceApiController::class);
+
+        // Sales -> Recurring Invoices (/api/admin/accounts/sales/recurring)
+        Route::get('sales/recurring/export', [RecurringInvoiceApiController::class, 'export']);
+        Route::get('sales/recurring/export/excel', [RecurringInvoiceApiController::class, 'exportExcel']);
+        Route::get('sales/recurring/export/pdf', [RecurringInvoiceApiController::class, 'exportPdf']);
+        Route::post('sales/recurring/import', [RecurringInvoiceApiController::class, 'import']);
+        Route::get('sales/recurring/form-options', [RecurringInvoiceApiController::class, 'formOptions']);
+        Route::patch('sales/recurring/{recurring}/status', [RecurringInvoiceApiController::class, 'updateStatus']);
+        Route::post('sales/recurring/{recurring}/generate-invoice', [RecurringInvoiceApiController::class, 'generateInvoice']);
+        Route::apiResource('sales/recurring', RecurringInvoiceApiController::class);
+        // Revenue -> Quotes (Primary: /api/admin/accounts/revenue/quotes + alias /api/admin/accounts/quotes)
+        foreach (['revenue/quotes', 'quotes'] as $quotePrefix) {
+            Route::get("{$quotePrefix}/export", [QuoteApiController::class, 'export']);
+            Route::get("{$quotePrefix}/export/excel", [QuoteApiController::class, 'exportExcel']);
+            Route::get("{$quotePrefix}/export/pdf", [QuoteApiController::class, 'exportPdf']);
+            Route::post("{$quotePrefix}/import", [QuoteApiController::class, 'import']);
+            Route::get("{$quotePrefix}/form-options", [QuoteApiController::class, 'formOptions']);
+            Route::get("{$quotePrefix}/customer-details/{customerId}", [QuoteApiController::class, 'customerDetails']);
+            Route::get("{$quotePrefix}/number-preferences", [QuoteApiController::class, 'numberPreferences']);
+            Route::put("{$quotePrefix}/number-preferences", [QuoteApiController::class, 'updateNumberPreferences']);
+            Route::patch("{$quotePrefix}/{id}/status", [QuoteApiController::class, 'updateStatus']);
+            Route::get("{$quotePrefix}/{id}/pdf", [QuoteApiController::class, 'downloadPdf']);
+            Route::post("{$quotePrefix}/{id}/convert-to-sales-order", [QuoteApiController::class, 'convertToSalesOrder']);
+            Route::get("{$quotePrefix}/{id}/email-preview", [QuoteApiController::class, 'emailPreview']);
+            Route::post("{$quotePrefix}/{id}/send-email", [QuoteApiController::class, 'sendEmail']);
+            Route::apiResource($quotePrefix, QuoteApiController::class);
+        }
+
+        // Revenue -> Sales Orders (Primary: /api/admin/accounts/revenue/sales-orders + alias /api/admin/accounts/sales-orders)
+        foreach (['revenue/sales-orders', 'sales-orders'] as $soPrefix) {
+            Route::get("{$soPrefix}/export", [SalesOrderApiController::class, 'export']);
+            Route::get("{$soPrefix}/export/excel", [SalesOrderApiController::class, 'exportExcel']);
+            Route::get("{$soPrefix}/export/pdf", [SalesOrderApiController::class, 'exportPdf']);
+            Route::post("{$soPrefix}/import", [SalesOrderApiController::class, 'import']);
+            Route::get("{$soPrefix}/form-options", [SalesOrderApiController::class, 'formOptions']);
+            Route::get("{$soPrefix}/customer-details/{customerId}", [SalesOrderApiController::class, 'customerDetails']);
+            Route::get("{$soPrefix}/number-preferences", [SalesOrderApiController::class, 'numberPreferences']);
+            Route::put("{$soPrefix}/number-preferences", [SalesOrderApiController::class, 'updateNumberPreferences']);
+            Route::patch("{$soPrefix}/{id}/status", [SalesOrderApiController::class, 'updateStatus']);
+            Route::post("{$soPrefix}/{id}/attachments", [SalesOrderApiController::class, 'uploadAttachments']);
+            Route::delete("{$soPrefix}/{id}/attachments/{attachmentId}", [SalesOrderApiController::class, 'deleteAttachment']);
+            Route::get("{$soPrefix}/{id}/attachments/{attachmentId}/download", [SalesOrderApiController::class, 'downloadAttachment']);
+            Route::get("{$soPrefix}/{id}/pdf", [SalesOrderApiController::class, 'downloadPdf']);
+            Route::apiResource($soPrefix, SalesOrderApiController::class);
+        }
+
+        // Revenue -> Credit Notes (Primary: /api/admin/accounts/revenue/credit-notes + alias /api/admin/accounts/credit-notes)
+        foreach (['revenue/credit-notes', 'credit-notes'] as $cnPrefix) {
+            Route::get("{$cnPrefix}/export", [CreditNoteApiController::class, 'export']);
+            Route::get("{$cnPrefix}/export/excel", [CreditNoteApiController::class, 'exportExcel']);
+            Route::get("{$cnPrefix}/export/pdf", [CreditNoteApiController::class, 'exportPdf']);
+            Route::post("{$cnPrefix}/import", [CreditNoteApiController::class, 'import']);
+            Route::get("{$cnPrefix}/form-options", [CreditNoteApiController::class, 'formOptions']);
+            Route::get("{$cnPrefix}/customer-details/{customerId}", [CreditNoteApiController::class, 'customerDetails']);
+            Route::get("{$cnPrefix}/number-preferences", [CreditNoteApiController::class, 'numberPreferences']);
+            Route::put("{$cnPrefix}/number-preferences", [CreditNoteApiController::class, 'updateNumberPreferences']);
+            Route::patch("{$cnPrefix}/{id}/status", [CreditNoteApiController::class, 'updateStatus']);
+            Route::get("{$cnPrefix}/{id}/pdf", [CreditNoteApiController::class, 'downloadPdf']);
+            Route::apiResource($cnPrefix, CreditNoteApiController::class);
+        }
     });
 });
 
@@ -884,6 +984,106 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::delete('projects/time-logs/{timeLog}', [AccountsProjectApiController::class, 'destroyTimeLog']);
     Route::post('projects/{project}/time-logs', [AccountsProjectApiController::class, 'storeTimeLog']);
     Route::apiResource('projects', AccountsProjectApiController::class);
+    // Delivery Challans (/api/accounts/delivery-challans)
+    Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
+    Route::get('delivery-challans/export', [DeliveryChallanApiController::class, 'export']);
+    Route::get('delivery-challans/export/excel', [DeliveryChallanApiController::class, 'exportExcel']);
+    Route::get('delivery-challans/export/pdf', [DeliveryChallanApiController::class, 'exportPdf']);
+    Route::post('delivery-challans/import', [DeliveryChallanApiController::class, 'import']);
+    Route::get('delivery-challans/form-options', [DeliveryChallanApiController::class, 'formOptions']);
+    Route::apiResource('delivery-challans', DeliveryChallanApiController::class);
+
+    // Payments Received (/api/accounts/payments-received and /api/accounts/payment-receipts)
+    Route::get('payments-received/customers', [PaymentReceiptApiController::class, 'customers']);
+    Route::get('payments-received/export', [PaymentReceiptApiController::class, 'export']);
+    Route::get('payments-received/export/excel', [PaymentReceiptApiController::class, 'exportExcel']);
+    Route::get('payments-received/export/pdf', [PaymentReceiptApiController::class, 'exportPdf']);
+    Route::post('payments-received/import', [PaymentReceiptApiController::class, 'import']);
+    Route::get('payments-received/form-options', [PaymentReceiptApiController::class, 'formOptions']);
+    Route::apiResource('payments-received', PaymentReceiptApiController::class);
+
+    Route::get('payment-receipts/customers', [PaymentReceiptApiController::class, 'customers']);
+    Route::get('payment-receipts/export', [PaymentReceiptApiController::class, 'export']);
+    Route::get('payment-receipts/export/excel', [PaymentReceiptApiController::class, 'exportExcel']);
+    Route::get('payment-receipts/export/pdf', [PaymentReceiptApiController::class, 'exportPdf']);
+    Route::post('payment-receipts/import', [PaymentReceiptApiController::class, 'import']);
+    Route::get('payment-receipts/form-options', [PaymentReceiptApiController::class, 'formOptions']);
+    Route::apiResource('payment-receipts', PaymentReceiptApiController::class);
+    // Sales -> Invoices (/api/accounts/sales/invoices)
+    Route::get('sales/invoices/export', [InvoiceApiController::class, 'export']);
+    Route::get('sales/invoices/export/excel', [InvoiceApiController::class, 'exportExcel']);
+    Route::get('sales/invoices/export/pdf', [InvoiceApiController::class, 'exportPdf']);
+    Route::post('sales/invoices/import', [InvoiceApiController::class, 'import']);
+    Route::get('sales/invoices/form-options', [InvoiceApiController::class, 'formOptions']);
+    Route::get('sales/invoices/number-settings', [InvoiceApiController::class, 'getNumberSettings']);
+    Route::put('sales/invoices/number-settings', [InvoiceApiController::class, 'updateNumberSettings']);
+    Route::patch('sales/invoices/{invoice}/status', [InvoiceApiController::class, 'updateStatus']);
+    Route::get('sales/invoices/{invoice}/pdf', [InvoiceApiController::class, 'downloadPdf']);
+    Route::post('sales/invoices/{invoice}/send-email', [InvoiceApiController::class, 'sendEmail']);
+    Route::get('sales/invoices/{invoice}/payments', [InvoiceApiController::class, 'payments']);
+    Route::post('sales/invoices/{invoice}/record-payment', [InvoiceApiController::class, 'recordPayment']);
+    Route::delete('sales/invoices/{invoice}/attachments/{attachment}', [InvoiceApiController::class, 'deleteAttachment']);
+    Route::apiResource('sales/invoices', InvoiceApiController::class);
+
+    // Sales -> Recurring Invoices (/api/accounts/sales/recurring)
+    Route::get('sales/recurring/export', [RecurringInvoiceApiController::class, 'export']);
+    Route::get('sales/recurring/export/excel', [RecurringInvoiceApiController::class, 'exportExcel']);
+    Route::get('sales/recurring/export/pdf', [RecurringInvoiceApiController::class, 'exportPdf']);
+    Route::post('sales/recurring/import', [RecurringInvoiceApiController::class, 'import']);
+    Route::get('sales/recurring/form-options', [RecurringInvoiceApiController::class, 'formOptions']);
+    Route::patch('sales/recurring/{recurring}/status', [RecurringInvoiceApiController::class, 'updateStatus']);
+    Route::post('sales/recurring/{recurring}/generate-invoice', [RecurringInvoiceApiController::class, 'generateInvoice']);
+    Route::apiResource('sales/recurring', RecurringInvoiceApiController::class);
+    // Quotes (/api/accounts/revenue/quotes & /api/accounts/quotes)
+    foreach (['revenue/quotes', 'quotes'] as $quotePrefix) {
+        Route::get("{$quotePrefix}/export", [QuoteApiController::class, 'export']);
+        Route::get("{$quotePrefix}/export/excel", [QuoteApiController::class, 'exportExcel']);
+        Route::get("{$quotePrefix}/export/pdf", [QuoteApiController::class, 'exportPdf']);
+        Route::post("{$quotePrefix}/import", [QuoteApiController::class, 'import']);
+        Route::get("{$quotePrefix}/form-options", [QuoteApiController::class, 'formOptions']);
+        Route::get("{$quotePrefix}/customer-details/{customerId}", [QuoteApiController::class, 'customerDetails']);
+        Route::get("{$quotePrefix}/number-preferences", [QuoteApiController::class, 'numberPreferences']);
+        Route::put("{$quotePrefix}/number-preferences", [QuoteApiController::class, 'updateNumberPreferences']);
+        Route::patch("{$quotePrefix}/{id}/status", [QuoteApiController::class, 'updateStatus']);
+        Route::get("{$quotePrefix}/{id}/pdf", [QuoteApiController::class, 'downloadPdf']);
+        Route::post("{$quotePrefix}/{id}/convert-to-sales-order", [QuoteApiController::class, 'convertToSalesOrder']);
+        Route::get("{$quotePrefix}/{id}/email-preview", [QuoteApiController::class, 'emailPreview']);
+        Route::post("{$quotePrefix}/{id}/send-email", [QuoteApiController::class, 'sendEmail']);
+        Route::apiResource($quotePrefix, QuoteApiController::class);
+    }
+
+    // Sales Orders (/api/accounts/revenue/sales-orders & /api/accounts/sales-orders)
+    foreach (['revenue/sales-orders', 'sales-orders'] as $soPrefix) {
+        Route::get("{$soPrefix}/export", [SalesOrderApiController::class, 'export']);
+        Route::get("{$soPrefix}/export/excel", [SalesOrderApiController::class, 'exportExcel']);
+        Route::get("{$soPrefix}/export/pdf", [SalesOrderApiController::class, 'exportPdf']);
+        Route::post("{$soPrefix}/import", [SalesOrderApiController::class, 'import']);
+        Route::get("{$soPrefix}/form-options", [SalesOrderApiController::class, 'formOptions']);
+        Route::get("{$soPrefix}/customer-details/{customerId}", [SalesOrderApiController::class, 'customerDetails']);
+        Route::get("{$soPrefix}/number-preferences", [SalesOrderApiController::class, 'numberPreferences']);
+        Route::put("{$soPrefix}/number-preferences", [SalesOrderApiController::class, 'updateNumberPreferences']);
+        Route::patch("{$soPrefix}/{id}/status", [SalesOrderApiController::class, 'updateStatus']);
+        Route::post("{$soPrefix}/{id}/attachments", [SalesOrderApiController::class, 'uploadAttachments']);
+        Route::delete("{$soPrefix}/{id}/attachments/{attachmentId}", [SalesOrderApiController::class, 'deleteAttachment']);
+        Route::get("{$soPrefix}/{id}/attachments/{attachmentId}/download", [SalesOrderApiController::class, 'downloadAttachment']);
+        Route::get("{$soPrefix}/{id}/pdf", [SalesOrderApiController::class, 'downloadPdf']);
+        Route::apiResource($soPrefix, SalesOrderApiController::class);
+    }
+
+    // Credit Notes (/api/accounts/revenue/credit-notes & /api/accounts/credit-notes)
+    foreach (['revenue/credit-notes', 'credit-notes'] as $cnPrefix) {
+        Route::get("{$cnPrefix}/export", [CreditNoteApiController::class, 'export']);
+        Route::get("{$cnPrefix}/export/excel", [CreditNoteApiController::class, 'exportExcel']);
+        Route::get("{$cnPrefix}/export/pdf", [CreditNoteApiController::class, 'exportPdf']);
+        Route::post("{$cnPrefix}/import", [CreditNoteApiController::class, 'import']);
+        Route::get("{$cnPrefix}/form-options", [CreditNoteApiController::class, 'formOptions']);
+        Route::get("{$cnPrefix}/customer-details/{customerId}", [CreditNoteApiController::class, 'customerDetails']);
+        Route::get("{$cnPrefix}/number-preferences", [CreditNoteApiController::class, 'numberPreferences']);
+        Route::put("{$cnPrefix}/number-preferences", [CreditNoteApiController::class, 'updateNumberPreferences']);
+        Route::patch("{$cnPrefix}/{id}/status", [CreditNoteApiController::class, 'updateStatus']);
+        Route::get("{$cnPrefix}/{id}/pdf", [CreditNoteApiController::class, 'downloadPdf']);
+        Route::apiResource($cnPrefix, CreditNoteApiController::class);
+    }
 });
 
 
@@ -952,6 +1152,32 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
     Route::patch('meetings/{meeting}', [MeetingApiController::class, 'update']);
     Route::delete('meetings/{meeting}', [MeetingApiController::class, 'destroy']);
 
+
+    // Accounts -> Sales -> Invoices (/api/employee/accounts/sales/invoices)
+    Route::get('accounts/sales/invoices/export', [InvoiceApiController::class, 'export']);
+    Route::get('accounts/sales/invoices/export/excel', [InvoiceApiController::class, 'exportExcel']);
+    Route::get('accounts/sales/invoices/export/pdf', [InvoiceApiController::class, 'exportPdf']);
+    Route::post('accounts/sales/invoices/import', [InvoiceApiController::class, 'import']);
+    Route::get('accounts/sales/invoices/form-options', [InvoiceApiController::class, 'formOptions']);
+    Route::get('accounts/sales/invoices/number-settings', [InvoiceApiController::class, 'getNumberSettings']);
+    Route::put('accounts/sales/invoices/number-settings', [InvoiceApiController::class, 'updateNumberSettings']);
+    Route::patch('accounts/sales/invoices/{invoice}/status', [InvoiceApiController::class, 'updateStatus']);
+    Route::get('accounts/sales/invoices/{invoice}/pdf', [InvoiceApiController::class, 'downloadPdf']);
+    Route::post('accounts/sales/invoices/{invoice}/send-email', [InvoiceApiController::class, 'sendEmail']);
+    Route::get('accounts/sales/invoices/{invoice}/payments', [InvoiceApiController::class, 'payments']);
+    Route::post('accounts/sales/invoices/{invoice}/record-payment', [InvoiceApiController::class, 'recordPayment']);
+    Route::delete('accounts/sales/invoices/{invoice}/attachments/{attachment}', [InvoiceApiController::class, 'deleteAttachment']);
+    Route::apiResource('accounts/sales/invoices', InvoiceApiController::class);
+
+    // Accounts -> Sales -> Recurring Invoices (/api/employee/accounts/sales/recurring)
+    Route::get('accounts/sales/recurring/export', [RecurringInvoiceApiController::class, 'export']);
+    Route::get('accounts/sales/recurring/export/excel', [RecurringInvoiceApiController::class, 'exportExcel']);
+    Route::get('accounts/sales/recurring/export/pdf', [RecurringInvoiceApiController::class, 'exportPdf']);
+    Route::post('accounts/sales/recurring/import', [RecurringInvoiceApiController::class, 'import']);
+    Route::get('accounts/sales/recurring/form-options', [RecurringInvoiceApiController::class, 'formOptions']);
+    Route::patch('accounts/sales/recurring/{recurring}/status', [RecurringInvoiceApiController::class, 'updateStatus']);
+    Route::post('accounts/sales/recurring/{recurring}/generate-invoice', [RecurringInvoiceApiController::class, 'generateInvoice']);
+    Route::apiResource('accounts/sales/recurring', RecurringInvoiceApiController::class);
 
     // Profile Settings
     Route::post('change-password', [ProfileApiController::class, 'changePassword']);
