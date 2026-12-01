@@ -17,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
@@ -142,8 +143,10 @@ class SalesOrderApiController extends ApiController
             ->when($companyId, function ($q) use ($companyId) {
                 $q->whereHas('user', fn ($uq) => $uq->where('company_id', $companyId));
             })
-            ->where(function ($q) {
-                $q->where('status', 'active')->orWhereNull('status');
+            ->when(Schema::hasColumn('employees', 'status'), function ($q) {
+                $q->where(function ($sq) {
+                    $sq->where('status', 'active')->orWhereNull('status');
+                });
             })
             ->orderBy('first_name')
             ->select(['id', 'user_id', 'employee_id', 'first_name', 'last_name', 'company_email', 'personal_email'])
