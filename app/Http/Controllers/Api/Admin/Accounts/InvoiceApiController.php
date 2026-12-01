@@ -292,7 +292,7 @@ class InvoiceApiController extends ApiController
     public function show($id): JsonResponse
     {
         $user = auth('api')->user();
-        $query = AccountsInvoice::with(['items', 'attachments', 'customer', 'creator:id,name', 'updater:id,name']);
+        $query = AccountsInvoice::with(['items', 'attachments', 'customer', 'creator:id,username,email', 'updater:id,username,email']);
         $this->scopeCompany($query, $user);
 
         $invoice = $query->find($id);
