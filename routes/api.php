@@ -19,9 +19,7 @@ use App\Http\Controllers\Api\Admin\Accounts\CustomerApiController as AccountsCus
 use App\Http\Controllers\Api\Admin\Accounts\InvoiceApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ItemApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ProjectApiController as AccountsProjectApiController;
-use App\Http\Controllers\Api\Admin\Accounts\RecurringInvoiceApiController;
-use App\Http\Controllers\Api\Admin\Accounts\QuoteApiController;
-use App\Http\Controllers\Api\Admin\Accounts\SalesOrderApiController;
+use App\Http\Controllers\Api\Admin\Accounts\TimesheetApiController;
 use App\Http\Controllers\Api\Admin\Accounts\VendorApiController;
 use App\Http\Controllers\Api\Admin\Accounts\DeliveryChallanApiController;
 use App\Http\Controllers\Api\Admin\Accounts\PaymentReceiptApiController;
@@ -834,6 +832,16 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::delete('projects/time-logs/{timeLog}', [AccountsProjectApiController::class, 'destroyTimeLog']);
         Route::post('projects/{project}/time-logs', [AccountsProjectApiController::class, 'storeTimeLog']);
         Route::apiResource('projects', AccountsProjectApiController::class);
+
+        // Timesheets (Time & Billable)
+        Route::get('timesheets/export', [TimesheetApiController::class, 'export']);
+        Route::get('timesheets/export/excel', [TimesheetApiController::class, 'exportExcel']);
+        Route::get('timesheets/export/pdf', [TimesheetApiController::class, 'exportPdf']);
+        Route::get('timesheets/form-options', [TimesheetApiController::class, 'formOptions']);
+        Route::post('timesheets/{timesheet}/comments', [TimesheetApiController::class, 'addComment']);
+        Route::delete('timesheets/{timesheet}/comments/{comment}', [TimesheetApiController::class, 'deleteComment']);
+        Route::apiResource('timesheets', TimesheetApiController::class);
+
         // Delivery Challans
         Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
         Route::get('delivery-challans/export', [DeliveryChallanApiController::class, 'export']);
@@ -927,6 +935,8 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
             Route::get("{$cnPrefix}/{id}/pdf", [CreditNoteApiController::class, 'downloadPdf']);
             Route::apiResource($cnPrefix, CreditNoteApiController::class);
         }
+
+        
     });
 });
 
@@ -984,6 +994,16 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::delete('projects/time-logs/{timeLog}', [AccountsProjectApiController::class, 'destroyTimeLog']);
     Route::post('projects/{project}/time-logs', [AccountsProjectApiController::class, 'storeTimeLog']);
     Route::apiResource('projects', AccountsProjectApiController::class);
+
+    // Timesheets (/api/accounts/timesheets)
+    Route::get('timesheets/export', [TimesheetApiController::class, 'export']);
+    Route::get('timesheets/export/excel', [TimesheetApiController::class, 'exportExcel']);
+    Route::get('timesheets/export/pdf', [TimesheetApiController::class, 'exportPdf']);
+    Route::get('timesheets/form-options', [TimesheetApiController::class, 'formOptions']);
+    Route::post('timesheets/{timesheet}/comments', [TimesheetApiController::class, 'addComment']);
+    Route::delete('timesheets/{timesheet}/comments/{comment}', [TimesheetApiController::class, 'deleteComment']);
+    Route::apiResource('timesheets', TimesheetApiController::class);
+
     // Delivery Challans (/api/accounts/delivery-challans)
     Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
     Route::get('delivery-challans/export', [DeliveryChallanApiController::class, 'export']);
@@ -1084,6 +1104,15 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
         Route::get("{$cnPrefix}/{id}/pdf", [CreditNoteApiController::class, 'downloadPdf']);
         Route::apiResource($cnPrefix, CreditNoteApiController::class);
     }
+
+    // Timesheets (/api/accounts/timesheets)
+    Route::get('timesheets/export', [TimesheetApiController::class, 'export']);
+    Route::get('timesheets/export/excel', [TimesheetApiController::class, 'exportExcel']);
+    Route::get('timesheets/export/pdf', [TimesheetApiController::class, 'exportPdf']);
+    Route::get('timesheets/form-options', [TimesheetApiController::class, 'formOptions']);
+    Route::post('timesheets/{timesheet}/comments', [TimesheetApiController::class, 'addComment']);
+    Route::delete('timesheets/{timesheet}/comments/{comment}', [TimesheetApiController::class, 'deleteComment']);
+    Route::apiResource('timesheets', TimesheetApiController::class);
 });
 
 

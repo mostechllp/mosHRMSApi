@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class AccountsProjectTimeLog extends Model
 {
@@ -16,6 +17,7 @@ class AccountsProjectTimeLog extends Model
         'company_id',
         'project_id',
         'task_id',
+        'task_name',
         'user_id',
         'user_name',
         'date',
@@ -25,6 +27,7 @@ class AccountsProjectTimeLog extends Model
         'is_running',
         'billable',
         'billed',
+        'status',
         'notes',
     ];
 
@@ -52,5 +55,9 @@ class AccountsProjectTimeLog extends Model
     {
         return $this->belongsTo(User::class, 'user_id');
     }
-}
 
+    public function comments(): HasMany
+    {
+        return $this->hasMany(AccountsTimesheetComment::class, 'time_log_id')->latest();
+    }
+}
