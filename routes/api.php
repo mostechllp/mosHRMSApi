@@ -14,12 +14,16 @@ use App\Http\Controllers\Api\Admin\HolidayApiController;
 use App\Http\Controllers\Api\Admin\DashboardApiController;
 use App\Http\Controllers\Api\Admin\PartyApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ContactPersonApiController;
+use App\Http\Controllers\Api\Admin\Accounts\CreditNoteApiController;
 use App\Http\Controllers\Api\Admin\Accounts\CustomerApiController as AccountsCustomerApiController;
 use App\Http\Controllers\Api\Admin\Accounts\InvoiceApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ItemApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringInvoiceApiController;
 use App\Http\Controllers\Api\Admin\Accounts\QuoteApiController;
+use App\Http\Controllers\Api\Admin\Accounts\SalesOrderApiController;
 use App\Http\Controllers\Api\Admin\Accounts\VendorApiController;
+use App\Http\Controllers\Api\Admin\Accounts\DeliveryChallanApiController;
+use App\Http\Controllers\Api\Admin\Accounts\PaymentReceiptApiController;
 use App\Http\Controllers\Api\Admin\DocumentApiController;
 use App\Http\Controllers\Api\Admin\FolderApiController;
 use App\Http\Controllers\Api\Admin\LeaveApiController;
@@ -815,6 +819,24 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::get('items/form-options', [ItemApiController::class, 'formOptions']);
         Route::apiResource('items', ItemApiController::class);
 
+        // Delivery Challans
+        Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
+        Route::get('delivery-challans/export', [DeliveryChallanApiController::class, 'export']);
+        Route::get('delivery-challans/export/excel', [DeliveryChallanApiController::class, 'exportExcel']);
+        Route::get('delivery-challans/export/pdf', [DeliveryChallanApiController::class, 'exportPdf']);
+        Route::post('delivery-challans/import', [DeliveryChallanApiController::class, 'import']);
+        Route::get('delivery-challans/form-options', [DeliveryChallanApiController::class, 'formOptions']);
+        Route::apiResource('delivery-challans', DeliveryChallanApiController::class);
+
+        // Payments Received
+        Route::get('payments-received/customers', [PaymentReceiptApiController::class, 'customers']);
+        Route::get('payments-received/export', [PaymentReceiptApiController::class, 'export']);
+        Route::get('payments-received/export/excel', [PaymentReceiptApiController::class, 'exportExcel']);
+        Route::get('payments-received/export/pdf', [PaymentReceiptApiController::class, 'exportPdf']);
+        Route::post('payments-received/import', [PaymentReceiptApiController::class, 'import']);
+        Route::get('payments-received/form-options', [PaymentReceiptApiController::class, 'formOptions']);
+        Route::apiResource('payments-received', PaymentReceiptApiController::class);
+        Route::apiResource('payment-receipts', PaymentReceiptApiController::class);
         // Sales -> Invoices (/api/admin/accounts/sales/invoices)
         Route::get('sales/invoices/export', [InvoiceApiController::class, 'export']);
         Route::get('sales/invoices/export/excel', [InvoiceApiController::class, 'exportExcel']);
@@ -849,6 +871,39 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
             Route::patch("{$quotePrefix}/{id}/status", [QuoteApiController::class, 'updateStatus']);
             Route::get("{$quotePrefix}/{id}/pdf", [QuoteApiController::class, 'downloadPdf']);
             Route::apiResource($quotePrefix, QuoteApiController::class);
+        }
+
+        // Revenue -> Sales Orders (Primary: /api/admin/accounts/revenue/sales-orders + alias /api/admin/accounts/sales-orders)
+        foreach (['revenue/sales-orders', 'sales-orders'] as $soPrefix) {
+            Route::get("{$soPrefix}/export", [SalesOrderApiController::class, 'export']);
+            Route::get("{$soPrefix}/export/excel", [SalesOrderApiController::class, 'exportExcel']);
+            Route::get("{$soPrefix}/export/pdf", [SalesOrderApiController::class, 'exportPdf']);
+            Route::post("{$soPrefix}/import", [SalesOrderApiController::class, 'import']);
+            Route::get("{$soPrefix}/form-options", [SalesOrderApiController::class, 'formOptions']);
+            Route::get("{$soPrefix}/customer-details/{customerId}", [SalesOrderApiController::class, 'customerDetails']);
+            Route::get("{$soPrefix}/number-preferences", [SalesOrderApiController::class, 'numberPreferences']);
+            Route::put("{$soPrefix}/number-preferences", [SalesOrderApiController::class, 'updateNumberPreferences']);
+            Route::patch("{$soPrefix}/{id}/status", [SalesOrderApiController::class, 'updateStatus']);
+            Route::post("{$soPrefix}/{id}/attachments", [SalesOrderApiController::class, 'uploadAttachments']);
+            Route::delete("{$soPrefix}/{id}/attachments/{attachmentId}", [SalesOrderApiController::class, 'deleteAttachment']);
+            Route::get("{$soPrefix}/{id}/attachments/{attachmentId}/download", [SalesOrderApiController::class, 'downloadAttachment']);
+            Route::get("{$soPrefix}/{id}/pdf", [SalesOrderApiController::class, 'downloadPdf']);
+            Route::apiResource($soPrefix, SalesOrderApiController::class);
+        }
+
+        // Revenue -> Credit Notes (Primary: /api/admin/accounts/revenue/credit-notes + alias /api/admin/accounts/credit-notes)
+        foreach (['revenue/credit-notes', 'credit-notes'] as $cnPrefix) {
+            Route::get("{$cnPrefix}/export", [CreditNoteApiController::class, 'export']);
+            Route::get("{$cnPrefix}/export/excel", [CreditNoteApiController::class, 'exportExcel']);
+            Route::get("{$cnPrefix}/export/pdf", [CreditNoteApiController::class, 'exportPdf']);
+            Route::post("{$cnPrefix}/import", [CreditNoteApiController::class, 'import']);
+            Route::get("{$cnPrefix}/form-options", [CreditNoteApiController::class, 'formOptions']);
+            Route::get("{$cnPrefix}/customer-details/{customerId}", [CreditNoteApiController::class, 'customerDetails']);
+            Route::get("{$cnPrefix}/number-preferences", [CreditNoteApiController::class, 'numberPreferences']);
+            Route::put("{$cnPrefix}/number-preferences", [CreditNoteApiController::class, 'updateNumberPreferences']);
+            Route::patch("{$cnPrefix}/{id}/status", [CreditNoteApiController::class, 'updateStatus']);
+            Route::get("{$cnPrefix}/{id}/pdf", [CreditNoteApiController::class, 'downloadPdf']);
+            Route::apiResource($cnPrefix, CreditNoteApiController::class);
         }
     });
 });
@@ -893,6 +948,31 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::get('items/form-options', [ItemApiController::class, 'formOptions']);
     Route::apiResource('items', ItemApiController::class);
 
+    // Delivery Challans (/api/accounts/delivery-challans)
+    Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
+    Route::get('delivery-challans/export', [DeliveryChallanApiController::class, 'export']);
+    Route::get('delivery-challans/export/excel', [DeliveryChallanApiController::class, 'exportExcel']);
+    Route::get('delivery-challans/export/pdf', [DeliveryChallanApiController::class, 'exportPdf']);
+    Route::post('delivery-challans/import', [DeliveryChallanApiController::class, 'import']);
+    Route::get('delivery-challans/form-options', [DeliveryChallanApiController::class, 'formOptions']);
+    Route::apiResource('delivery-challans', DeliveryChallanApiController::class);
+
+    // Payments Received (/api/accounts/payments-received and /api/accounts/payment-receipts)
+    Route::get('payments-received/customers', [PaymentReceiptApiController::class, 'customers']);
+    Route::get('payments-received/export', [PaymentReceiptApiController::class, 'export']);
+    Route::get('payments-received/export/excel', [PaymentReceiptApiController::class, 'exportExcel']);
+    Route::get('payments-received/export/pdf', [PaymentReceiptApiController::class, 'exportPdf']);
+    Route::post('payments-received/import', [PaymentReceiptApiController::class, 'import']);
+    Route::get('payments-received/form-options', [PaymentReceiptApiController::class, 'formOptions']);
+    Route::apiResource('payments-received', PaymentReceiptApiController::class);
+
+    Route::get('payment-receipts/customers', [PaymentReceiptApiController::class, 'customers']);
+    Route::get('payment-receipts/export', [PaymentReceiptApiController::class, 'export']);
+    Route::get('payment-receipts/export/excel', [PaymentReceiptApiController::class, 'exportExcel']);
+    Route::get('payment-receipts/export/pdf', [PaymentReceiptApiController::class, 'exportPdf']);
+    Route::post('payment-receipts/import', [PaymentReceiptApiController::class, 'import']);
+    Route::get('payment-receipts/form-options', [PaymentReceiptApiController::class, 'formOptions']);
+    Route::apiResource('payment-receipts', PaymentReceiptApiController::class);
     // Sales -> Invoices (/api/accounts/sales/invoices)
     Route::get('sales/invoices/export', [InvoiceApiController::class, 'export']);
     Route::get('sales/invoices/export/excel', [InvoiceApiController::class, 'exportExcel']);
@@ -927,6 +1007,39 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
         Route::patch("{$quotePrefix}/{id}/status", [QuoteApiController::class, 'updateStatus']);
         Route::get("{$quotePrefix}/{id}/pdf", [QuoteApiController::class, 'downloadPdf']);
         Route::apiResource($quotePrefix, QuoteApiController::class);
+    }
+
+    // Sales Orders (/api/accounts/revenue/sales-orders & /api/accounts/sales-orders)
+    foreach (['revenue/sales-orders', 'sales-orders'] as $soPrefix) {
+        Route::get("{$soPrefix}/export", [SalesOrderApiController::class, 'export']);
+        Route::get("{$soPrefix}/export/excel", [SalesOrderApiController::class, 'exportExcel']);
+        Route::get("{$soPrefix}/export/pdf", [SalesOrderApiController::class, 'exportPdf']);
+        Route::post("{$soPrefix}/import", [SalesOrderApiController::class, 'import']);
+        Route::get("{$soPrefix}/form-options", [SalesOrderApiController::class, 'formOptions']);
+        Route::get("{$soPrefix}/customer-details/{customerId}", [SalesOrderApiController::class, 'customerDetails']);
+        Route::get("{$soPrefix}/number-preferences", [SalesOrderApiController::class, 'numberPreferences']);
+        Route::put("{$soPrefix}/number-preferences", [SalesOrderApiController::class, 'updateNumberPreferences']);
+        Route::patch("{$soPrefix}/{id}/status", [SalesOrderApiController::class, 'updateStatus']);
+        Route::post("{$soPrefix}/{id}/attachments", [SalesOrderApiController::class, 'uploadAttachments']);
+        Route::delete("{$soPrefix}/{id}/attachments/{attachmentId}", [SalesOrderApiController::class, 'deleteAttachment']);
+        Route::get("{$soPrefix}/{id}/attachments/{attachmentId}/download", [SalesOrderApiController::class, 'downloadAttachment']);
+        Route::get("{$soPrefix}/{id}/pdf", [SalesOrderApiController::class, 'downloadPdf']);
+        Route::apiResource($soPrefix, SalesOrderApiController::class);
+    }
+
+    // Credit Notes (/api/accounts/revenue/credit-notes & /api/accounts/credit-notes)
+    foreach (['revenue/credit-notes', 'credit-notes'] as $cnPrefix) {
+        Route::get("{$cnPrefix}/export", [CreditNoteApiController::class, 'export']);
+        Route::get("{$cnPrefix}/export/excel", [CreditNoteApiController::class, 'exportExcel']);
+        Route::get("{$cnPrefix}/export/pdf", [CreditNoteApiController::class, 'exportPdf']);
+        Route::post("{$cnPrefix}/import", [CreditNoteApiController::class, 'import']);
+        Route::get("{$cnPrefix}/form-options", [CreditNoteApiController::class, 'formOptions']);
+        Route::get("{$cnPrefix}/customer-details/{customerId}", [CreditNoteApiController::class, 'customerDetails']);
+        Route::get("{$cnPrefix}/number-preferences", [CreditNoteApiController::class, 'numberPreferences']);
+        Route::put("{$cnPrefix}/number-preferences", [CreditNoteApiController::class, 'updateNumberPreferences']);
+        Route::patch("{$cnPrefix}/{id}/status", [CreditNoteApiController::class, 'updateStatus']);
+        Route::get("{$cnPrefix}/{id}/pdf", [CreditNoteApiController::class, 'downloadPdf']);
+        Route::apiResource($cnPrefix, CreditNoteApiController::class);
     }
 });
 

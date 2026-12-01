@@ -47,7 +47,8 @@ return new class extends Migration
             $table->timestamps();
             $table->softDeletes();
 
-            $table->unique(['company_id', 'quote_number'], 'aq_company_quote_number_unique');
+            // Application-layer uniqueness handles deleted rows via whereNull('deleted_at').
+            $table->index(['company_id', 'quote_number'], 'aq_company_quote_number_idx');
             $table->index(['company_id', 'status'], 'aq_company_status_idx');
             $table->index(['company_id', 'quote_date'], 'aq_company_date_idx');
             $table->index(['company_id', 'total'], 'aq_company_total_idx');
