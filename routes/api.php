@@ -846,6 +846,10 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::get('sales/invoices/number-settings', [InvoiceApiController::class, 'getNumberSettings']);
         Route::put('sales/invoices/number-settings', [InvoiceApiController::class, 'updateNumberSettings']);
         Route::patch('sales/invoices/{invoice}/status', [InvoiceApiController::class, 'updateStatus']);
+        Route::get('sales/invoices/{invoice}/pdf', [InvoiceApiController::class, 'downloadPdf']);
+        Route::post('sales/invoices/{invoice}/send-email', [InvoiceApiController::class, 'sendEmail']);
+        Route::get('sales/invoices/{invoice}/payments', [InvoiceApiController::class, 'payments']);
+        Route::post('sales/invoices/{invoice}/record-payment', [InvoiceApiController::class, 'recordPayment']);
         Route::delete('sales/invoices/{invoice}/attachments/{attachment}', [InvoiceApiController::class, 'deleteAttachment']);
         Route::apiResource('sales/invoices', InvoiceApiController::class);
 
@@ -982,6 +986,10 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::get('sales/invoices/number-settings', [InvoiceApiController::class, 'getNumberSettings']);
     Route::put('sales/invoices/number-settings', [InvoiceApiController::class, 'updateNumberSettings']);
     Route::patch('sales/invoices/{invoice}/status', [InvoiceApiController::class, 'updateStatus']);
+    Route::get('sales/invoices/{invoice}/pdf', [InvoiceApiController::class, 'downloadPdf']);
+    Route::post('sales/invoices/{invoice}/send-email', [InvoiceApiController::class, 'sendEmail']);
+    Route::get('sales/invoices/{invoice}/payments', [InvoiceApiController::class, 'payments']);
+    Route::post('sales/invoices/{invoice}/record-payment', [InvoiceApiController::class, 'recordPayment']);
     Route::delete('sales/invoices/{invoice}/attachments/{attachment}', [InvoiceApiController::class, 'deleteAttachment']);
     Route::apiResource('sales/invoices', InvoiceApiController::class);
 
@@ -1119,6 +1127,10 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
     Route::get('accounts/sales/invoices/number-settings', [InvoiceApiController::class, 'getNumberSettings']);
     Route::put('accounts/sales/invoices/number-settings', [InvoiceApiController::class, 'updateNumberSettings']);
     Route::patch('accounts/sales/invoices/{invoice}/status', [InvoiceApiController::class, 'updateStatus']);
+    Route::get('accounts/sales/invoices/{invoice}/pdf', [InvoiceApiController::class, 'downloadPdf']);
+    Route::post('accounts/sales/invoices/{invoice}/send-email', [InvoiceApiController::class, 'sendEmail']);
+    Route::get('accounts/sales/invoices/{invoice}/payments', [InvoiceApiController::class, 'payments']);
+    Route::post('accounts/sales/invoices/{invoice}/record-payment', [InvoiceApiController::class, 'recordPayment']);
     Route::delete('accounts/sales/invoices/{invoice}/attachments/{attachment}', [InvoiceApiController::class, 'deleteAttachment']);
     Route::apiResource('accounts/sales/invoices', InvoiceApiController::class);
 

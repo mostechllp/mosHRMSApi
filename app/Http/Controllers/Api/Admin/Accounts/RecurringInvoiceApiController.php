@@ -281,8 +281,8 @@ class RecurringInvoiceApiController extends ApiController
             'items',
             'customer',
             'childInvoices',
-            'creator:id,name',
-            'updater:id,name',
+            'creator:id,username,email',
+            'updater:id,username,email',
         ]);
         $this->scopeCompany($query, $user);
 

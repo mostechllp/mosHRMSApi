@@ -86,6 +86,11 @@ class AccountsInvoice extends Model
         return $this->hasMany(AccountsInvoiceAttachment::class, 'invoice_id');
     }
 
+    public function payments(): HasMany
+    {
+        return $this->hasMany(AccountsInvoicePayment::class, 'invoice_id')->orderByDesc('payment_date');
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
