@@ -10,11 +10,16 @@ use App\Models\AccountsItem;
 use App\Models\AccountsQuote;
 use App\Models\AccountsQuoteItem;
 use App\Models\AccountsQuoteNumberPreference;
+use App\Models\AccountsSalesOrder;
+use App\Models\AccountsSalesOrderItem;
+use App\Models\AccountsSalesOrderNumberPreference;
+use App\Mail\AccountsQuoteMail;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -577,6 +582,247 @@ class QuoteApiController extends ApiController
     }
 
     /**
+     * Convert an existing Quote into a Sales Order.
+     */
+    public function convertToSalesOrder(Request $request, $id): JsonResponse
+    {
+        $user = auth('api')->user();
+        $companyId = $user?->company_id;
+
+        $quote = AccountsQuote::with(['customer', 'items'])
+            ->forCompany($companyId)
+            ->find($id);
+
+        if (!$quote) {
+            return $this->error('Quote not found', 404);
+        }
+
+        if (in_array($quote->status, [AccountsQuote::STATUS_DECLINED, AccountsQuote::STATUS_EXPIRED], true)) {
+            return $this->error('Declined or expired quotes cannot be converted to a sales order.', 422);
+        }
+
+        $existingOrder = AccountsSalesOrder::where('quote_id', $quote->id)->first();
+        if ($existingOrder) {
+            return $this->error(
+                "This quote has already been converted to Sales Order {$existingOrder->sales_order_number}.",
+                422,
+                ['sales_order_id' => $existingOrder->id, 'sales_order_number' => $existingOrder->sales_order_number]
+            );
+        }
+
+        $request->validate([
+            'order_date'       => 'nullable|string',
+            'orderDate'        => 'nullable|string',
+            'shipment_date'    => 'nullable|string',
+            'shipmentDate'     => 'nullable|string',
+            'payment_terms'    => 'nullable|string|max:100',
+            'paymentTerms'     => 'nullable|string|max:100',
+            'delivery_method'  => 'nullable|string|max:150',
+            'deliveryMethod'   => 'nullable|string|max:150',
+            'reference_number' => 'nullable|string|max:100',
+            'referenceNumber'  => 'nullable|string|max:100',
+            'status'           => ['nullable', 'string', Rule::in([AccountsSalesOrder::STATUS_DRAFT, AccountsSalesOrder::STATUS_CONFIRMED])],
+        ]);
+
+        $orderDate = $this->parseDateInput($request->input('order_date') ?? $request->input('orderDate')) ?? now()->format('Y-m-d');
+        $shipmentDate = $this->parseDateInput($request->input('shipment_date') ?? $request->input('shipmentDate'));
+        $paymentTerms = $request->input('payment_terms') ?? $request->input('paymentTerms') ?? $quote->customer?->payment_terms ?? 'Due on receipt';
+        $deliveryMethod = $request->input('delivery_method') ?? $request->input('deliveryMethod');
+        $referenceNumber = $request->input('reference_number') ?? $request->input('referenceNumber') ?? $quote->reference_number;
+        $soStatus = strtolower((string) $request->input('status', AccountsSalesOrder::STATUS_DRAFT));
+        if (!in_array($soStatus, [AccountsSalesOrder::STATUS_DRAFT, AccountsSalesOrder::STATUS_CONFIRMED], true)) {
+            $soStatus = AccountsSalesOrder::STATUS_DRAFT;
+        }
+
+        try {
+            $salesOrder = DB::transaction(function () use (
+                $companyId,
+                $user,
+                $quote,
+                $orderDate,
+                $shipmentDate,
+                $paymentTerms,
+                $deliveryMethod,
+                $referenceNumber,
+                $soStatus
+            ) {
+                $soNumber = AccountsSalesOrderNumberPreference::generateAndIncrement($companyId, Carbon::parse($orderDate));
+
+                $salesOrder = AccountsSalesOrder::create([
+                    'company_id'           => $quote->company_id ?? $companyId,
+                    'customer_id'          => $quote->customer_id,
+                    'customer_name'        => $quote->customer_name,
+                    'quote_id'             => $quote->id,
+                    'sales_order_number'   => $soNumber,
+                    'reference_number'     => $referenceNumber,
+                    'order_date'           => $orderDate,
+                    'shipment_date'        => $shipmentDate,
+                    'payment_terms'        => $paymentTerms,
+                    'delivery_method'      => $deliveryMethod,
+                    'currency'             => $quote->currency ?? 'INR',
+                    'subtotal'             => $quote->subtotal,
+                    'discount_type'        => $quote->discount_type,
+                    'discount_value'       => $quote->discount_value,
+                    'discount_amount'      => $quote->discount_amount,
+                    'gst_total'            => $quote->gst_total,
+                    'adjustment'           => $quote->adjustment,
+                    'total'                => $quote->total,
+                    'status'               => $soStatus,
+                    'customer_notes'       => $quote->customer_notes,
+                    'terms_and_conditions' => $quote->terms_and_conditions,
+                    'source'               => 'quote',
+                    'created_by'           => $user?->id,
+                    'updated_by'           => $user?->id,
+                ]);
+
+                foreach ($quote->items as $index => $item) {
+                    AccountsSalesOrderItem::create([
+                        'sales_order_id' => $salesOrder->id,
+                        'item_id'        => $item->item_id,
+                        'item_name'      => $item->item_name,
+                        'description'    => $item->description,
+                        'quantity'       => $item->quantity,
+                        'rate'           => $item->rate,
+                        'currency'       => $item->currency,
+                        'gst_percent'    => $item->gst_percent,
+                        'gst_amount'     => $item->gst_amount,
+                        'amount'         => $item->amount,
+                        'sort_order'     => $item->sort_order ?? $index,
+                    ]);
+                }
+
+                if ($quote->status !== AccountsQuote::STATUS_ACCEPTED) {
+                    $quote->update([
+                        'status'     => AccountsQuote::STATUS_ACCEPTED,
+                        'updated_by' => $user?->id,
+                    ]);
+                }
+
+                return $salesOrder->load(['customer', 'items', 'quote']);
+            });
+
+            return $this->success($salesOrder, 'Quote converted to sales order successfully', 201);
+        } catch (\Throwable $e) {
+            return $this->error('Failed to convert quote to sales order: ' . $e->getMessage(), 422);
+        }
+    }
+
+    /**
+     * Get pre-filled email metadata for sending a Quote.
+     */
+    public function emailPreview($id): JsonResponse
+    {
+        $companyId = auth('api')->user()?->company_id;
+
+        $quote = AccountsQuote::with('customer')
+            ->forCompany($companyId)
+            ->find($id);
+
+        if (!$quote) {
+            return $this->error('Quote not found', 404);
+        }
+
+        $quoteNumber = $quote->quote_number ?? ('#' . $quote->id);
+        $customerName = $quote->customer?->display_name ?? $quote->customer_name;
+        $toEmail = $quote->customer?->email ?? '';
+        $dateFormatted = $quote->quote_date ? $quote->quote_date->format('d/m/Y') : now()->format('d/m/Y');
+        $expiryFormatted = $quote->expiry_date ? $quote->expiry_date->format('d/m/Y') : null;
+
+        $subject = "Quote {$quoteNumber}";
+        $message = "Dear {$customerName},\n\n"
+            . "Please find attached our quote {$quoteNumber} dated {$dateFormatted}.\n\n"
+            . ($expiryFormatted ? "This quote is valid until {$expiryFormatted}.\n\n" : '')
+            . "Kindly review and let us know if you have any questions.";
+
+        return $this->success([
+            'to'            => $toEmail,
+            'cc'            => '',
+            'subject'       => $subject,
+            'message'       => $message,
+            'attach_pdf'    => true,
+            'quote_number'  => $quoteNumber,
+            'customer_name' => $customerName,
+            'quote_date'    => $dateFormatted,
+            'expiry_date'   => $expiryFormatted,
+        ]);
+    }
+
+    /**
+     * Send Quote as email (with optional PDF attachment) and mark draft quotes as sent.
+     */
+    public function sendEmail(Request $request, $id): JsonResponse
+    {
+        $user = auth('api')->user();
+        $companyId = $user?->company_id;
+
+        $quote = AccountsQuote::with(['customer', 'items'])
+            ->forCompany($companyId)
+            ->find($id);
+
+        if (!$quote) {
+            return $this->error('Quote not found', 404);
+        }
+
+        $request->validate([
+            'to'         => 'required',
+            'cc'         => 'nullable',
+            'subject'    => 'required|string|max:255',
+            'message'    => 'required|string',
+            'attach_pdf' => 'nullable',
+        ]);
+
+        $toEmails = $this->normalizeEmailList($request->input('to'));
+        $ccEmails = $this->normalizeEmailList($request->input('cc'));
+
+        if (empty($toEmails)) {
+            return $this->error('Please provide at least one valid recipient email address (TO).', 422);
+        }
+
+        $attachPdf = filter_var($request->input('attach_pdf', true), FILTER_VALIDATE_BOOLEAN);
+        $pdfContent = null;
+        $safeNumber = preg_replace('/[^a-zA-Z0-9_-]/', '_', $quote->quote_number ?? (string) $quote->id);
+        $pdfFilename = "Quote_{$safeNumber}.pdf";
+
+        if ($attachPdf) {
+            $pdf = Pdf::loadView('pdf.accounts_quote', ['quote' => $quote])
+                ->setPaper('a4', 'portrait');
+            $pdfContent = $pdf->output();
+        }
+
+        try {
+            $mail = Mail::to($toEmails);
+            if (!empty($ccEmails)) {
+                $mail->cc($ccEmails);
+            }
+
+            $mail->send(new AccountsQuoteMail(
+                $quote,
+                (string) $request->input('subject'),
+                (string) $request->input('message'),
+                $pdfContent,
+                $pdfFilename
+            ));
+
+            if ($quote->status === AccountsQuote::STATUS_DRAFT) {
+                $quote->update([
+                    'status'     => AccountsQuote::STATUS_SENT,
+                    'updated_by' => $user?->id,
+                ]);
+            }
+
+            return $this->success([
+                'quote_id'     => $quote->id,
+                'quote_number' => $quote->quote_number,
+                'status'       => $quote->status,
+                'to'           => $toEmails,
+                'cc'           => $ccEmails,
+            ], 'Quote email sent successfully.');
+        } catch (\Throwable $e) {
+            return $this->error('Failed to send quote email: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
      * Unified Export for Quotes list (xlsx, csv, pdf).
      */
     public function export(Request $request)
@@ -660,11 +906,31 @@ class QuoteApiController extends ApiController
         try {
             Excel::import($importer, $request->file('file'));
 
+            $importedCount = $importer->getImportedCount();
+            $skippedCount = $importer->getSkippedCount();
+            $errors = $importer->getErrors();
+
+            if ($importedCount === 0) {
+                $message = $skippedCount > 0
+                    ? 'No quotes were imported. All rows were skipped.'
+                    : 'No quote rows found in the uploaded file.';
+
+                return $this->error($message, 422, [
+                    'imported_count' => $importedCount,
+                    'skipped_count'  => $skippedCount,
+                    'errors'         => $errors,
+                ]);
+            }
+
+            $message = $skippedCount > 0
+                ? "Imported {$importedCount} quote(s); {$skippedCount} row(s) skipped."
+                : 'Quotes imported successfully.';
+
             return $this->success([
-                'imported_count' => $importer->getImportedCount(),
-                'skipped_count'  => $importer->getSkippedCount(),
-                'errors'         => $importer->getErrors(),
-            ], 'Quotes imported successfully.');
+                'imported_count' => $importedCount,
+                'skipped_count'  => $skippedCount,
+                'errors'         => $errors,
+            ], $message);
         } catch (\Throwable $e) {
             return $this->error('Failed to import quotes: ' . $e->getMessage(), 422);
         }
@@ -930,6 +1196,25 @@ class QuoteApiController extends ApiController
         }
 
         return [$headings, $rows];
+    }
+
+    private function normalizeEmailList($input): array
+    {
+        if (empty($input)) {
+            return [];
+        }
+
+        $items = is_array($input) ? $input : preg_split('/[,;\s]+/', (string) $input);
+        $valid = [];
+
+        foreach ($items as $email) {
+            $trimmed = trim((string) $email);
+            if ($trimmed !== '' && filter_var($trimmed, FILTER_VALIDATE_EMAIL)) {
+                $valid[] = $trimmed;
+            }
+        }
+
+        return array_values(array_unique($valid));
     }
 
     private function authenticateFromToken(Request $request): void

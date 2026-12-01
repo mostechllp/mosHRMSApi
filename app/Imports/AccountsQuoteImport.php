@@ -35,60 +35,71 @@ class AccountsQuoteImport implements ToCollection, WithHeadingRow, SkipsEmptyRow
             $rowNum = $index + 2;
 
             $customerName = $this->val($rowArr, ['customer', 'customer_name', 'customer name', 'display_name', 'display name']);
-            if (empty($customerName)) {
-                $this->skippedCount++;
-                $this->errors[] = "Row {$rowNum}: Skipped because Customer is missing.";
-                continue;
+            $trimmedCustomer = $customerName !== null ? trim($customerName) : '';
+
+            $customer = null;
+            if ($trimmedCustomer !== '') {
+                $lowerCustomer = mb_strtolower($trimmedCustomer);
+                $customer = AccountsCustomer::where(function ($q) {
+                        if ($this->companyId) {
+                            $q->where('company_id', $this->companyId)->orWhereNull('company_id');
+                        }
+                    })
+                    ->where(function ($q) use ($lowerCustomer) {
+                        $q->whereRaw('LOWER(TRIM(display_name)) = ?', [$lowerCustomer])
+                            ->orWhereRaw('LOWER(TRIM(company_name)) = ?', [$lowerCustomer]);
+                    })
+                    ->first();
             }
 
-            $customer = AccountsCustomer::where(function ($q) {
-                    if ($this->companyId) {
-                        $q->where('company_id', $this->companyId)->orWhereNull('company_id');
-                    }
-                })
-                ->where(function ($q) use ($customerName) {
-                    $q->where('display_name', trim($customerName))
-                        ->orWhere('company_name', trim($customerName));
-                })
-                ->first();
-
-            if (!$customer) {
-                $this->skippedCount++;
-                $this->errors[] = "Row {$rowNum}: Customer '{$customerName}' not found.";
-                continue;
-            }
+            $customerId = $customer?->id;
+            $resolvedCustomerName = $customer?->display_name
+                ?? ($trimmedCustomer !== '' ? $trimmedCustomer : 'Walk-in Customer');
 
             $quoteDateRaw = $this->val($rowArr, ['quote_date', 'quote date', 'date']);
             $expiryDateRaw = $this->val($rowArr, ['expiry_date', 'expiry date', 'expiry']);
             $quoteDate = $this->parseDate($quoteDateRaw) ?? now()->format('Y-m-d');
             $expiryDate = $this->parseDate($expiryDateRaw) ?? Carbon::parse($quoteDate)->addDays(30)->format('Y-m-d');
 
-            $currency = strtoupper($this->val($rowArr, ['currency']) ?: ($customer->base_currency ?? 'INR'));
-            $status = strtolower($this->val($rowArr, ['status']) ?: AccountsQuote::STATUS_DRAFT);
+            $currency = strtoupper(trim($this->val($rowArr, ['currency']) ?: ($customer?->base_currency ?? 'INR')));
+            $status = strtolower(trim($this->val($rowArr, ['status']) ?: AccountsQuote::STATUS_DRAFT));
             if (!in_array($status, AccountsQuote::STATUSES, true)) {
                 $status = AccountsQuote::STATUS_DRAFT;
             }
 
             $itemName = $this->val($rowArr, ['item', 'item_name', 'item name']) ?: 'Imported Item';
-            $qty = is_numeric($v = $this->val($rowArr, ['qty', 'quantity'])) ? max(0.01, (float) $v) : 1.00;
-            $rate = is_numeric($v = $this->val($rowArr, ['rate', 'unit_price', 'price'])) ? (float) $v : 0.00;
-            $gstPercent = is_numeric($v = $this->val($rowArr, ['gst_percent', 'gst %', 'gst', 'tax'])) ? (float) $v : 0.00;
+            $qty = ($v = $this->parseNumeric($this->val($rowArr, ['qty', 'quantity']))) !== null ? max(0.01, $v) : 1.00;
+            $rate = $this->parseNumeric($this->val($rowArr, ['rate', 'unit_price', 'price'])) ?? 0.00;
 
             $lineAmount = round($qty * $rate, 2);
-            $lineGst = round($lineAmount * ($gstPercent / 100), 2);
+            $discountAmount = ($v = $this->parseNumeric($this->val($rowArr, ['discount', 'discount_amount']))) !== null ? max(0, $v) : 0.00;
+            $adjustment = $this->parseNumeric($this->val($rowArr, ['adjustment'])) ?? 0.00;
 
-            $discountAmount = is_numeric($v = $this->val($rowArr, ['discount', 'discount_amount'])) ? max(0, (float) $v) : 0.00;
-            $adjustment = is_numeric($v = $this->val($rowArr, ['adjustment'])) ? (float) $v : 0.00;
+            // Fall back to subtotal or total when rate is omitted (e.g. re-importing exported quotes)
+            $providedSubtotal = $this->parseNumeric($this->val($rowArr, ['subtotal']));
+            $providedTotal = $this->parseNumeric($this->val($rowArr, ['total', 'amount']));
+            if ($rate == 0.00) {
+                $fallbackAmount = ($providedSubtotal !== null && $providedSubtotal > 0) ? $providedSubtotal : $providedTotal;
+                if ($fallbackAmount !== null && $fallbackAmount > 0) {
+                    $lineAmount = round($fallbackAmount, 2);
+                    $rate = $qty > 0 ? round($lineAmount / $qty, 2) : $lineAmount;
+                }
+            }
 
-            // If a total was provided without rate, fall back to total as line amount
-            $providedTotal = $this->val($rowArr, ['total', 'amount']);
-            if ($rate == 0.00 && is_numeric($providedTotal) && (float) $providedTotal > 0) {
-                $lineAmount = round((float) $providedTotal, 2);
-                $rate = $qty > 0 ? round($lineAmount / $qty, 2) : $lineAmount;
+            $explicitGstPercent = $this->parseNumeric($this->val($rowArr, ['gst_percent', 'gst %']));
+            if ($explicitGstPercent !== null) {
+                $gstPercent = max(0, min(100, $explicitGstPercent));
+                $lineGst = round($lineAmount * ($gstPercent / 100), 2);
+            } elseif ($providedSubtotal !== null) {
+                $lineGst = max(0, $this->parseNumeric($this->val($rowArr, ['gst', 'gst_total', 'gst_amount', 'tax'])) ?? 0.00);
+                $gstPercent = $lineAmount > 0 ? min(100, round(($lineGst / $lineAmount) * 100, 2)) : 0.00;
+            } else {
+                $gstPercent = max(0, min(100, $this->parseNumeric($this->val($rowArr, ['gst', 'tax'])) ?? 0.00));
+                $lineGst = round($lineAmount * ($gstPercent / 100), 2);
             }
 
             $total = round($lineAmount - $discountAmount + $lineGst + $adjustment, 2);
-            $quoteNumberInput = $this->val($rowArr, ['quote_number', 'quote #', 'quote_no', 'number']);
+            $quoteNumberInput = $this->val($rowArr, ['quote_number', 'quote #', 'quote_no', 'quote', 'number']);
 
             $catalogItem = AccountsItem::where(function ($q) {
                 if ($this->companyId) {
@@ -99,7 +110,8 @@ class AccountsQuoteImport implements ToCollection, WithHeadingRow, SkipsEmptyRow
             try {
                 DB::transaction(function () use (
                     $quoteNumberInput,
-                    $customer,
+                    $customerId,
+                    $resolvedCustomerName,
                     $quoteDate,
                     $expiryDate,
                     $currency,
@@ -126,8 +138,8 @@ class AccountsQuoteImport implements ToCollection, WithHeadingRow, SkipsEmptyRow
                             'quote_number' => $quoteNumber,
                         ],
                         [
-                            'customer_id'          => $customer->id,
-                            'customer_name'        => $customer->display_name,
+                            'customer_id'          => $customerId,
+                            'customer_name'        => $resolvedCustomerName,
                             'reference_number'     => $this->val($rowArr, ['reference_number', 'reference #', 'reference']),
                             'quote_date'           => $quoteDate,
                             'expiry_date'          => $expiryDate,
@@ -189,13 +201,29 @@ class AccountsQuoteImport implements ToCollection, WithHeadingRow, SkipsEmptyRow
         return null;
     }
 
+    private function parseNumeric(?string $value): ?float
+    {
+        if ($value === null || trim($value) === '') {
+            return null;
+        }
+        $cleaned = str_replace([',', ' '], '', trim($value));
+        return is_numeric($cleaned) ? (float) $cleaned : null;
+    }
+
     private function parseDate(?string $value): ?string
     {
         if (empty($value)) {
             return null;
         }
+        $trimmed = trim($value);
         try {
-            return Carbon::parse($value)->format('Y-m-d');
+            if (is_numeric($trimmed)) {
+                return \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject((float) $trimmed)->format('Y-m-d');
+            }
+            if (preg_match('/^\d{2}\/\d{2}\/\d{4}$/', $trimmed)) {
+                return Carbon::createFromFormat('d/m/Y', $trimmed)->format('Y-m-d');
+            }
+            return Carbon::parse($trimmed)->format('Y-m-d');
         } catch (\Throwable $e) {
             return null;
         }
