@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\Admin\Accounts\CreditNoteApiController;
 use App\Http\Controllers\Api\Admin\Accounts\CustomerApiController as AccountsCustomerApiController;
 use App\Http\Controllers\Api\Admin\Accounts\InvoiceApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ItemApiController;
+use App\Http\Controllers\Api\Admin\Accounts\ProjectApiController as AccountsProjectApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringInvoiceApiController;
 use App\Http\Controllers\Api\Admin\Accounts\QuoteApiController;
 use App\Http\Controllers\Api\Admin\Accounts\SalesOrderApiController;
@@ -819,6 +820,20 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::get('items/form-options', [ItemApiController::class, 'formOptions']);
         Route::apiResource('items', ItemApiController::class);
 
+        // Projects (Time & Billable)
+        Route::get('projects/export', [AccountsProjectApiController::class, 'export']);
+        Route::get('projects/export/excel', [AccountsProjectApiController::class, 'exportExcel']);
+        Route::get('projects/export/pdf', [AccountsProjectApiController::class, 'exportPdf']);
+        Route::get('projects/form-options', [AccountsProjectApiController::class, 'formOptions']);
+        Route::get('projects/preferences', [AccountsProjectApiController::class, 'getPreferences']);
+        Route::put('projects/preferences', [AccountsProjectApiController::class, 'updatePreferences']);
+        Route::get('projects/timer/active', [AccountsProjectApiController::class, 'activeTimer']);
+        Route::post('projects/timer/start', [AccountsProjectApiController::class, 'startTimer']);
+        Route::post('projects/timer/stop', [AccountsProjectApiController::class, 'stopTimer']);
+        Route::delete('projects/timer/discard', [AccountsProjectApiController::class, 'discardTimer']);
+        Route::delete('projects/time-logs/{timeLog}', [AccountsProjectApiController::class, 'destroyTimeLog']);
+        Route::post('projects/{project}/time-logs', [AccountsProjectApiController::class, 'storeTimeLog']);
+        Route::apiResource('projects', AccountsProjectApiController::class);
         // Delivery Challans
         Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
         Route::get('delivery-challans/export', [DeliveryChallanApiController::class, 'export']);
@@ -955,6 +970,20 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::get('items/form-options', [ItemApiController::class, 'formOptions']);
     Route::apiResource('items', ItemApiController::class);
 
+    // Projects (/api/accounts/projects)
+    Route::get('projects/export', [AccountsProjectApiController::class, 'export']);
+    Route::get('projects/export/excel', [AccountsProjectApiController::class, 'exportExcel']);
+    Route::get('projects/export/pdf', [AccountsProjectApiController::class, 'exportPdf']);
+    Route::get('projects/form-options', [AccountsProjectApiController::class, 'formOptions']);
+    Route::get('projects/preferences', [AccountsProjectApiController::class, 'getPreferences']);
+    Route::put('projects/preferences', [AccountsProjectApiController::class, 'updatePreferences']);
+    Route::get('projects/timer/active', [AccountsProjectApiController::class, 'activeTimer']);
+    Route::post('projects/timer/start', [AccountsProjectApiController::class, 'startTimer']);
+    Route::post('projects/timer/stop', [AccountsProjectApiController::class, 'stopTimer']);
+    Route::delete('projects/timer/discard', [AccountsProjectApiController::class, 'discardTimer']);
+    Route::delete('projects/time-logs/{timeLog}', [AccountsProjectApiController::class, 'destroyTimeLog']);
+    Route::post('projects/{project}/time-logs', [AccountsProjectApiController::class, 'storeTimeLog']);
+    Route::apiResource('projects', AccountsProjectApiController::class);
     // Delivery Challans (/api/accounts/delivery-challans)
     Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
     Route::get('delivery-challans/export', [DeliveryChallanApiController::class, 'export']);
