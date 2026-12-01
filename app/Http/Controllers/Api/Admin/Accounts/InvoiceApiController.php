@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Api\Admin\Accounts;
 use App\Exports\AccountsInvoiceExport;
 use App\Http\Controllers\Api\ApiController;
 use App\Imports\AccountsInvoiceImport;
+use App\Mail\AccountsInvoiceMail;
 use App\Models\AccountsCustomer;
 use App\Models\AccountsInvoice;
 use App\Models\AccountsInvoiceAttachment;
+use App\Models\AccountsInvoicePayment;
 use App\Models\AccountsItem;
 use App\Models\AccountsTransactionNumberSetting;
 use App\Models\Employee;
@@ -15,6 +17,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
@@ -292,7 +295,7 @@ class InvoiceApiController extends ApiController
     public function show($id): JsonResponse
     {
         $user = auth('api')->user();
-        $query = AccountsInvoice::with(['items', 'attachments', 'customer', 'creator:id,username,email', 'updater:id,username,email']);
+        $query = AccountsInvoice::with(['items', 'attachments', 'payments', 'customer', 'creator:id,username,email', 'updater:id,username,email']);
         $this->scopeCompany($query, $user);
 
         $invoice = $query->find($id);
@@ -561,6 +564,208 @@ class InvoiceApiController extends ApiController
             'restart_fiscal_year' => $setting->restart_fiscal_year,
             'preview' => $setting->auto_generate ? $setting->formatNextNumber() : '',
         ], 'Invoice number settings updated successfully');
+    }
+
+    /**
+     * Download a single invoice as PDF (or stream preview if ?preview=1).
+     */
+    public function downloadPdf(Request $request, $id)
+    {
+        $user = auth('api')->user();
+        $query = AccountsInvoice::with(['items', 'customer', 'payments']);
+        $this->scopeCompany($query, $user);
+
+        $invoice = $query->find($id);
+        if (!$invoice) {
+            return $this->error('Invoice not found', 404);
+        }
+
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+
+        $pdf = Pdf::loadView('pdf.invoice', [
+            'invoice' => $invoice,
+        ])->setPaper('a4', 'portrait');
+
+        $filename = 'Invoice_' . ($invoice->invoice_number ?: $invoice->id) . '.pdf';
+
+        if ($request->boolean('preview')) {
+            return $pdf->stream($filename);
+        }
+
+        return $pdf->download($filename);
+    }
+
+    /**
+     * Send an invoice via email (with optional PDF attachment).
+     */
+    public function sendEmail(Request $request, $id): JsonResponse
+    {
+        $user = auth('api')->user();
+        $query = AccountsInvoice::with(['items', 'customer']);
+        $this->scopeCompany($query, $user);
+
+        $invoice = $query->find($id);
+        if (!$invoice) {
+            return $this->error('Invoice not found', 404);
+        }
+
+        $validated = $request->validate([
+            'to' => 'nullable|email|max:255',
+            'cc' => 'nullable|array',
+            'cc.*' => 'email|max:255',
+            'subject' => 'nullable|string|max:255',
+            'message' => 'nullable|string',
+            'attach_pdf' => 'nullable|boolean',
+        ]);
+
+        $recipient = $validated['to'] ?? $invoice->customer_email ?? $invoice->customer?->email;
+        if (empty($recipient)) {
+            return $this->error('Recipient email is required (customer has no email on file).', 422);
+        }
+
+        $emailSubject = $validated['subject'] ?? "Invoice {$invoice->invoice_number}";
+        $messageBody = $validated['message'] ?? "Dear {$invoice->customer_name},\n\nPlease find attached your invoice {$invoice->invoice_number} for {$invoice->currency} " . number_format((float) $invoice->total, 2) . ".\n\nThank you for your business.";
+        $attachPdf = $request->has('attach_pdf') ? (bool) $validated['attach_pdf'] : true;
+
+        $pdfContent = null;
+        if ($attachPdf) {
+            $pdfContent = Pdf::loadView('pdf.invoice', ['invoice' => $invoice])
+                ->setPaper('a4', 'portrait')
+                ->output();
+        }
+
+        try {
+            $mail = Mail::to($recipient);
+            if (!empty($validated['cc'])) {
+                $mail->cc($validated['cc']);
+            }
+            $mail->send(new AccountsInvoiceMail(
+                $invoice,
+                $emailSubject,
+                $messageBody,
+                $pdfContent,
+                'Invoice_' . ($invoice->invoice_number ?: $invoice->id) . '.pdf'
+            ));
+
+            if ($invoice->status === 'Draft') {
+                $invoice->update([
+                    'status' => 'Sent',
+                    'sent_at' => $invoice->sent_at ?? now(),
+                    'updated_by' => $user?->id,
+                ]);
+            } elseif (!$invoice->sent_at) {
+                $invoice->update(['sent_at' => now()]);
+            }
+
+            return $this->success([
+                'sent_to' => $recipient,
+                'invoice' => $invoice->fresh(),
+            ], 'Invoice email sent successfully');
+        } catch (\Throwable $e) {
+            return $this->error('Failed to send invoice email: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * List recorded payments for an invoice.
+     */
+    public function payments($id): JsonResponse
+    {
+        $user = auth('api')->user();
+        $query = AccountsInvoice::query();
+        $this->scopeCompany($query, $user);
+
+        $invoice = $query->find($id);
+        if (!$invoice) {
+            return $this->error('Invoice not found', 404);
+        }
+
+        return $this->success($invoice->payments()->get());
+    }
+
+    /**
+     * Record a payment against an invoice and update amount_paid, balance_due, and status.
+     */
+    public function recordPayment(Request $request, $id): JsonResponse
+    {
+        $user = auth('api')->user();
+        $query = AccountsInvoice::query();
+        $this->scopeCompany($query, $user);
+
+        $invoice = $query->find($id);
+        if (!$invoice) {
+            return $this->error('Invoice not found', 404);
+        }
+
+        $aliases = [
+            'paymentDate' => 'payment_date',
+            'paymentMode' => 'payment_mode',
+            'referenceNumber' => 'reference_number',
+            'depositTo' => 'deposit_to',
+            'paymentNumber' => 'payment_number',
+        ];
+        foreach ($aliases as $camel => $snake) {
+            if ($request->has($camel) && !$request->has($snake)) {
+                $request->merge([$snake => $request->input($camel)]);
+            }
+        }
+
+        $validated = $request->validate([
+            'amount' => 'required|numeric|min:0.01',
+            'payment_date' => 'required|date',
+            'payment_mode' => 'nullable|string|max:100',
+            'reference_number' => 'nullable|string|max:150',
+            'deposit_to' => 'nullable|string|max:150',
+            'payment_number' => 'nullable|string|max:100',
+            'notes' => 'nullable|string',
+        ]);
+
+        $amount = round((float) $validated['amount'], 2);
+        $balanceDue = round((float) $invoice->balance_due, 2);
+
+        if ($balanceDue <= 0) {
+            return $this->error('This invoice is already fully paid.', 422);
+        }
+
+        if ($amount > $balanceDue) {
+            return $this->error("Payment amount ({$amount}) cannot exceed balance due ({$balanceDue}).", 422);
+        }
+
+        $result = DB::transaction(function () use ($invoice, $validated, $amount, $user) {
+            $payment = AccountsInvoicePayment::create([
+                'company_id' => $invoice->company_id,
+                'invoice_id' => $invoice->id,
+                'customer_id' => $invoice->customer_id,
+                'payment_number' => $validated['payment_number'] ?? ('PAY-' . str_pad((string) (AccountsInvoicePayment::count() + 1), 6, '0', STR_PAD_LEFT)),
+                'payment_date' => $validated['payment_date'],
+                'amount' => $amount,
+                'payment_mode' => $validated['payment_mode'] ?? 'Bank Transfer',
+                'reference_number' => $validated['reference_number'] ?? null,
+                'deposit_to' => $validated['deposit_to'] ?? 'Bank Account',
+                'notes' => $validated['notes'] ?? null,
+                'created_by' => $user?->id,
+            ]);
+
+            $newAmountPaid = round(((float) $invoice->amount_paid) + $amount, 2);
+            $newBalanceDue = round(max(0, ((float) $invoice->total) - $newAmountPaid), 2);
+            $newStatus = $newBalanceDue <= 0 ? 'Paid' : 'Partially Paid';
+
+            $invoice->update([
+                'amount_paid' => $newAmountPaid,
+                'balance_due' => $newBalanceDue,
+                'status' => $newStatus,
+                'updated_by' => $user?->id,
+            ]);
+
+            return [
+                'payment' => $payment,
+                'invoice' => $invoice->fresh(['items', 'attachments', 'payments', 'customer']),
+            ];
+        });
+
+        return $this->success($result, 'Payment recorded successfully', 201);
     }
 
     /* ── Private Helpers ────────────────────────────────────────────────────── */
