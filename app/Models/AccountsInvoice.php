@@ -17,6 +17,7 @@ class AccountsInvoice extends Model
     protected $fillable = [
         'company_id',
         'customer_id',
+        'quote_id',
         'recurring_invoice_id',
         'customer_name',
         'customer_email',
@@ -64,6 +65,11 @@ class AccountsInvoice extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(AccountsCustomer::class, 'customer_id');
+    }
+
+    public function quote(): BelongsTo
+    {
+        return $this->belongsTo(AccountsQuote::class, 'quote_id');
     }
 
     public function recurringInvoice(): BelongsTo
