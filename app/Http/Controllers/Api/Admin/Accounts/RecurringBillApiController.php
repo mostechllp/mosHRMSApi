@@ -484,7 +484,7 @@ class RecurringBillApiController extends ApiController
                 'updated_by' => $user?->id,
             ]);
 
-            foreach ($profile->items as $item) {
+            foreach ($profile->items()->get() as $item) {
                 $bill->items()->create([
                     'item_id' => $item->item_id,
                     'name' => $item->name,
