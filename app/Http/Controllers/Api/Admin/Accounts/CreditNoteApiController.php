@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin\Accounts;
 use App\Exports\AccountsCreditNoteExport;
 use App\Http\Controllers\Api\ApiController;
 use App\Imports\AccountsCreditNoteImport;
+use App\Mail\AccountsCreditNoteMail;
 use App\Models\AccountsCreditNote;
 use App\Models\AccountsCreditNoteItem;
 use App\Models\AccountsCreditNoteNumberPreference;
@@ -16,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
@@ -777,6 +779,134 @@ class CreditNoteApiController extends ApiController
     }
 
     /**
+     * Get pre-filled email metadata for sending a Credit Note.
+     */
+    public function emailPreview($id): JsonResponse
+    {
+        $companyId = auth('api')->user()?->company_id;
+
+        $creditNote = AccountsCreditNote::with('customer')
+            ->forCompany($companyId)
+            ->find($id);
+
+        if (!$creditNote) {
+            return $this->error('Credit note not found', 404);
+        }
+
+        $creditNoteNumber = $creditNote->credit_note_number ?? ('#' . $creditNote->id);
+        $customerName = $creditNote->customer?->display_name ?? $creditNote->customer_name;
+        $toEmail = $creditNote->customer?->email ?? '';
+        $dateFormatted = $creditNote->credit_note_date ? $creditNote->credit_note_date->format('d/m/Y') : now()->format('d/m/Y');
+
+        $subject = "Credit Note {$creditNoteNumber}";
+        $message = "Dear {$customerName},\n\n"
+            . "Please find attached credit note {$creditNoteNumber} dated {$dateFormatted}.\n\n"
+            . "Kindly review and let us know if you have any questions.";
+
+        return $this->success([
+            'to'                 => $toEmail,
+            'cc'                 => '',
+            'subject'            => $subject,
+            'message'            => $message,
+            'attach_pdf'         => true,
+            'credit_note_number' => $creditNoteNumber,
+            'customer_name'      => $customerName,
+            'credit_note_date'   => $dateFormatted,
+        ]);
+    }
+
+    /**
+     * Send Credit Note as email (with optional PDF attachment) and mark draft credit notes as open.
+     */
+    public function sendEmail(Request $request, $id): JsonResponse
+    {
+        $user = auth('api')->user();
+        $companyId = $user?->company_id;
+
+        $creditNote = AccountsCreditNote::with(['customer', 'items', 'salesperson'])
+            ->forCompany($companyId)
+            ->find($id);
+
+        if (!$creditNote) {
+            return $this->error('Credit note not found', 404);
+        }
+
+        $request->validate([
+            'to'         => 'required',
+            'cc'         => 'nullable',
+            'subject'    => 'required|string|max:255',
+            'message'    => 'required|string',
+            'attach_pdf' => 'nullable',
+        ]);
+
+        $toEmails = $this->normalizeEmailList($request->input('to'));
+        $ccEmails = $this->normalizeEmailList($request->input('cc'));
+
+        if (empty($toEmails)) {
+            return $this->error('Please provide at least one valid recipient email address (TO).', 422);
+        }
+
+        $attachPdf = filter_var($request->input('attach_pdf', true), FILTER_VALIDATE_BOOLEAN);
+        $pdfContent = null;
+        $safeNumber = preg_replace('/[^a-zA-Z0-9_-]/', '_', $creditNote->credit_note_number ?? (string) $creditNote->id);
+        $pdfFilename = "CreditNote_{$safeNumber}.pdf";
+
+        if ($attachPdf) {
+            $pdf = Pdf::loadView('pdf.accounts_credit_note', ['creditNote' => $creditNote])
+                ->setPaper('a4', 'portrait');
+            $pdfContent = $pdf->output();
+        }
+
+        try {
+            $mail = Mail::to($toEmails);
+            if (!empty($ccEmails)) {
+                $mail->cc($ccEmails);
+            }
+
+            $mail->send(new AccountsCreditNoteMail(
+                $creditNote,
+                (string) $request->input('subject'),
+                (string) $request->input('message'),
+                $pdfContent,
+                $pdfFilename
+            ));
+
+            if ($creditNote->status === AccountsCreditNote::STATUS_DRAFT) {
+                $newRemaining = AccountsCreditNote::computeCreditsRemaining(
+                    AccountsCreditNote::STATUS_OPEN,
+                    (float) $creditNote->total,
+                    (float) $creditNote->credits_used
+                );
+
+                DB::transaction(function () use ($creditNote, $newRemaining, $user) {
+                    $creditNote->update([
+                        'status'            => AccountsCreditNote::STATUS_OPEN,
+                        'credits_remaining' => $newRemaining,
+                        'updated_by'        => $user?->id,
+                    ]);
+
+                    if ($newRemaining != 0.00) {
+                        $this->adjustCustomerUnusedCredits($creditNote->customer_id, $newRemaining);
+                    }
+                });
+
+                $creditNote->refresh();
+            }
+
+            return $this->success([
+                'credit_note_id'     => $creditNote->id,
+                'credit_note_number' => $creditNote->credit_note_number,
+                'status'             => $creditNote->status,
+                'credits_remaining'  => (float) $creditNote->credits_remaining,
+                'to'                 => $toEmails,
+                'cc'                 => $ccEmails,
+            ], 'Credit note email sent successfully.');
+        } catch (\Throwable $e) {
+            return $this->error('Failed to send credit note email: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
      * Unified Export for Credit Notes list (xlsx, csv, pdf).
      */
     public function export(Request $request)
@@ -1291,6 +1421,25 @@ class CreditNoteApiController extends ApiController
         }
 
         return [$headings, $rows];
+    }
+
+    private function normalizeEmailList($input): array
+    {
+        if (empty($input)) {
+            return [];
+        }
+
+        $items = is_array($input) ? $input : preg_split('/[,;\s]+/', (string) $input);
+        $valid = [];
+
+        foreach ($items as $email) {
+            $trimmed = trim((string) $email);
+            if ($trimmed !== '' && filter_var($trimmed, FILTER_VALIDATE_EMAIL)) {
+                $valid[] = $trimmed;
+            }
+        }
+
+        return array_values(array_unique($valid));
     }
 
     private function authenticateFromToken(Request $request): void

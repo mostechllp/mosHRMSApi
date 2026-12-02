@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Mail\AccountsQuoteMail;
 use App\Models\AccountsCustomer;
+use App\Models\AccountsInvoice;
 use App\Models\AccountsItem;
 use App\Models\AccountsQuote;
 use App\Models\AccountsQuoteItem;
@@ -146,11 +147,83 @@ class AccountsQuoteApiTest extends TestCase
             'status' => AccountsQuote::STATUS_ACCEPTED,
         ]);
 
-        // Second conversion attempt should return 422
         $dupResponse = $this->actingAs($this->user, 'api')
             ->postJson("/api/admin/accounts/revenue/quotes/{$quote->id}/convert-to-sales-order");
 
         $dupResponse->assertStatus(422);
+
+        $showResponse = $this->actingAs($this->user, 'api')
+            ->getJson("/api/admin/accounts/revenue/quotes/{$quote->id}");
+
+        $showResponse->assertStatus(200)
+            ->assertJsonPath('data.is_converted_to_sales_order', true)
+            ->assertJsonPath('data.is_converted_to_invoice', false);
+
+        $indexResponse = $this->actingAs($this->user, 'api')
+            ->getJson('/api/admin/accounts/revenue/quotes');
+
+        $indexResponse->assertStatus(200)
+            ->assertJsonPath('data.data.0.is_converted_to_sales_order', true);
+    }
+
+    public function test_convert_quote_to_invoice_and_prevent_duplicate(): void
+    {
+        $quote = AccountsQuote::create([
+            'company_id'     => $this->company->id,
+            'customer_id'    => $this->customer->id,
+            'customer_name'  => $this->customer->display_name,
+            'quote_number'   => 'QT-000102',
+            'quote_date'     => '2026-11-30',
+            'expiry_date'    => '2026-12-30',
+            'currency'       => 'INR',
+            'subtotal'       => 2000.00,
+            'gst_total'      => 360.00,
+            'total'          => 2360.00,
+            'status'         => AccountsQuote::STATUS_SENT,
+        ]);
+
+        AccountsQuoteItem::create([
+            'quote_id'    => $quote->id,
+            'item_id'     => $this->item->id,
+            'item_name'   => $this->item->name,
+            'quantity'    => 2,
+            'rate'        => 1000,
+            'currency'    => 'INR',
+            'gst_percent' => 18,
+            'gst_amount'  => 360,
+            'amount'      => 2000,
+            'sort_order'  => 0,
+        ]);
+
+        $response = $this->actingAs($this->user, 'api')
+            ->postJson("/api/admin/accounts/revenue/quotes/{$quote->id}/convert-to-invoice");
+
+        $response->assertStatus(201)
+            ->assertJsonPath('data.quote_id', $quote->id)
+            ->assertJsonPath('data.total', '2360.00')
+            ->assertJsonPath('data.balance_due', '2360.00');
+
+        $this->assertDatabaseHas('accounts_invoices', [
+            'quote_id'    => $quote->id,
+            'customer_id' => $this->customer->id,
+        ]);
+
+        $this->assertDatabaseHas('accounts_quotes', [
+            'id'     => $quote->id,
+            'status' => AccountsQuote::STATUS_ACCEPTED,
+        ]);
+
+        $dupResponse = $this->actingAs($this->user, 'api')
+            ->postJson("/api/admin/accounts/revenue/quotes/{$quote->id}/convert-to-invoice");
+
+        $dupResponse->assertStatus(422);
+
+        $showResponse = $this->actingAs($this->user, 'api')
+            ->getJson("/api/admin/accounts/revenue/quotes/{$quote->id}");
+
+        $showResponse->assertStatus(200)
+            ->assertJsonPath('data.is_converted_to_invoice', true)
+            ->assertJsonPath('data.is_converted_to_sales_order', false);
     }
 
     public function test_email_preview_and_send_quote_email(): void

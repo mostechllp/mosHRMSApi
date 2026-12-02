@@ -932,6 +932,7 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
             Route::patch("{$quotePrefix}/{id}/status", [QuoteApiController::class, 'updateStatus']);
             Route::get("{$quotePrefix}/{id}/pdf", [QuoteApiController::class, 'downloadPdf']);
             Route::post("{$quotePrefix}/{id}/convert-to-sales-order", [QuoteApiController::class, 'convertToSalesOrder']);
+            Route::post("{$quotePrefix}/{id}/convert-to-invoice", [QuoteApiController::class, 'convertToInvoice']);
             Route::get("{$quotePrefix}/{id}/email-preview", [QuoteApiController::class, 'emailPreview']);
             Route::post("{$quotePrefix}/{id}/send-email", [QuoteApiController::class, 'sendEmail']);
             Route::apiResource($quotePrefix, QuoteApiController::class);
@@ -967,6 +968,8 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
             Route::put("{$cnPrefix}/number-preferences", [CreditNoteApiController::class, 'updateNumberPreferences']);
             Route::patch("{$cnPrefix}/{id}/status", [CreditNoteApiController::class, 'updateStatus']);
             Route::get("{$cnPrefix}/{id}/pdf", [CreditNoteApiController::class, 'downloadPdf']);
+            Route::get("{$cnPrefix}/{id}/email-preview", [CreditNoteApiController::class, 'emailPreview']);
+            Route::post("{$cnPrefix}/{id}/send-email", [CreditNoteApiController::class, 'sendEmail']);
             Route::apiResource($cnPrefix, CreditNoteApiController::class);
         }
 
@@ -1131,6 +1134,7 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
         Route::patch("{$quotePrefix}/{id}/status", [QuoteApiController::class, 'updateStatus']);
         Route::get("{$quotePrefix}/{id}/pdf", [QuoteApiController::class, 'downloadPdf']);
         Route::post("{$quotePrefix}/{id}/convert-to-sales-order", [QuoteApiController::class, 'convertToSalesOrder']);
+        Route::post("{$quotePrefix}/{id}/convert-to-invoice", [QuoteApiController::class, 'convertToInvoice']);
         Route::get("{$quotePrefix}/{id}/email-preview", [QuoteApiController::class, 'emailPreview']);
         Route::post("{$quotePrefix}/{id}/send-email", [QuoteApiController::class, 'sendEmail']);
         Route::apiResource($quotePrefix, QuoteApiController::class);
@@ -1166,6 +1170,8 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
         Route::put("{$cnPrefix}/number-preferences", [CreditNoteApiController::class, 'updateNumberPreferences']);
         Route::patch("{$cnPrefix}/{id}/status", [CreditNoteApiController::class, 'updateStatus']);
         Route::get("{$cnPrefix}/{id}/pdf", [CreditNoteApiController::class, 'downloadPdf']);
+        Route::get("{$cnPrefix}/{id}/email-preview", [CreditNoteApiController::class, 'emailPreview']);
+        Route::post("{$cnPrefix}/{id}/send-email", [CreditNoteApiController::class, 'sendEmail']);
         Route::apiResource($cnPrefix, CreditNoteApiController::class);
     }
 

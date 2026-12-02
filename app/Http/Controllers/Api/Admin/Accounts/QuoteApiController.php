@@ -6,6 +6,8 @@ use App\Exports\AccountsQuoteExport;
 use App\Http\Controllers\Api\ApiController;
 use App\Imports\AccountsQuoteImport;
 use App\Models\AccountsCustomer;
+use App\Models\AccountsInvoice;
+use App\Models\AccountsInvoiceItem;
 use App\Models\AccountsItem;
 use App\Models\AccountsQuote;
 use App\Models\AccountsQuoteItem;
@@ -13,6 +15,7 @@ use App\Models\AccountsQuoteNumberPreference;
 use App\Models\AccountsSalesOrder;
 use App\Models\AccountsSalesOrderItem;
 use App\Models\AccountsSalesOrderNumberPreference;
+use App\Models\AccountsTransactionNumberSetting;
 use App\Mail\AccountsQuoteMail;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
@@ -20,6 +23,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -35,6 +39,7 @@ class QuoteApiController extends ApiController
 
         $perPage = max(1, (int) $request->input('per_page', 15));
         $quotes = $query->paginate($perPage);
+        $quotes->getCollection()->transform(fn (AccountsQuote $quote) => $this->appendConversionStatus($quote));
 
         // Single-query aggregate for the 4 KPI summary cards (+ declined/expired)
         $statusCounts = AccountsQuote::forCompany($companyId)
@@ -374,7 +379,12 @@ class QuoteApiController extends ApiController
     {
         $companyId = auth('api')->user()?->company_id;
 
-        $quote = AccountsQuote::with(['customer.contactPersons', 'items.item', 'creator', 'updater'])
+        $relations = array_merge(
+            ['customer.contactPersons', 'items.item', 'creator', 'updater'],
+            $this->conversionRelations()
+        );
+
+        $quote = AccountsQuote::with($relations)
             ->forCompany($companyId)
             ->find($id);
 
@@ -382,7 +392,7 @@ class QuoteApiController extends ApiController
             return $this->error('Quote not found', 404);
         }
 
-        return $this->success($quote);
+        return $this->success($this->appendConversionStatus($quote));
     }
 
     /**
@@ -708,6 +718,151 @@ class QuoteApiController extends ApiController
     }
 
     /**
+     * Convert an existing Quote directly into an Invoice.
+     */
+    public function convertToInvoice(Request $request, $id): JsonResponse
+    {
+        $user = auth('api')->user();
+        $companyId = $user?->company_id;
+
+        $quote = AccountsQuote::with(['customer', 'items'])
+            ->forCompany($companyId)
+            ->find($id);
+
+        if (!$quote) {
+            return $this->error('Quote not found', 404);
+        }
+
+        if (in_array($quote->status, [AccountsQuote::STATUS_DECLINED, AccountsQuote::STATUS_EXPIRED], true)) {
+            return $this->error('Declined or expired quotes cannot be converted to an invoice.', 422);
+        }
+
+        $existingInvoice = AccountsInvoice::where('quote_id', $quote->id)->first();
+        if ($existingInvoice) {
+            return $this->error(
+                "This quote has already been converted to Invoice {$existingInvoice->invoice_number}.",
+                422,
+                ['invoice_id' => $existingInvoice->id, 'invoice_number' => $existingInvoice->invoice_number]
+            );
+        }
+
+        $request->validate([
+            'invoice_date'     => 'nullable|string',
+            'invoiceDate'      => 'nullable|string',
+            'due_date'         => 'nullable|string',
+            'dueDate'          => 'nullable|string',
+            'payment_terms'    => 'nullable|string|max:100',
+            'paymentTerms'     => 'nullable|string|max:100',
+            'order_number'     => 'nullable|string|max:100',
+            'orderNumber'      => 'nullable|string|max:100',
+            'reference_number' => 'nullable|string|max:100',
+            'referenceNumber'  => 'nullable|string|max:100',
+            'subject'          => 'nullable|string',
+            'status'           => ['nullable', 'string', Rule::in(['Draft', 'Sent', 'Unpaid', 'draft', 'sent', 'unpaid'])],
+        ]);
+
+        $invoiceDate = $this->parseDateInput($request->input('invoice_date') ?? $request->input('invoiceDate')) ?? now()->format('Y-m-d');
+        $dueDate = $this->parseDateInput($request->input('due_date') ?? $request->input('dueDate'))
+            ?? Carbon::parse($invoiceDate)->addDays(30)->format('Y-m-d');
+        $paymentTerms = $request->input('payment_terms') ?? $request->input('paymentTerms') ?? $quote->customer?->payment_terms ?? 'Due on Receipt';
+        $orderNumber = $request->input('order_number')
+            ?? $request->input('orderNumber')
+            ?? $request->input('reference_number')
+            ?? $request->input('referenceNumber')
+            ?? $quote->reference_number;
+        $subject = $request->input('subject');
+
+        $rawStatus = strtolower((string) $request->input('status', 'Draft'));
+        $invoiceStatus = match ($rawStatus) {
+            'sent'   => 'Sent',
+            'unpaid' => 'Unpaid',
+            default  => 'Draft',
+        };
+
+        $invoiceDiscountType = $quote->discount_type === 'percent' ? 'percentage' : 'amount';
+
+        try {
+            $invoice = DB::transaction(function () use (
+                $companyId,
+                $user,
+                $quote,
+                $invoiceDate,
+                $dueDate,
+                $paymentTerms,
+                $orderNumber,
+                $subject,
+                $invoiceStatus,
+                $invoiceDiscountType
+            ) {
+                $targetCompanyId = $quote->company_id ?? $companyId;
+                $numberSetting = AccountsTransactionNumberSetting::forModule($targetCompanyId, 'invoice', 'INV-');
+                $invoiceNumber = $numberSetting->formatNextNumber();
+                $numberSetting->incrementNextNumber();
+
+                $invoice = AccountsInvoice::create([
+                    'company_id'          => $targetCompanyId,
+                    'customer_id'         => $quote->customer_id,
+                    'quote_id'            => $quote->id,
+                    'customer_name'       => $quote->customer?->display_name ?? $quote->customer_name,
+                    'customer_email'      => $quote->customer?->email,
+                    'invoice_number'      => $invoiceNumber,
+                    'order_number'        => $orderNumber,
+                    'subject'             => $subject,
+                    'invoice_date'        => $invoiceDate,
+                    'due_date'            => $dueDate,
+                    'payment_terms'       => $paymentTerms,
+                    'accounts_receivable' => 'Accounts Receivable',
+                    'status'              => $invoiceStatus,
+                    'currency'            => $quote->currency ?? 'INR',
+                    'subtotal'            => $quote->subtotal,
+                    'discount'            => $quote->discount_value,
+                    'discount_type'       => $invoiceDiscountType,
+                    'discount_amount'     => $quote->discount_amount,
+                    'tax_total'           => $quote->gst_total,
+                    'adjustment'          => $quote->adjustment,
+                    'total'               => $quote->total,
+                    'amount_paid'         => 0.00,
+                    'balance_due'         => $quote->total,
+                    'notes'               => $quote->customer_notes,
+                    'terms'               => $quote->terms_and_conditions,
+                    'sent_at'             => $invoiceStatus === 'Sent' ? now() : null,
+                    'created_by'          => $user?->id,
+                    'updated_by'          => $user?->id,
+                ]);
+
+                foreach ($quote->items as $index => $item) {
+                    AccountsInvoiceItem::create([
+                        'invoice_id'  => $invoice->id,
+                        'item_id'     => $item->item_id,
+                        'name'        => $item->item_name,
+                        'description' => $item->description,
+                        'qty'         => $item->quantity,
+                        'rate'        => $item->rate,
+                        'currency'    => $item->currency ?? $quote->currency ?? 'INR',
+                        'tax'         => $item->gst_percent,
+                        'tax_amount'  => $item->gst_amount,
+                        'amount'      => $item->amount,
+                        'sort_order'  => $item->sort_order ?? $index,
+                    ]);
+                }
+
+                if ($quote->status !== AccountsQuote::STATUS_ACCEPTED) {
+                    $quote->update([
+                        'status'     => AccountsQuote::STATUS_ACCEPTED,
+                        'updated_by' => $user?->id,
+                    ]);
+                }
+
+                return $invoice->load(['customer', 'items', 'quote']);
+            });
+
+            return $this->success($invoice, 'Quote converted to invoice successfully', 201);
+        } catch (\Throwable $e) {
+            return $this->error('Failed to convert quote to invoice: ' . $e->getMessage(), 422);
+        }
+    }
+
+    /**
      * Get pre-filled email metadata for sending a Quote.
      */
     public function emailPreview($id): JsonResponse
@@ -940,7 +1095,12 @@ class QuoteApiController extends ApiController
 
     private function buildFilteredQuery(Request $request, ?int $companyId)
     {
-        $query = AccountsQuote::with(['customer:id,display_name,company_name,email'])
+        $relations = array_merge(
+            ['customer:id,display_name,company_name,email'],
+            $this->conversionRelations()
+        );
+
+        $query = AccountsQuote::with($relations)
             ->forCompany($companyId);
 
         if ($request->filled('search')) {
@@ -1196,6 +1356,39 @@ class QuoteApiController extends ApiController
         }
 
         return [$headings, $rows];
+    }
+
+    private function conversionRelations(): array
+    {
+        $relations = [];
+
+        if (Schema::hasColumn('accounts_sales_orders', 'quote_id')) {
+            $relations[] = 'salesOrders:id,quote_id,sales_order_number';
+        }
+
+        if (Schema::hasColumn('accounts_invoices', 'quote_id')) {
+            $relations[] = 'invoices:id,quote_id,invoice_number';
+        }
+
+        return $relations;
+    }
+
+    private function appendConversionStatus(AccountsQuote $quote): AccountsQuote
+    {
+        $salesOrder = $quote->relationLoaded('salesOrders') ? $quote->salesOrders->first() : null;
+        $invoice = $quote->relationLoaded('invoices') ? $quote->invoices->first() : null;
+
+        $quote->setAttribute('is_converted_to_sales_order', $salesOrder !== null);
+        $quote->setAttribute('sales_order_id', $salesOrder?->id);
+        $quote->setAttribute('sales_order_number', $salesOrder?->sales_order_number);
+
+        $quote->setAttribute('is_converted_to_invoice', $invoice !== null);
+        $quote->setAttribute('invoice_id', $invoice?->id);
+        $quote->setAttribute('invoice_number', $invoice?->invoice_number);
+
+        $quote->makeHidden(['salesOrders', 'invoices']);
+
+        return $quote;
     }
 
     private function normalizeEmailList($input): array
