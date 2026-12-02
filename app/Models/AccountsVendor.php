@@ -16,17 +16,25 @@ class AccountsVendor extends Model
 
     protected $fillable = [
         'company_id',
+        'salutation',
+        'first_name',
+        'last_name',
         'name',
         'company_name',
+        'display_name',
         'email',
+        'country',
+        'work_phone',
         'phone',
         'mobile',
+        'vendor_language',
         'gstin_pan',
         'currency',
         'opening_balance',
         'payment_terms',
         'status',
         'remarks',
+        'source',
         'created_by',
         'updated_by',
     ];
@@ -34,6 +42,16 @@ class AccountsVendor extends Model
     protected $casts = [
         'opening_balance' => 'decimal:2',
     ];
+
+    public function getDisplayNameAttribute(): string
+    {
+        return $this->attributes['display_name'] ?? ($this->attributes['name'] ?? '');
+    }
+
+    public function getWorkPhoneAttribute(): ?string
+    {
+        return $this->attributes['work_phone'] ?? ($this->attributes['phone'] ?? null);
+    }
 
     public function company(): BelongsTo
     {
