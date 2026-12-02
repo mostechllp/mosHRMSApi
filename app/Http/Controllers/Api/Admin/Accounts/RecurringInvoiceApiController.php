@@ -154,7 +154,7 @@ class RecurringInvoiceApiController extends ApiController
             ->get();
 
         $salespersons = Employee::query()
-            ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
+            ->when($companyId, fn ($q) => $q->whereHas('user', fn ($uq) => $uq->where('company_id', $companyId)))
             ->with('user:id,email')
             ->select('id', 'user_id', 'first_name', 'last_name')
             ->orderBy('first_name')
