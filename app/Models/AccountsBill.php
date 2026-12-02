@@ -91,6 +91,11 @@ class AccountsBill extends Model
         return $this->hasMany(AccountsBillPayment::class, 'bill_id')->orderByDesc('payment_date');
     }
 
+    public function vendorCreditAllocations(): HasMany
+    {
+        return $this->hasMany(AccountsVendorCreditBill::class, 'bill_id')->orderByDesc('applied_date');
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

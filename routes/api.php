@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\Admin\Accounts\ProjectApiController as AccountsProj
 use App\Http\Controllers\Api\Admin\Accounts\RecurringBillApiController;
 use App\Http\Controllers\Api\Admin\Accounts\TimesheetApiController;
 use App\Http\Controllers\Api\Admin\Accounts\VendorApiController;
+use App\Http\Controllers\Api\Admin\Accounts\VendorCreditApiController;
 use App\Http\Controllers\Api\Admin\Accounts\DeliveryChallanApiController;
 use App\Http\Controllers\Api\Admin\Accounts\PaymentMadeApiController;
 use App\Http\Controllers\Api\Admin\Accounts\PaymentReceiptApiController;
@@ -938,6 +939,26 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
             Route::delete("{$pmPrefix}/{payment}/attachments/{attachment}", [PaymentMadeApiController::class, 'deleteAttachment']);
             Route::apiResource($pmPrefix, PaymentMadeApiController::class);
         }
+
+        // Purchases -> Vendor Credits (/api/admin/accounts/purchases/vendor-credits & /api/admin/accounts/vendor-credits)
+        foreach (['purchases/vendor-credits', 'vendor-credits'] as $vcPrefix) {
+            Route::get("{$vcPrefix}/export", [VendorCreditApiController::class, 'export']);
+            Route::get("{$vcPrefix}/export/excel", [VendorCreditApiController::class, 'exportExcel']);
+            Route::get("{$vcPrefix}/export/pdf", [VendorCreditApiController::class, 'exportPdf']);
+            Route::get("{$vcPrefix}/import/template", [VendorCreditApiController::class, 'downloadTemplate']);
+            Route::post("{$vcPrefix}/import", [VendorCreditApiController::class, 'import']);
+            Route::get("{$vcPrefix}/form-options", [VendorCreditApiController::class, 'formOptions']);
+            Route::get("{$vcPrefix}/vendors/{vendor}/unpaid-bills", [VendorCreditApiController::class, 'vendorUnpaidBills']);
+            Route::get("{$vcPrefix}/number-settings", [VendorCreditApiController::class, 'getNumberSettings']);
+            Route::put("{$vcPrefix}/number-settings", [VendorCreditApiController::class, 'updateNumberSettings']);
+            Route::patch("{$vcPrefix}/{vendorCredit}/status", [VendorCreditApiController::class, 'updateStatus']);
+            Route::get("{$vcPrefix}/{vendorCredit}/pdf", [VendorCreditApiController::class, 'downloadPdf']);
+            Route::get("{$vcPrefix}/{vendorCredit}/applied-bills", [VendorCreditApiController::class, 'appliedBills']);
+            Route::post("{$vcPrefix}/{vendorCredit}/apply-to-bills", [VendorCreditApiController::class, 'applyToBills']);
+            Route::delete("{$vcPrefix}/{vendorCredit}/applied-bills/{appliedBill}", [VendorCreditApiController::class, 'unapplyBill']);
+            Route::delete("{$vcPrefix}/{vendorCredit}/attachments/{attachment}", [VendorCreditApiController::class, 'deleteAttachment']);
+            Route::apiResource($vcPrefix, VendorCreditApiController::class);
+        }
         // Revenue -> Quotes (Primary: /api/admin/accounts/revenue/quotes + alias /api/admin/accounts/quotes)
         foreach (['revenue/quotes', 'quotes'] as $quotePrefix) {
             Route::get("{$quotePrefix}/export", [QuoteApiController::class, 'export']);
@@ -1158,6 +1179,26 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
         Route::delete("{$pmPrefix}/{payment}/attachments/{attachment}", [PaymentMadeApiController::class, 'deleteAttachment']);
         Route::apiResource($pmPrefix, PaymentMadeApiController::class);
     }
+
+    // Purchases -> Vendor Credits (/api/accounts/purchases/vendor-credits & /api/accounts/vendor-credits)
+    foreach (['purchases/vendor-credits', 'vendor-credits'] as $vcPrefix) {
+        Route::get("{$vcPrefix}/export", [VendorCreditApiController::class, 'export']);
+        Route::get("{$vcPrefix}/export/excel", [VendorCreditApiController::class, 'exportExcel']);
+        Route::get("{$vcPrefix}/export/pdf", [VendorCreditApiController::class, 'exportPdf']);
+        Route::get("{$vcPrefix}/import/template", [VendorCreditApiController::class, 'downloadTemplate']);
+        Route::post("{$vcPrefix}/import", [VendorCreditApiController::class, 'import']);
+        Route::get("{$vcPrefix}/form-options", [VendorCreditApiController::class, 'formOptions']);
+        Route::get("{$vcPrefix}/vendors/{vendor}/unpaid-bills", [VendorCreditApiController::class, 'vendorUnpaidBills']);
+        Route::get("{$vcPrefix}/number-settings", [VendorCreditApiController::class, 'getNumberSettings']);
+        Route::put("{$vcPrefix}/number-settings", [VendorCreditApiController::class, 'updateNumberSettings']);
+        Route::patch("{$vcPrefix}/{vendorCredit}/status", [VendorCreditApiController::class, 'updateStatus']);
+        Route::get("{$vcPrefix}/{vendorCredit}/pdf", [VendorCreditApiController::class, 'downloadPdf']);
+        Route::get("{$vcPrefix}/{vendorCredit}/applied-bills", [VendorCreditApiController::class, 'appliedBills']);
+        Route::post("{$vcPrefix}/{vendorCredit}/apply-to-bills", [VendorCreditApiController::class, 'applyToBills']);
+        Route::delete("{$vcPrefix}/{vendorCredit}/applied-bills/{appliedBill}", [VendorCreditApiController::class, 'unapplyBill']);
+        Route::delete("{$vcPrefix}/{vendorCredit}/attachments/{attachment}", [VendorCreditApiController::class, 'deleteAttachment']);
+        Route::apiResource($vcPrefix, VendorCreditApiController::class);
+    }
     // Quotes (/api/accounts/revenue/quotes & /api/accounts/quotes)
     foreach (['revenue/quotes', 'quotes'] as $quotePrefix) {
         Route::get("{$quotePrefix}/export", [QuoteApiController::class, 'export']);
@@ -1357,6 +1398,26 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
         Route::get("{$pmPrefix}/{payment}/pdf", [PaymentMadeApiController::class, 'downloadPdf']);
         Route::delete("{$pmPrefix}/{payment}/attachments/{attachment}", [PaymentMadeApiController::class, 'deleteAttachment']);
         Route::apiResource($pmPrefix, PaymentMadeApiController::class);
+    }
+
+    // Accounts -> Purchases -> Vendor Credits (/api/employee/accounts/purchases/vendor-credits & /api/employee/accounts/vendor-credits)
+    foreach (['accounts/purchases/vendor-credits', 'accounts/vendor-credits'] as $vcPrefix) {
+        Route::get("{$vcPrefix}/export", [VendorCreditApiController::class, 'export']);
+        Route::get("{$vcPrefix}/export/excel", [VendorCreditApiController::class, 'exportExcel']);
+        Route::get("{$vcPrefix}/export/pdf", [VendorCreditApiController::class, 'exportPdf']);
+        Route::get("{$vcPrefix}/import/template", [VendorCreditApiController::class, 'downloadTemplate']);
+        Route::post("{$vcPrefix}/import", [VendorCreditApiController::class, 'import']);
+        Route::get("{$vcPrefix}/form-options", [VendorCreditApiController::class, 'formOptions']);
+        Route::get("{$vcPrefix}/vendors/{vendor}/unpaid-bills", [VendorCreditApiController::class, 'vendorUnpaidBills']);
+        Route::get("{$vcPrefix}/number-settings", [VendorCreditApiController::class, 'getNumberSettings']);
+        Route::put("{$vcPrefix}/number-settings", [VendorCreditApiController::class, 'updateNumberSettings']);
+        Route::patch("{$vcPrefix}/{vendorCredit}/status", [VendorCreditApiController::class, 'updateStatus']);
+        Route::get("{$vcPrefix}/{vendorCredit}/pdf", [VendorCreditApiController::class, 'downloadPdf']);
+        Route::get("{$vcPrefix}/{vendorCredit}/applied-bills", [VendorCreditApiController::class, 'appliedBills']);
+        Route::post("{$vcPrefix}/{vendorCredit}/apply-to-bills", [VendorCreditApiController::class, 'applyToBills']);
+        Route::delete("{$vcPrefix}/{vendorCredit}/applied-bills/{appliedBill}", [VendorCreditApiController::class, 'unapplyBill']);
+        Route::delete("{$vcPrefix}/{vendorCredit}/attachments/{attachment}", [VendorCreditApiController::class, 'deleteAttachment']);
+        Route::apiResource($vcPrefix, VendorCreditApiController::class);
     }
 
     // Profile Settings
