@@ -24,13 +24,13 @@ class TimesheetApiController extends ApiController
         $query = $this->buildFilteredQuery($request);
 
         if ($request->boolean('all')) {
-            $entries = $query->get()->map(fn ($log) => $this->formatEntry($log));
+            $entries = $query->get()->map(fn($log) => $this->formatEntry($log));
             return $this->success($entries);
         }
 
         $perPage = max(1, (int) $request->input('per_page', 20));
         $paginator = $query->paginate($perPage);
-        $paginator->getCollection()->transform(fn ($log) => $this->formatEntry($log));
+        $paginator->getCollection()->transform(fn($log) => $this->formatEntry($log));
 
         return $this->success($paginator);
     }
@@ -64,16 +64,16 @@ class TimesheetApiController extends ApiController
             ->select('id', 'username', 'email', 'role_id')
             ->orderBy('username')
             ->get()
-            ->map(fn ($u) => [
-                'id'    => $u->id,
-                'name'  => $u->username,
+            ->map(fn($u) => [
+                'id' => $u->id,
+                'name' => $u->username,
                 'email' => $u->email,
-                'role'  => $u->role?->name ?? 'Staff',
+                'role' => $u->role?->name ?? 'Staff',
             ]);
 
         return $this->success([
             'projects' => $projects,
-            'users'    => $users,
+            'users' => $users,
         ]);
     }
 
@@ -83,16 +83,16 @@ class TimesheetApiController extends ApiController
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'date'       => 'required|date',
+            'date' => 'required|date',
             'project_id' => 'required|exists:accounts_projects,id',
-            'task_id'    => 'nullable|exists:accounts_project_tasks,id',
-            'task_name'  => 'nullable|string|max:255',
-            'user_id'    => 'nullable|exists:users,id',
-            'user_name'  => 'nullable|string|max:255',
+            'task_id' => 'nullable|exists:accounts_project_tasks,id',
+            'task_name' => 'nullable|string|max:255',
+            'user_id' => 'nullable|exists:users,id',
+            'user_name' => 'nullable|string|max:255',
             'time_spent' => 'required', // accepts "HH:MM" (e.g. "02:30") or numeric decimal hours (e.g. 2.5)
-            'billable'   => 'nullable|boolean',
-            'status'     => 'nullable|in:unbilled,billed,non_billable,Unbilled,Billed',
-            'notes'      => 'nullable|string|max:2000',
+            'billable' => 'nullable|boolean',
+            'status' => 'nullable|in:unbilled,billed,non_billable,Unbilled,Billed',
+            'notes' => 'nullable|string|max:2000',
         ]);
 
         $durationSeconds = $this->parseTimeToSeconds($validated['time_spent']);
@@ -119,21 +119,21 @@ class TimesheetApiController extends ApiController
         $billed = $status === 'billed';
 
         $entry = AccountsProjectTimeLog::create([
-            'company_id'       => $authUser?->company_id ?? $project?->company_id,
-            'project_id'       => $validated['project_id'],
-            'task_id'          => $validated['task_id'] ?? null,
-            'task_name'        => $taskName ?: 'General Task',
-            'user_id'          => $validated['user_id'] ?? $authUser?->id,
-            'user_name'        => $userName,
-            'date'             => $validated['date'],
-            'started_at'       => now(),
-            'ended_at'         => now(),
+            'company_id' => $authUser?->company_id ?? $project?->company_id,
+            'project_id' => $validated['project_id'],
+            'task_id' => $validated['task_id'] ?? null,
+            'task_name' => $taskName ?: 'General Task',
+            'user_id' => $validated['user_id'] ?? $authUser?->id,
+            'user_name' => $userName,
+            'date' => $validated['date'],
+            'started_at' => now(),
+            'ended_at' => now(),
             'duration_seconds' => $durationSeconds,
-            'is_running'       => false,
-            'billable'         => $billable,
-            'billed'           => $billed,
-            'status'           => $status,
-            'notes'            => $validated['notes'] ?? null,
+            'is_running' => false,
+            'billable' => $billable,
+            'billed' => $billed,
+            'status' => $status,
+            'notes' => $validated['notes'] ?? null,
         ]);
 
         $entry->load(['project:id,project_name,project_code,customer_name,rate_per_hour,billing_method', 'task:id,name', 'comments']);
@@ -171,16 +171,16 @@ class TimesheetApiController extends ApiController
         }
 
         $validated = $request->validate([
-            'date'       => 'sometimes|required|date',
+            'date' => 'sometimes|required|date',
             'project_id' => 'sometimes|required|exists:accounts_projects,id',
-            'task_id'    => 'nullable|exists:accounts_project_tasks,id',
-            'task_name'  => 'nullable|string|max:255',
-            'user_id'    => 'nullable|exists:users,id',
-            'user_name'  => 'nullable|string|max:255',
+            'task_id' => 'nullable|exists:accounts_project_tasks,id',
+            'task_name' => 'nullable|string|max:255',
+            'user_id' => 'nullable|exists:users,id',
+            'user_name' => 'nullable|string|max:255',
             'time_spent' => 'sometimes|required',
-            'billable'   => 'nullable|boolean',
-            'status'     => 'nullable|in:unbilled,billed,non_billable,Unbilled,Billed',
-            'notes'      => 'nullable|string|max:2000',
+            'billable' => 'nullable|boolean',
+            'status' => 'nullable|in:unbilled,billed,non_billable,Unbilled,Billed',
+            'notes' => 'nullable|string|max:2000',
         ]);
 
         $durationSeconds = $entry->duration_seconds;
@@ -208,17 +208,17 @@ class TimesheetApiController extends ApiController
             : ($billable ? ($entry->billed ? 'billed' : 'unbilled') : 'non_billable');
 
         $entry->update([
-            'date'             => $validated['date'] ?? $entry->date,
-            'project_id'       => $validated['project_id'] ?? $entry->project_id,
-            'task_id'          => $request->has('task_id') ? $validated['task_id'] : $entry->task_id,
-            'task_name'        => $taskName,
-            'user_id'          => $request->has('user_id') ? $validated['user_id'] : $entry->user_id,
-            'user_name'        => $userName,
+            'date' => $validated['date'] ?? $entry->date,
+            'project_id' => $validated['project_id'] ?? $entry->project_id,
+            'task_id' => $request->has('task_id') ? $validated['task_id'] : $entry->task_id,
+            'task_name' => $taskName,
+            'user_id' => $request->has('user_id') ? $validated['user_id'] : $entry->user_id,
+            'user_name' => $userName,
             'duration_seconds' => $durationSeconds,
-            'billable'         => $billable,
-            'billed'           => $status === 'billed',
-            'status'           => $status,
-            'notes'            => $request->has('notes') ? $validated['notes'] : $entry->notes,
+            'billable' => $billable,
+            'billed' => $status === 'billed',
+            'status' => $status,
+            'notes' => $request->has('notes') ? $validated['notes'] : $entry->notes,
         ]);
 
         $entry->load(['project:id,project_name,project_code,customer_name,rate_per_hour,billing_method', 'task:id,name', 'comments']);
@@ -259,9 +259,9 @@ class TimesheetApiController extends ApiController
         $authUser = auth('api')->user();
 
         $comment = $entry->comments()->create([
-            'user_id'   => $authUser?->id,
+            'user_id' => $authUser?->id,
             'user_name' => $authUser?->username ?? 'Admin',
-            'comment'   => trim($validated['comment']),
+            'comment' => trim($validated['comment']),
         ]);
 
         return $this->success($comment, 'Comment added', 201);
@@ -322,9 +322,9 @@ class TimesheetApiController extends ApiController
         $export = new AccountsTimesheetExport($this->prepareExportRows($entries));
 
         $pdf = Pdf::loadView('reports.generic_pdf', [
-            'data'     => $export->array(),
+            'data' => $export->array(),
             'headings' => $export->headings(),
-            'title'    => 'Accounts Timesheets Report',
+            'title' => 'Accounts Timesheets Report',
         ])->setPaper('a4', 'landscape');
 
         return $pdf->download('accounts_timesheets_' . now()->format('YmdHis') . '.pdf');
@@ -442,30 +442,30 @@ class TimesheetApiController extends ApiController
     private function formatEntry(AccountsProjectTimeLog $log): array
     {
         $statusLabel = match ($log->status) {
-            'billed'       => 'Billed',
+            'billed' => 'Billed',
             'non_billable' => 'Non-billable',
-            default        => $log->billed ? 'Billed' : ($log->billable ? 'Unbilled' : 'Non-billable'),
+            default => $log->billed ? 'Billed' : ($log->billable ? 'Unbilled' : 'Non-billable'),
         };
 
         return [
-            'id'               => $log->id,
-            'date'             => $log->date ? $log->date->format('Y-m-d') : null,
-            'project_id'       => $log->project_id,
-            'project_name'     => $log->project?->project_name ?? '',
-            'customer_name'    => $log->project?->customer_name ?? '',
-            'task_id'          => $log->task_id,
-            'task_name'        => $log->task?->name ?? $log->task_name ?? 'General Task',
-            'user_id'          => $log->user_id,
-            'user_name'        => $log->user_name ?? 'Admin',
+            'id' => $log->id,
+            'date' => $log->date ? $log->date->format('Y-m-d') : null,
+            'project_id' => $log->project_id,
+            'project_name' => $log->project?->project_name ?? '',
+            'customer_name' => $log->project?->customer_name ?? '',
+            'task_id' => $log->task_id,
+            'task_name' => $log->task?->name ?? $log->task_name ?? 'General Task',
+            'user_id' => $log->user_id,
+            'user_name' => $log->user_name ?? 'Admin',
             'duration_seconds' => (int) ($log->duration_seconds ?? 0),
-            'hours'            => $this->formatSecondsToHHMM((int) ($log->duration_seconds ?? 0)),
-            'billable'         => (bool) $log->billable,
-            'billed'           => (bool) $log->billed,
-            'status'           => $statusLabel,
-            'notes'            => $log->notes ?? '',
-            'comments'         => $log->relationLoaded('comments') ? $log->comments : [],
-            'created_at'       => $log->created_at,
-            'updated_at'       => $log->updated_at,
+            'hours' => $this->formatSecondsToHHMM((int) ($log->duration_seconds ?? 0)),
+            'billable' => (bool) $log->billable,
+            'billed' => (bool) $log->billed,
+            'status' => $statusLabel,
+            'notes' => $log->notes ?? '',
+            'comments' => $log->relationLoaded('comments') ? $log->comments : [],
+            'created_at' => $log->created_at,
+            'updated_at' => $log->updated_at,
         ];
     }
 
