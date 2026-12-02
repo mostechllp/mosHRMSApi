@@ -73,7 +73,9 @@ use App\Http\Controllers\Api\Admin\CrmPermissionSettingsApiController;
 use App\Http\Controllers\Api\Admin\QuotationSettingsApiController;
 use App\Http\Controllers\Api\Admin\MeetingApiController;
 use App\Http\Controllers\Api\CRM\LeadWebhookApiController;
-
+use App\Http\Controllers\Api\Admin\Accounts\RecurringInvoiceApiController;
+use App\Http\Controllers\Api\Admin\Accounts\QuoteApiController;
+use App\Http\Controllers\Api\Admin\Accounts\SalesOrderApiController;
 
 
 
