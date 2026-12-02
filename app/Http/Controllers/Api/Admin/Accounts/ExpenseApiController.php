@@ -8,9 +8,11 @@ use App\Imports\AccountsExpenseImport;
 use App\Models\AccountsCustomer;
 use App\Models\AccountsExpense;
 use App\Models\AccountsExpenseAttachment;
+use App\Models\AccountsRecurringExpense;
 use App\Models\AccountsVendor;
 use App\Models\Employee;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -596,6 +598,94 @@ class ExpenseApiController extends ApiController
         }
 
         return $pdf->download($filename);
+    }
+
+    /**
+     * Convert an existing expense into a recurring expense profile ("Make recurring").
+     */
+    public function makeRecurring(Request $request, $id): JsonResponse
+    {
+        $user = auth('api')->user();
+        $query = AccountsExpense::query();
+        $this->scopeCompany($query, $user);
+
+        $expense = $query->find($id);
+        if (!$expense) {
+            return $this->error('Expense not found', 404);
+        }
+
+        $aliases = [
+            'profileName' => 'profile_name',
+            'repeatEvery' => 'repeat_every',
+            'startDate' => 'start_date',
+            'endDate' => 'end_date',
+            'neverExpires' => 'never_expires',
+        ];
+        foreach ($aliases as $camel => $snake) {
+            if ($request->has($camel) && !$request->has($snake)) {
+                $request->merge([$snake => $request->input($camel)]);
+            }
+        }
+
+        $validated = $request->validate([
+            'profile_name' => 'nullable|string|max:255',
+            'repeat_every' => ['nullable', Rule::in(['Day', 'Week', 'Month', 'Year'])],
+            'start_date' => 'nullable|date',
+            'end_date' => 'nullable|date|after_or_equal:start_date',
+            'never_expires' => 'nullable|boolean',
+            'status' => ['nullable', Rule::in(['Active', 'Stopped', 'Draft'])],
+        ]);
+
+        $repeatEvery = $validated['repeat_every'] ?? 'Month';
+        $startDate = $validated['start_date']
+            ?? ($expense->expense_date ? $expense->expense_date->format('Y-m-d') : Carbon::today()->toDateString());
+        $neverExpires = array_key_exists('never_expires', $validated)
+            ? (bool) $validated['never_expires']
+            : empty($validated['end_date']);
+
+        $nextDate = match ($repeatEvery) {
+            'Day' => Carbon::parse($startDate)->addDay()->toDateString(),
+            'Week' => Carbon::parse($startDate)->addWeek()->toDateString(),
+            'Year' => Carbon::parse($startDate)->addYear()->toDateString(),
+            default => Carbon::parse($startDate)->addMonth()->toDateString(),
+        };
+
+        $result = DB::transaction(function () use ($expense, $validated, $repeatEvery, $startDate, $neverExpires, $nextDate, $user) {
+            $profile = AccountsRecurringExpense::create([
+                'company_id' => $expense->company_id,
+                'vendor_id' => $expense->vendor_id,
+                'vendor_name' => $expense->vendor_name,
+                'customer_id' => $expense->customer_id,
+                'customer_name' => $expense->customer_name,
+                'profile_name' => $validated['profile_name'] ?? "{$expense->expense_account} - Recurring",
+                'repeat_every' => $repeatEvery,
+                'start_date' => $startDate,
+                'end_date' => $neverExpires ? null : ($validated['end_date'] ?? null),
+                'never_expires' => $neverExpires,
+                'next_expense_date' => $nextDate,
+                'expense_account' => $expense->expense_account,
+                'paid_through' => $expense->paid_through,
+                'amount' => $expense->amount,
+                'currency' => $expense->currency,
+                'is_billable' => $expense->is_billable,
+                'status' => $validated['status'] ?? 'Active',
+                'notes' => $expense->notes,
+                'created_by' => $user?->id,
+                'updated_by' => $user?->id,
+            ]);
+
+            $expense->update([
+                'recurring_expense_id' => $profile->id,
+                'updated_by' => $user?->id,
+            ]);
+
+            return [
+                'recurring_expense' => $profile->load(['vendor', 'customer']),
+                'expense' => $expense->fresh(),
+            ];
+        });
+
+        return $this->success($result, 'Expense converted to recurring profile successfully', 201);
     }
 
     /* ── Private Helpers ────────────────────────────────────────────────────── */
