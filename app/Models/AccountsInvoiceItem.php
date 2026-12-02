@@ -15,24 +15,24 @@ class AccountsInvoiceItem extends Model
     protected $fillable = [
         'invoice_id',
         'item_id',
-        'item_name',
+        'name',
         'description',
-        'quantity',
+        'qty',
         'rate',
         'currency',
-        'gst_percent',
-        'gst_amount',
+        'tax',
+        'tax_amount',
         'amount',
         'sort_order',
     ];
 
     protected $casts = [
-        'quantity'    => 'decimal:2',
-        'rate'        => 'decimal:2',
-        'gst_percent' => 'decimal:2',
-        'gst_amount'  => 'decimal:2',
-        'amount'      => 'decimal:2',
-        'sort_order'  => 'integer',
+        'qty' => 'decimal:2',
+        'rate' => 'decimal:2',
+        'tax' => 'decimal:2',
+        'tax_amount' => 'decimal:2',
+        'amount' => 'decimal:2',
+        'sort_order' => 'integer',
     ];
 
     public function invoice(): BelongsTo
@@ -44,4 +44,4 @@ class AccountsInvoiceItem extends Model
     {
         return $this->belongsTo(AccountsItem::class, 'item_id');
     }
-}
+};
