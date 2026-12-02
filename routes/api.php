@@ -13,12 +13,14 @@ use App\Http\Controllers\Api\Admin\TaskApiController;
 use App\Http\Controllers\Api\Admin\HolidayApiController;
 use App\Http\Controllers\Api\Admin\DashboardApiController;
 use App\Http\Controllers\Api\Admin\PartyApiController;
+use App\Http\Controllers\Api\Admin\Accounts\BillApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ContactPersonApiController;
 use App\Http\Controllers\Api\Admin\Accounts\CreditNoteApiController;
 use App\Http\Controllers\Api\Admin\Accounts\CustomerApiController as AccountsCustomerApiController;
 use App\Http\Controllers\Api\Admin\Accounts\InvoiceApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ItemApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ProjectApiController as AccountsProjectApiController;
+use App\Http\Controllers\Api\Admin\Accounts\RecurringBillApiController;
 use App\Http\Controllers\Api\Admin\Accounts\TimesheetApiController;
 use App\Http\Controllers\Api\Admin\Accounts\VendorApiController;
 use App\Http\Controllers\Api\Admin\Accounts\DeliveryChallanApiController;
@@ -887,6 +889,36 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::patch('sales/recurring/{recurring}/status', [RecurringInvoiceApiController::class, 'updateStatus']);
         Route::post('sales/recurring/{recurring}/generate-invoice', [RecurringInvoiceApiController::class, 'generateInvoice']);
         Route::apiResource('sales/recurring', RecurringInvoiceApiController::class);
+
+        // Purchases -> Bills (/api/admin/accounts/purchases/bills & /api/admin/accounts/bills)
+        foreach (['purchases/bills', 'bills'] as $billPrefix) {
+            Route::get("{$billPrefix}/export", [BillApiController::class, 'export']);
+            Route::get("{$billPrefix}/export/excel", [BillApiController::class, 'exportExcel']);
+            Route::get("{$billPrefix}/export/pdf", [BillApiController::class, 'exportPdf']);
+            Route::get("{$billPrefix}/import/template", [BillApiController::class, 'downloadTemplate']);
+            Route::post("{$billPrefix}/import", [BillApiController::class, 'import']);
+            Route::get("{$billPrefix}/form-options", [BillApiController::class, 'formOptions']);
+            Route::get("{$billPrefix}/number-settings", [BillApiController::class, 'getNumberSettings']);
+            Route::put("{$billPrefix}/number-settings", [BillApiController::class, 'updateNumberSettings']);
+            Route::patch("{$billPrefix}/{bill}/status", [BillApiController::class, 'updateStatus']);
+            Route::get("{$billPrefix}/{bill}/pdf", [BillApiController::class, 'downloadPdf']);
+            Route::get("{$billPrefix}/{bill}/payments", [BillApiController::class, 'payments']);
+            Route::post("{$billPrefix}/{bill}/record-payment", [BillApiController::class, 'recordPayment']);
+            Route::delete("{$billPrefix}/{bill}/attachments/{attachment}", [BillApiController::class, 'deleteAttachment']);
+            Route::apiResource($billPrefix, BillApiController::class);
+        }
+
+        // Purchases -> Recurring Bills (/api/admin/accounts/purchases/recurring-bills & /api/admin/accounts/recurring-bills)
+        foreach (['purchases/recurring-bills', 'recurring-bills'] as $rbPrefix) {
+            Route::get("{$rbPrefix}/export", [RecurringBillApiController::class, 'export']);
+            Route::get("{$rbPrefix}/export/excel", [RecurringBillApiController::class, 'exportExcel']);
+            Route::get("{$rbPrefix}/export/pdf", [RecurringBillApiController::class, 'exportPdf']);
+            Route::post("{$rbPrefix}/import", [RecurringBillApiController::class, 'import']);
+            Route::get("{$rbPrefix}/form-options", [RecurringBillApiController::class, 'formOptions']);
+            Route::patch("{$rbPrefix}/{recurring_bill}/status", [RecurringBillApiController::class, 'updateStatus']);
+            Route::post("{$rbPrefix}/{recurring_bill}/generate-bill", [RecurringBillApiController::class, 'generateBill']);
+            Route::apiResource($rbPrefix, RecurringBillApiController::class);
+        }
         // Revenue -> Quotes (Primary: /api/admin/accounts/revenue/quotes + alias /api/admin/accounts/quotes)
         foreach (['revenue/quotes', 'quotes'] as $quotePrefix) {
             Route::get("{$quotePrefix}/export", [QuoteApiController::class, 'export']);
@@ -1059,6 +1091,36 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::patch('sales/recurring/{recurring}/status', [RecurringInvoiceApiController::class, 'updateStatus']);
     Route::post('sales/recurring/{recurring}/generate-invoice', [RecurringInvoiceApiController::class, 'generateInvoice']);
     Route::apiResource('sales/recurring', RecurringInvoiceApiController::class);
+
+    // Purchases -> Bills (/api/accounts/purchases/bills & /api/accounts/bills)
+    foreach (['purchases/bills', 'bills'] as $billPrefix) {
+        Route::get("{$billPrefix}/export", [BillApiController::class, 'export']);
+        Route::get("{$billPrefix}/export/excel", [BillApiController::class, 'exportExcel']);
+        Route::get("{$billPrefix}/export/pdf", [BillApiController::class, 'exportPdf']);
+        Route::get("{$billPrefix}/import/template", [BillApiController::class, 'downloadTemplate']);
+        Route::post("{$billPrefix}/import", [BillApiController::class, 'import']);
+        Route::get("{$billPrefix}/form-options", [BillApiController::class, 'formOptions']);
+        Route::get("{$billPrefix}/number-settings", [BillApiController::class, 'getNumberSettings']);
+        Route::put("{$billPrefix}/number-settings", [BillApiController::class, 'updateNumberSettings']);
+        Route::patch("{$billPrefix}/{bill}/status", [BillApiController::class, 'updateStatus']);
+        Route::get("{$billPrefix}/{bill}/pdf", [BillApiController::class, 'downloadPdf']);
+        Route::get("{$billPrefix}/{bill}/payments", [BillApiController::class, 'payments']);
+        Route::post("{$billPrefix}/{bill}/record-payment", [BillApiController::class, 'recordPayment']);
+        Route::delete("{$billPrefix}/{bill}/attachments/{attachment}", [BillApiController::class, 'deleteAttachment']);
+        Route::apiResource($billPrefix, BillApiController::class);
+    }
+
+    // Purchases -> Recurring Bills (/api/accounts/purchases/recurring-bills & /api/accounts/recurring-bills)
+    foreach (['purchases/recurring-bills', 'recurring-bills'] as $rbPrefix) {
+        Route::get("{$rbPrefix}/export", [RecurringBillApiController::class, 'export']);
+        Route::get("{$rbPrefix}/export/excel", [RecurringBillApiController::class, 'exportExcel']);
+        Route::get("{$rbPrefix}/export/pdf", [RecurringBillApiController::class, 'exportPdf']);
+        Route::post("{$rbPrefix}/import", [RecurringBillApiController::class, 'import']);
+        Route::get("{$rbPrefix}/form-options", [RecurringBillApiController::class, 'formOptions']);
+        Route::patch("{$rbPrefix}/{recurring_bill}/status", [RecurringBillApiController::class, 'updateStatus']);
+        Route::post("{$rbPrefix}/{recurring_bill}/generate-bill", [RecurringBillApiController::class, 'generateBill']);
+        Route::apiResource($rbPrefix, RecurringBillApiController::class);
+    }
     // Quotes (/api/accounts/revenue/quotes & /api/accounts/quotes)
     foreach (['revenue/quotes', 'quotes'] as $quotePrefix) {
         Route::get("{$quotePrefix}/export", [QuoteApiController::class, 'export']);
@@ -1215,6 +1277,32 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
     Route::patch('accounts/sales/recurring/{recurring}/status', [RecurringInvoiceApiController::class, 'updateStatus']);
     Route::post('accounts/sales/recurring/{recurring}/generate-invoice', [RecurringInvoiceApiController::class, 'generateInvoice']);
     Route::apiResource('accounts/sales/recurring', RecurringInvoiceApiController::class);
+
+    // Accounts -> Purchases -> Bills (/api/employee/accounts/purchases/bills)
+    Route::get('accounts/purchases/bills/export', [BillApiController::class, 'export']);
+    Route::get('accounts/purchases/bills/export/excel', [BillApiController::class, 'exportExcel']);
+    Route::get('accounts/purchases/bills/export/pdf', [BillApiController::class, 'exportPdf']);
+    Route::get('accounts/purchases/bills/import/template', [BillApiController::class, 'downloadTemplate']);
+    Route::post('accounts/purchases/bills/import', [BillApiController::class, 'import']);
+    Route::get('accounts/purchases/bills/form-options', [BillApiController::class, 'formOptions']);
+    Route::get('accounts/purchases/bills/number-settings', [BillApiController::class, 'getNumberSettings']);
+    Route::put('accounts/purchases/bills/number-settings', [BillApiController::class, 'updateNumberSettings']);
+    Route::patch('accounts/purchases/bills/{bill}/status', [BillApiController::class, 'updateStatus']);
+    Route::get('accounts/purchases/bills/{bill}/pdf', [BillApiController::class, 'downloadPdf']);
+    Route::get('accounts/purchases/bills/{bill}/payments', [BillApiController::class, 'payments']);
+    Route::post('accounts/purchases/bills/{bill}/record-payment', [BillApiController::class, 'recordPayment']);
+    Route::delete('accounts/purchases/bills/{bill}/attachments/{attachment}', [BillApiController::class, 'deleteAttachment']);
+    Route::apiResource('accounts/purchases/bills', BillApiController::class);
+
+    // Accounts -> Purchases -> Recurring Bills (/api/employee/accounts/purchases/recurring-bills)
+    Route::get('accounts/purchases/recurring-bills/export', [RecurringBillApiController::class, 'export']);
+    Route::get('accounts/purchases/recurring-bills/export/excel', [RecurringBillApiController::class, 'exportExcel']);
+    Route::get('accounts/purchases/recurring-bills/export/pdf', [RecurringBillApiController::class, 'exportPdf']);
+    Route::post('accounts/purchases/recurring-bills/import', [RecurringBillApiController::class, 'import']);
+    Route::get('accounts/purchases/recurring-bills/form-options', [RecurringBillApiController::class, 'formOptions']);
+    Route::patch('accounts/purchases/recurring-bills/{recurring_bill}/status', [RecurringBillApiController::class, 'updateStatus']);
+    Route::post('accounts/purchases/recurring-bills/{recurring_bill}/generate-bill', [RecurringBillApiController::class, 'generateBill']);
+    Route::apiResource('accounts/purchases/recurring-bills', RecurringBillApiController::class);
 
     // Profile Settings
     Route::post('change-password', [ProfileApiController::class, 'changePassword']);

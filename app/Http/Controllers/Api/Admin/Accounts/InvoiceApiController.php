@@ -84,7 +84,19 @@ class InvoiceApiController extends ApiController
             ->select(['id', 'name', 'type', 'usage_unit', 'selling_price', 'selling_currency', 'sales_description'])
             ->get();
 
-        $pref = AccountsInvoiceNumberPreference::getOrCreateForCompany($companyId);
+        $salespersons = Employee::query()
+            ->when($companyId, fn ($q) => $q->whereHas('user', fn ($uq) => $uq->where('company_id', $companyId)))
+            ->with('user:id,email')
+            ->select('id', 'user_id', 'first_name', 'last_name')
+            ->orderBy('first_name')
+            ->get()
+            ->map(fn ($emp) => [
+                'id' => $emp->id,
+                'name' => trim("{$emp->first_name} {$emp->last_name}"),
+                'email' => $emp->user?->email,
+            ]);
+
+        $numberSetting = AccountsTransactionNumberSetting::forModule($companyId, 'invoice', 'INV-');
 
         return $this->success([
             'customers'           => $customers,
