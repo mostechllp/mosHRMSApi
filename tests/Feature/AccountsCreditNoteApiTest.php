@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\AccountsCreditNoteMail;
 use App\Models\AccountsCreditNote;
 use App\Models\AccountsCreditNoteNumberPreference;
 use App\Models\AccountsCustomer;
@@ -12,6 +13,7 @@ use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class AccountsCreditNoteApiTest extends TestCase
@@ -438,5 +440,57 @@ class AccountsCreditNoteApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.imported_count', 1)
             ->assertJsonPath('data.skipped_count', 0);
+    }
+
+    public function test_email_preview_and_send_email(): void
+    {
+        Mail::fake();
+        $this->actingAs($this->user, 'api');
+
+        $cn = AccountsCreditNote::create([
+            'company_id'         => $this->company->id,
+            'customer_id'        => $this->customer->id,
+            'customer_name'      => 'Acme Corp',
+            'credit_note_number' => 'CN-000030',
+            'credit_note_date'   => '2026-12-01',
+            'currency'           => 'INR',
+            'total'              => 1500,
+            'credits_remaining'  => 0,
+            'status'             => AccountsCreditNote::STATUS_DRAFT,
+        ]);
+
+        $preview = $this->getJson("/api/admin/accounts/revenue/credit-notes/{$cn->id}/email-preview");
+        $preview->assertOk()
+            ->assertJsonPath('data.credit_note_number', 'CN-000030')
+            ->assertJsonPath('data.attach_pdf', true);
+
+        $invalid = $this->postJson("/api/admin/accounts/revenue/credit-notes/{$cn->id}/send-email", [
+            'to'      => 'not-an-email',
+            'subject' => 'Credit Note CN-000030',
+            'message' => 'Please find attached.',
+        ]);
+        $invalid->assertStatus(422);
+
+        $sent = $this->postJson("/api/admin/accounts/revenue/credit-notes/{$cn->id}/send-email", [
+            'to'         => 'client@example.com',
+            'cc'         => 'accounts@example.com',
+            'subject'    => 'Credit Note CN-000030',
+            'message'    => 'Please find attached your credit note.',
+            'attach_pdf' => true,
+        ]);
+
+        $sent->assertOk()
+            ->assertJsonPath('data.status', AccountsCreditNote::STATUS_OPEN)
+            ->assertJsonPath('data.credits_remaining', 1500)
+            ->assertJsonPath('data.to.0', 'client@example.com')
+            ->assertJsonPath('data.cc.0', 'accounts@example.com');
+
+        Mail::assertSent(AccountsCreditNoteMail::class, function (AccountsCreditNoteMail $mail) {
+            return $mail->hasTo('client@example.com')
+                && $mail->hasCc('accounts@example.com')
+                && !empty($mail->pdfContent);
+        });
+
+        $this->assertEquals(1500.00, (float) $this->customer->fresh()->unused_credits);
     }
 }

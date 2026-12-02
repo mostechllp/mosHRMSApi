@@ -95,6 +95,11 @@ class AccountsQuote extends Model
         return $this->hasMany(AccountsSalesOrder::class, 'quote_id');
     }
 
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(AccountsInvoice::class, 'quote_id');
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
