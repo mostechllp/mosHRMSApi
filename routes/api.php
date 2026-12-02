@@ -987,6 +987,7 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
             Route::delete("{$vcPrefix}/{vendorCredit}/applied-bills/{appliedBill}", [VendorCreditApiController::class, 'unapplyBill']);
             Route::delete("{$vcPrefix}/{vendorCredit}/attachments/{attachment}", [VendorCreditApiController::class, 'deleteAttachment']);
             Route::apiResource($vcPrefix, VendorCreditApiController::class);
+        }
         // Purchases -> Expenses (/api/admin/accounts/purchases/expenses & /api/admin/accounts/expenses)
         foreach (['purchases/expenses', 'expenses'] as $expPrefix) {
             Route::get("{$expPrefix}/export", [ExpenseApiController::class, 'export']);
@@ -1280,6 +1281,7 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
         Route::delete("{$vcPrefix}/{vendorCredit}/applied-bills/{appliedBill}", [VendorCreditApiController::class, 'unapplyBill']);
         Route::delete("{$vcPrefix}/{vendorCredit}/attachments/{attachment}", [VendorCreditApiController::class, 'deleteAttachment']);
         Route::apiResource($vcPrefix, VendorCreditApiController::class);
+    }
     // Purchases -> Expenses (/api/accounts/purchases/expenses & /api/accounts/expenses)
     foreach (['purchases/expenses', 'expenses'] as $expPrefix) {
         Route::get("{$expPrefix}/export", [ExpenseApiController::class, 'export']);
@@ -1360,16 +1362,7 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
         Route::get("{$cnPrefix}/{id}/email-preview", [CreditNoteApiController::class, 'emailPreview']);
         Route::post("{$cnPrefix}/{id}/send-email", [CreditNoteApiController::class, 'sendEmail']);
         Route::apiResource($cnPrefix, CreditNoteApiController::class);
-    }
-
-    // Timesheets (/api/accounts/timesheets)
-    Route::get('timesheets/export', [TimesheetApiController::class, 'export']);
-    Route::get('timesheets/export/excel', [TimesheetApiController::class, 'exportExcel']);
-    Route::get('timesheets/export/pdf', [TimesheetApiController::class, 'exportPdf']);
-    Route::get('timesheets/form-options', [TimesheetApiController::class, 'formOptions']);
-    Route::post('timesheets/{timesheet}/comments', [TimesheetApiController::class, 'addComment']);
-    Route::delete('timesheets/{timesheet}/comments/{comment}', [TimesheetApiController::class, 'deleteComment']);
-    Route::apiResource('timesheets', TimesheetApiController::class);
+        }
 });
 
 
