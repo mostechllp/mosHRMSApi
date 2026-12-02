@@ -932,6 +932,7 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
             Route::get("{$expPrefix}/form-options", [ExpenseApiController::class, 'formOptions']);
             Route::post("{$expPrefix}/bulk", [ExpenseApiController::class, 'bulkStore']);
             Route::get("{$expPrefix}/{expense}/pdf", [ExpenseApiController::class, 'downloadPdf']);
+            Route::post("{$expPrefix}/{expense}/make-recurring", [ExpenseApiController::class, 'makeRecurring']);
             Route::post("{$expPrefix}/{expense}/attachments", [ExpenseApiController::class, 'uploadAttachments']);
             Route::delete("{$expPrefix}/{expense}/attachments/{attachment}", [ExpenseApiController::class, 'deleteAttachment']);
             Route::apiResource($expPrefix, ExpenseApiController::class);
@@ -1162,6 +1163,7 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
         Route::get("{$expPrefix}/form-options", [ExpenseApiController::class, 'formOptions']);
         Route::post("{$expPrefix}/bulk", [ExpenseApiController::class, 'bulkStore']);
         Route::get("{$expPrefix}/{expense}/pdf", [ExpenseApiController::class, 'downloadPdf']);
+        Route::post("{$expPrefix}/{expense}/make-recurring", [ExpenseApiController::class, 'makeRecurring']);
         Route::post("{$expPrefix}/{expense}/attachments", [ExpenseApiController::class, 'uploadAttachments']);
         Route::delete("{$expPrefix}/{expense}/attachments/{attachment}", [ExpenseApiController::class, 'deleteAttachment']);
         Route::apiResource($expPrefix, ExpenseApiController::class);
@@ -1371,6 +1373,7 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
     Route::get('accounts/purchases/expenses/form-options', [ExpenseApiController::class, 'formOptions']);
     Route::post('accounts/purchases/expenses/bulk', [ExpenseApiController::class, 'bulkStore']);
     Route::get('accounts/purchases/expenses/{expense}/pdf', [ExpenseApiController::class, 'downloadPdf']);
+    Route::post('accounts/purchases/expenses/{expense}/make-recurring', [ExpenseApiController::class, 'makeRecurring']);
     Route::post('accounts/purchases/expenses/{expense}/attachments', [ExpenseApiController::class, 'uploadAttachments']);
     Route::delete('accounts/purchases/expenses/{expense}/attachments/{attachment}', [ExpenseApiController::class, 'deleteAttachment']);
     Route::apiResource('accounts/purchases/expenses', ExpenseApiController::class);
