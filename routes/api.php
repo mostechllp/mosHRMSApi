@@ -108,6 +108,12 @@ Route::group(['prefix' => 'auth'], function () {
     Route::post('reset-password', [ForgotPasswordApiController::class, 'resetPassword']);
 });
 
+// Public Purchase Order Share Link APIs (no login required, validated by share_token)
+Route::group(['prefix' => 'public'], function () {
+    Route::get('purchase-orders/{token}', [PurchaseOrderApiController::class, 'showPublic']);
+    Route::get('purchase-orders/{token}/pdf', [PurchaseOrderApiController::class, 'downloadPublicPdf']);
+});
+
 // CRM Inbound Lead Webhooks & Integrations (Facebook, Instagram, LinkedIn, WhatsApp, Zapier/Make)
 Route::group(['prefix' => 'crm'], function () {
     // Meta Webhooks (Facebook Lead Ads, Instagram Lead Ads, WhatsApp Cloud API)
@@ -916,6 +922,13 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
             Route::patch("{$poPrefix}/{purchase_order}/status", [PurchaseOrderApiController::class, 'updateStatus']);
             Route::post("{$poPrefix}/{purchase_order}/convert-to-bill", [PurchaseOrderApiController::class, 'convertToBill']);
             Route::get("{$poPrefix}/{purchase_order}/pdf", [PurchaseOrderApiController::class, 'downloadPdf']);
+            Route::get("{$poPrefix}/{purchase_order}/email-preview", [PurchaseOrderApiController::class, 'emailPreview']);
+            Route::post("{$poPrefix}/{purchase_order}/send-email", [PurchaseOrderApiController::class, 'sendEmail']);
+            Route::post("{$poPrefix}/{purchase_order}/send", [PurchaseOrderApiController::class, 'sendEmail']);
+            Route::get("{$poPrefix}/{purchase_order}/share", [PurchaseOrderApiController::class, 'shareLink']);
+            Route::post("{$poPrefix}/{purchase_order}/share", [PurchaseOrderApiController::class, 'shareLink']);
+            Route::post("{$poPrefix}/{purchase_order}/share-link", [PurchaseOrderApiController::class, 'shareLink']);
+            Route::delete("{$poPrefix}/{purchase_order}/share", [PurchaseOrderApiController::class, 'revokeShareLink']);
             Route::post("{$poPrefix}/{purchase_order}/attachments", [PurchaseOrderApiController::class, 'uploadAttachments']);
             Route::delete("{$poPrefix}/{purchase_order}/attachments/{attachment}", [PurchaseOrderApiController::class, 'deleteAttachment']);
             Route::apiResource($poPrefix, PurchaseOrderApiController::class);
@@ -1210,6 +1223,13 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
         Route::patch("{$poPrefix}/{purchase_order}/status", [PurchaseOrderApiController::class, 'updateStatus']);
         Route::post("{$poPrefix}/{purchase_order}/convert-to-bill", [PurchaseOrderApiController::class, 'convertToBill']);
         Route::get("{$poPrefix}/{purchase_order}/pdf", [PurchaseOrderApiController::class, 'downloadPdf']);
+        Route::get("{$poPrefix}/{purchase_order}/email-preview", [PurchaseOrderApiController::class, 'emailPreview']);
+        Route::post("{$poPrefix}/{purchase_order}/send-email", [PurchaseOrderApiController::class, 'sendEmail']);
+        Route::post("{$poPrefix}/{purchase_order}/send", [PurchaseOrderApiController::class, 'sendEmail']);
+        Route::get("{$poPrefix}/{purchase_order}/share", [PurchaseOrderApiController::class, 'shareLink']);
+        Route::post("{$poPrefix}/{purchase_order}/share", [PurchaseOrderApiController::class, 'shareLink']);
+        Route::post("{$poPrefix}/{purchase_order}/share-link", [PurchaseOrderApiController::class, 'shareLink']);
+        Route::delete("{$poPrefix}/{purchase_order}/share", [PurchaseOrderApiController::class, 'revokeShareLink']);
         Route::post("{$poPrefix}/{purchase_order}/attachments", [PurchaseOrderApiController::class, 'uploadAttachments']);
         Route::delete("{$poPrefix}/{purchase_order}/attachments/{attachment}", [PurchaseOrderApiController::class, 'deleteAttachment']);
         Route::apiResource($poPrefix, PurchaseOrderApiController::class);
@@ -1470,6 +1490,13 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
     Route::patch('accounts/purchases/purchase-orders/{purchase_order}/status', [PurchaseOrderApiController::class, 'updateStatus']);
     Route::post('accounts/purchases/purchase-orders/{purchase_order}/convert-to-bill', [PurchaseOrderApiController::class, 'convertToBill']);
     Route::get('accounts/purchases/purchase-orders/{purchase_order}/pdf', [PurchaseOrderApiController::class, 'downloadPdf']);
+    Route::get('accounts/purchases/purchase-orders/{purchase_order}/email-preview', [PurchaseOrderApiController::class, 'emailPreview']);
+    Route::post('accounts/purchases/purchase-orders/{purchase_order}/send-email', [PurchaseOrderApiController::class, 'sendEmail']);
+    Route::post('accounts/purchases/purchase-orders/{purchase_order}/send', [PurchaseOrderApiController::class, 'sendEmail']);
+    Route::get('accounts/purchases/purchase-orders/{purchase_order}/share', [PurchaseOrderApiController::class, 'shareLink']);
+    Route::post('accounts/purchases/purchase-orders/{purchase_order}/share', [PurchaseOrderApiController::class, 'shareLink']);
+    Route::post('accounts/purchases/purchase-orders/{purchase_order}/share-link', [PurchaseOrderApiController::class, 'shareLink']);
+    Route::delete('accounts/purchases/purchase-orders/{purchase_order}/share', [PurchaseOrderApiController::class, 'revokeShareLink']);
     Route::post('accounts/purchases/purchase-orders/{purchase_order}/attachments', [PurchaseOrderApiController::class, 'uploadAttachments']);
     Route::delete('accounts/purchases/purchase-orders/{purchase_order}/attachments/{attachment}', [PurchaseOrderApiController::class, 'deleteAttachment']);
     Route::apiResource('accounts/purchases/purchase-orders', PurchaseOrderApiController::class);

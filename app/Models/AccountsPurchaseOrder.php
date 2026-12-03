@@ -41,14 +41,19 @@ class AccountsPurchaseOrder extends Model
         'total',
         'notes',
         'terms',
+        'share_token',
+        'share_expires_at',
+        'sent_at',
         'created_by',
         'updated_by',
     ];
 
     protected $casts = [
-        'po_date'         => 'date:Y-m-d',
-        'delivery_date'   => 'date:Y-m-d',
-        'subtotal'        => 'decimal:2',
+        'po_date'          => 'date:Y-m-d',
+        'delivery_date'    => 'date:Y-m-d',
+        'share_expires_at' => 'datetime',
+        'sent_at'          => 'datetime',
+        'subtotal'         => 'decimal:2',
         'discount'        => 'decimal:2',
         'discount_amount' => 'decimal:2',
         'tax_rate'        => 'decimal:2',
