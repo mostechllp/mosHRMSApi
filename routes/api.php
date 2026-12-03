@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\Admin\TaskApiController;
 use App\Http\Controllers\Api\Admin\HolidayApiController;
 use App\Http\Controllers\Api\Admin\DashboardApiController;
 use App\Http\Controllers\Api\Admin\PartyApiController;
+use App\Http\Controllers\Api\Admin\Accounts\BankAccountApiController;
 use App\Http\Controllers\Api\Admin\Accounts\BillApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ContactPersonApiController;
 use App\Http\Controllers\Api\Admin\Accounts\CreditNoteApiController;
@@ -1083,7 +1084,9 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
             Route::apiResource($cnPrefix, CreditNoteApiController::class);
         }
 
-        
+        // Banking -> Add Bank or Credit Card (/api/admin/accounts/banking/accounts & /api/admin/accounts/bank-accounts)
+        Route::post('banking/accounts', [BankAccountApiController::class, 'store']);
+        Route::post('bank-accounts', [BankAccountApiController::class, 'store']);
     });
 });
 
@@ -1383,6 +1386,10 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
         Route::post("{$cnPrefix}/{id}/send-email", [CreditNoteApiController::class, 'sendEmail']);
         Route::apiResource($cnPrefix, CreditNoteApiController::class);
         }
+
+    // Banking -> Add Bank or Credit Card (/api/accounts/banking/accounts & /api/accounts/bank-accounts)
+    Route::post('banking/accounts', [BankAccountApiController::class, 'store']);
+    Route::post('bank-accounts', [BankAccountApiController::class, 'store']);
 });
 
 
