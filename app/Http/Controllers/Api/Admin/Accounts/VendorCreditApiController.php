@@ -114,7 +114,7 @@ class VendorCreditApiController extends ApiController
         $items = AccountsItem::query()
             ->when($companyId, fn ($q) => $q->where(fn ($sub) => $sub->where('company_id', $companyId)->orWhereNull('company_id')))
             ->where('status', 'active')
-            ->select('id', 'name', 'cost_price', 'purchase_currency', 'purchase_description', 'purchase_account')
+            ->select('id', 'name', 'cost_price', 'cost_currency', 'purchase_description', 'purchase_account')
             ->orderBy('name')
             ->get();
 
