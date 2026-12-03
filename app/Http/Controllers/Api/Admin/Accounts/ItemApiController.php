@@ -46,17 +46,17 @@ class ItemApiController extends ApiController
             ->get();
 
         $usageUnits = [
-            'pcs'    => 'Pieces (pcs)',
-            'box'    => 'Box',
-            'kg'     => 'Kilogram (kg)',
-            'm'      => 'Meter (m)',
-            'sqm'    => 'Square Meter (sqm)',
-            'hrs'    => 'Hours (hrs)',
-            'days'   => 'Days',
-            'nos'    => 'Numbers (nos)',
-            'pkt'    => 'Packet (pkt)',
-            'set'    => 'Set',
-            'units'  => 'Units',
+            'pcs' => 'Pieces (pcs)',
+            'box' => 'Box',
+            'kg' => 'Kilogram (kg)',
+            'm' => 'Meter (m)',
+            'sqm' => 'Square Meter (sqm)',
+            'hrs' => 'Hours (hrs)',
+            'days' => 'Days',
+            'nos' => 'Numbers (nos)',
+            'pkt' => 'Packet (pkt)',
+            'set' => 'Set',
+            'units' => 'Units',
         ];
 
         $salesAccounts = [
@@ -95,12 +95,12 @@ class ItemApiController extends ApiController
         ];
 
         return $this->success([
-            'vendors'           => $vendors,
-            'types'             => ['Goods', 'Service'],
-            'usage_units'       => $usageUnits,
-            'sales_accounts'    => $salesAccounts,
+            'vendors' => $vendors,
+            'types' => ['Goods', 'Service'],
+            'usage_units' => $usageUnits,
+            'sales_accounts' => $salesAccounts,
             'purchase_accounts' => $purchaseAccounts,
-            'currencies'        => ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SAR', 'JPY', 'RUB', 'CNY'],
+            'currencies' => ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SAR', 'JPY', 'RUB', 'CNY'],
         ]);
     }
 
@@ -110,42 +110,43 @@ class ItemApiController extends ApiController
     public function store(Request $request): JsonResponse
     {
         $request->validate([
-            'name'                 => 'required|string|max:255',
-            'type'                 => 'nullable|in:Goods,Service,goods,service',
-            'usage_unit'           => 'nullable|string|max:100',
-            'usageUnit'            => 'nullable|string|max:100',
-            'selling_price'        => 'required_without:sellingPrice|numeric',
-            'sellingPrice'         => 'nullable|numeric',
-            'selling_currency'     => 'nullable|string|max:20',
-            'sales_account'        => 'nullable|string|max:150',
-            'salesAccount'         => 'nullable|string|max:150',
-            'sales_description'    => 'nullable|string',
-            'salesDescription'     => 'nullable|string',
-            'cost_price'           => 'required_without:costPrice|numeric',
-            'costPrice'            => 'nullable|numeric',
-            'cost_currency'        => 'nullable|string|max:20',
-            'purchase_account'     => 'nullable|string|max:150',
-            'purchaseAccount'      => 'nullable|string|max:150',
-            'preferred_vendor_id'  => 'nullable|numeric',
-            'preferredVendorId'    => 'nullable|numeric',
-            'preferred_vendor_name'=> 'nullable|string|max:255',
-            'preferredVendor'      => 'nullable|string|max:255',
+            'name' => 'required|string|max:255',
+            'type' => 'nullable|in:Goods,Service,goods,service',
+            'usage_unit' => 'nullable|string|max:100',
+            'usageUnit' => 'nullable|string|max:100',
+            'selling_price' => 'required_without:sellingPrice|numeric',
+            'sellingPrice' => 'nullable|numeric',
+            'selling_currency' => 'nullable|string|max:20',
+            'sales_account' => 'nullable|string|max:150',
+            'salesAccount' => 'nullable|string|max:150',
+            'sales_description' => 'nullable|string',
+            'salesDescription' => 'nullable|string',
+            'cost_price' => 'required_without:costPrice|numeric',
+            'costPrice' => 'nullable|numeric',
+            'cost_currency' => 'nullable|string|max:20',
+            'purchase_account' => 'nullable|string|max:150',
+            'purchaseAccount' => 'nullable|string|max:150',
+            'preferred_vendor_id' => 'nullable|numeric',
+            'preferredVendorId' => 'nullable|numeric',
+            'preferred_vendor_name' => 'nullable|string|max:255',
+            'preferredVendor' => 'nullable|string|max:255',
             'purchase_description' => 'nullable|string',
-            'purchaseDescription'  => 'nullable|string',
-            'status'               => 'nullable|in:active,inactive,Active,Inactive',
+            'purchaseDescription' => 'nullable|string',
+            'status' => 'nullable|in:active,inactive,Active,Inactive',
         ]);
 
         $user = auth('api')->user();
         $payload = $this->formatItemPayload($request);
         $payload['company_id'] = $user?->company_id;
         $payload['created_by'] = $user?->id;
-        $payload['source']     = 'user';
+        $payload['source'] = 'user';
 
         $item = AccountsItem::create($payload);
 
         try {
             $item->load('preferredVendor');
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+        }
 
         return $this->success($item, 'Item created successfully', 201);
     }
@@ -174,13 +175,13 @@ class ItemApiController extends ApiController
         }
 
         $request->validate([
-            'name'                 => 'nullable|string|max:255',
-            'type'                 => 'nullable|in:Goods,Service,goods,service',
-            'selling_price'        => 'nullable|numeric',
-            'sellingPrice'         => 'nullable|numeric',
-            'cost_price'           => 'nullable|numeric',
-            'costPrice'            => 'nullable|numeric',
-            'status'               => 'nullable|in:active,inactive,Active,Inactive',
+            'name' => 'nullable|string|max:255',
+            'type' => 'nullable|in:Goods,Service,goods,service',
+            'selling_price' => 'nullable|numeric',
+            'sellingPrice' => 'nullable|numeric',
+            'cost_price' => 'nullable|numeric',
+            'costPrice' => 'nullable|numeric',
+            'status' => 'nullable|in:active,inactive,Active,Inactive',
         ]);
 
         $user = auth('api')->user();
@@ -192,7 +193,8 @@ class ItemApiController extends ApiController
         $fresh = $item->fresh();
         try {
             $fresh->load('preferredVendor');
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+        }
 
         return $this->success($fresh, 'Item updated successfully');
     }
@@ -260,6 +262,10 @@ class ItemApiController extends ApiController
         $items = $this->buildFilteredQuery($request)->get();
         $requestedColumns = $request->input('columns');
 
+        if (is_string($requestedColumns) && trim($requestedColumns) !== '') {
+            $requestedColumns = array_map('trim', explode(',', $requestedColumns));
+        }
+
         if (!empty($requestedColumns) && is_array($requestedColumns)) {
             [$headings, $rows] = $this->prepareCustomPdfRows($items, $requestedColumns);
         } else {
@@ -271,9 +277,9 @@ class ItemApiController extends ApiController
         $filename = 'accounts_items_' . now()->format('YmdHis') . '.pdf';
 
         $pdf = Pdf::loadView('reports.generic_pdf', [
-            'data'     => $rows,
+            'data' => $rows,
             'headings' => $headings,
-            'title'    => 'Accounts Items Report',
+            'title' => 'Accounts Items Report',
         ])->setPaper('a4', 'landscape');
 
         return $pdf->download($filename);
@@ -299,8 +305,8 @@ class ItemApiController extends ApiController
 
             return $this->success([
                 'imported_count' => $importer->getImportedCount(),
-                'skipped_count'  => $importer->getSkippedCount(),
-                'errors'         => $importer->getErrors(),
+                'skipped_count' => $importer->getSkippedCount(),
+                'errors' => $importer->getErrors(),
             ], 'Items imported successfully.');
         } catch (\Throwable $e) {
             return $this->error('Failed to import items: ' . $e->getMessage(), 422);
@@ -315,7 +321,8 @@ class ItemApiController extends ApiController
 
         try {
             $query->with('preferredVendor');
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+        }
 
         $user = auth('api')->user();
         if ($user && $user->company_id) {
@@ -375,20 +382,20 @@ class ItemApiController extends ApiController
         }
 
         return [
-            'name'                  => $request->input('name', $existing?->name),
-            'type'                  => $type,
-            'usage_unit'            => $request->input('usageUnit') ?? $request->input('usage_unit', $existing?->usage_unit),
-            'selling_price'         => (float) $sellingPrice,
-            'selling_currency'      => $request->input('selling_currency', $existing?->selling_currency ?? 'INR'),
-            'sales_account'         => $request->input('salesAccount') ?? $request->input('sales_account', $existing?->sales_account ?? 'Sales'),
-            'sales_description'     => $request->input('salesDescription') ?? $request->input('sales_description', $existing?->sales_description),
-            'cost_price'            => (float) $costPrice,
-            'cost_currency'         => $request->input('cost_currency', $existing?->cost_currency ?? 'INR'),
-            'purchase_account'      => $request->input('purchaseAccount') ?? $request->input('purchase_account', $existing?->purchase_account ?? 'Cost of Goods Sold'),
-            'preferred_vendor_id'   => $vendorId,
+            'name' => $request->input('name', $existing?->name),
+            'type' => $type,
+            'usage_unit' => $request->input('usageUnit') ?? $request->input('usage_unit', $existing?->usage_unit),
+            'selling_price' => (float) $sellingPrice,
+            'selling_currency' => $request->input('selling_currency', $existing?->selling_currency ?? 'INR'),
+            'sales_account' => $request->input('salesAccount') ?? $request->input('sales_account', $existing?->sales_account ?? 'Sales'),
+            'sales_description' => $request->input('salesDescription') ?? $request->input('sales_description', $existing?->sales_description),
+            'cost_price' => (float) $costPrice,
+            'cost_currency' => $request->input('cost_currency', $existing?->cost_currency ?? 'INR'),
+            'purchase_account' => $request->input('purchaseAccount') ?? $request->input('purchase_account', $existing?->purchase_account ?? 'Cost of Goods Sold'),
+            'preferred_vendor_id' => $vendorId,
             'preferred_vendor_name' => $vendorName,
-            'purchase_description'  => $request->input('purchaseDescription') ?? $request->input('purchase_description', $existing?->purchase_description),
-            'status'                => strtolower($request->input('status', $existing?->status ?? 'active')) === 'inactive' ? 'inactive' : 'active',
+            'purchase_description' => $request->input('purchaseDescription') ?? $request->input('purchase_description', $existing?->purchase_description),
+            'status' => strtolower($request->input('status', $existing?->status ?? 'active')) === 'inactive' ? 'inactive' : 'active',
         ];
     }
 
@@ -441,7 +448,8 @@ class ItemApiController extends ApiController
         foreach ($items as $item) {
             $sellingSymbol = $this->getCurrencySymbol($item->selling_currency ?? 'INR');
             $costSymbol = $this->getCurrencySymbol($item->cost_currency ?? 'INR');
-            $vendorName = $item->preferredVendor?->name ?? ($item->preferred_vendor_name ?? '-');
+            $vendorName = $item->preferredVendor?->display_name
+                ?: ($item->preferredVendor?->name ?? ($item->preferred_vendor_name ?? '-'));
 
             $row = [];
             foreach ($columnKeys as $normKey) {
@@ -449,16 +457,17 @@ class ItemApiController extends ApiController
                     'name', 'itemname' => $item->name ?? '-',
                     'type', 'itemtype' => $item->type ?? 'Goods',
                     'usageunit', 'unit', 'uom' => $item->usage_unit ?? '-',
-                    'sellingprice', 'salesprice', 'price' => $sellingSymbol . number_format((float) ($item->selling_price ?? 0), 2),
-                    'sellingcurrency' => $item->selling_currency ?? 'INR',
+                    'sellingprice', 'salesprice', 'price', 'rate', 'salesrate', 'sellingrate' => $sellingSymbol . number_format((float) ($item->selling_price ?? 0), 2),
+                    'sellingcurrency', 'currency' => $item->selling_currency ?? 'INR',
                     'salesaccount' => $item->sales_account ?? 'Sales',
-                    'salesdescription', 'description' => $item->sales_description ?? '',
-                    'costprice', 'purchaseprice', 'cost' => $costSymbol . number_format((float) ($item->cost_price ?? 0), 2),
-                    'costcurrency' => $item->cost_currency ?? 'INR',
+                    'salesdescription' => $item->sales_description ?? '',
+                    'description', 'desc' => $item->sales_description ?: ($item->purchase_description ?? ''),
+                    'costprice', 'purchaseprice', 'cost', 'purchaserate', 'costrate' => $costSymbol . number_format((float) ($item->cost_price ?? 0), 2),
+                    'costcurrency', 'purchasecurrency' => $item->cost_currency ?? 'INR',
                     'purchaseaccount' => $item->purchase_account ?? 'Cost of Goods Sold',
                     'preferredvendor', 'vendor', 'vendorname' => $vendorName,
                     'purchasedescription' => $item->purchase_description ?? '',
-                    'status' => $item->status ?? 'active',
+                    'status' => ucfirst($item->status ?? 'active'),
                     'source' => $item->source ?? 'user',
                     'createdat', 'created' => $item->created_at ? $item->created_at->format('Y-m-d') : '-',
                     default => $item->{$normKey} ?? ($item->getAttribute($normKey) ?? '-')
@@ -499,7 +508,8 @@ class ItemApiController extends ApiController
                 if ($user) {
                     auth('api')->setUser($user);
                 }
-            } catch (\Throwable $e) {}
+            } catch (\Throwable $e) {
+            }
         }
 
         if (!auth('api')->check()) {
