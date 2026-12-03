@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin\Accounts;
 use App\Exports\AccountsPurchaseOrderExport;
 use App\Http\Controllers\Api\ApiController;
 use App\Imports\AccountsPurchaseOrderImport;
+use App\Mail\AccountsPurchaseOrderMail;
 use App\Models\AccountsBill;
 use App\Models\AccountsItem;
 use App\Models\AccountsPurchaseOrder;
@@ -16,7 +17,9 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -678,6 +681,284 @@ class PurchaseOrderApiController extends ApiController
     }
 
     /**
+     * Get pre-filled email preview metadata for sending a Purchase Order.
+     */
+    public function emailPreview($id): JsonResponse
+    {
+        $query = AccountsPurchaseOrder::with('vendor');
+        $this->scopeCompany($query, auth('api')->user());
+
+        $po = $query->find($id);
+        if (!$po) {
+            return $this->error('Purchase order not found', 404);
+        }
+
+        $poNumber = $po->po_number ?? ('#' . $po->id);
+        $vendorName = $po->vendor?->display_name ?: ($po->vendor?->name ?? $po->vendor_name);
+        $toEmail = $po->vendor_email ?: ($po->vendor?->email ?? '');
+        $dateFormatted = $po->po_date ? $po->po_date->format('d/m/Y') : now()->format('d/m/Y');
+        $currency = $po->currency ?? 'INR';
+        $totalFormatted = number_format((float) $po->total, 2);
+
+        $subject = "Purchase Order {$poNumber}";
+        $message = "Dear {$vendorName},\n\n"
+            . "Please find attached Purchase Order {$poNumber} dated {$dateFormatted} for {$currency} {$totalFormatted}.\n\n"
+            . "Kindly review and confirm the order at your earliest convenience.";
+
+        return $this->success([
+            'to'                 => $toEmail,
+            'cc'                 => '',
+            'subject'            => $subject,
+            'message'            => $message,
+            'attach_pdf'         => true,
+            'include_share_link' => true,
+            'share_url'          => $po->share_token ? url("/purchase-orders/share/{$po->share_token}") : null,
+            'po_number'          => $poNumber,
+            'vendor_name'        => $vendorName,
+            'po_date'            => $dateFormatted,
+            'total'              => (float) $po->total,
+            'currency'           => $currency,
+        ]);
+    }
+
+    /**
+     * Send Purchase Order via email (with optional PDF attachment & online view link)
+     * and transition Draft orders to Issued.
+     */
+    public function sendEmail(Request $request, $id): JsonResponse
+    {
+        $user = auth('api')->user();
+        $query = AccountsPurchaseOrder::with(['items', 'vendor', 'company']);
+        $this->scopeCompany($query, $user);
+
+        $po = $query->find($id);
+        if (!$po) {
+            return $this->error('Purchase order not found', 404);
+        }
+
+        $request->validate([
+            'to'                 => 'nullable',
+            'cc'                 => 'nullable',
+            'subject'            => 'nullable|string|max:255',
+            'message'            => 'nullable|string',
+            'attach_pdf'         => 'nullable',
+            'include_share_link' => 'nullable',
+        ]);
+
+        $rawTo = $request->input('to') ?: ($po->vendor_email ?: $po->vendor?->email);
+        $toEmails = $this->normalizeEmailList($rawTo);
+        $ccEmails = $this->normalizeEmailList($request->input('cc'));
+
+        if (empty($toEmails)) {
+            return $this->error('Please provide at least one valid recipient email address (vendor has no email on file).', 422);
+        }
+
+        $poNumber = $po->po_number ?? ('#' . $po->id);
+        $vendorName = $po->vendor?->display_name ?: ($po->vendor?->name ?? $po->vendor_name);
+        $dateFormatted = $po->po_date ? $po->po_date->format('d/m/Y') : now()->format('d/m/Y');
+        $currency = $po->currency ?? 'INR';
+        $totalFormatted = number_format((float) $po->total, 2);
+
+        $subject = $request->filled('subject')
+            ? (string) $request->input('subject')
+            : "Purchase Order {$poNumber}";
+
+        $messageBody = $request->filled('message')
+            ? (string) $request->input('message')
+            : "Dear {$vendorName},\n\nPlease find attached Purchase Order {$poNumber} dated {$dateFormatted} for {$currency} {$totalFormatted}.\n\nKindly review and confirm the order.";
+
+        $attachPdf = filter_var($request->input('attach_pdf', true), FILTER_VALIDATE_BOOLEAN);
+        $includeShareLink = filter_var($request->input('include_share_link', true), FILTER_VALIDATE_BOOLEAN);
+
+        $shareUrl = null;
+        if ($includeShareLink) {
+            $token = $this->ensureShareToken($po);
+            $shareUrl = url("/purchase-orders/share/{$token}");
+        }
+
+        $pdfContent = null;
+        $safeNumber = preg_replace('/[^a-zA-Z0-9_-]/', '_', $po->po_number ?? (string) $po->id);
+        $pdfFilename = "PO_{$safeNumber}.pdf";
+
+        if ($attachPdf) {
+            $pdfContent = Pdf::loadView('pdf.purchase_order', ['purchaseOrder' => $po])
+                ->setPaper('a4', 'portrait')
+                ->output();
+        }
+
+        try {
+            $mail = Mail::to($toEmails);
+            if (!empty($ccEmails)) {
+                $mail->cc($ccEmails);
+            }
+
+            $mail->send(new AccountsPurchaseOrderMail(
+                $po,
+                $subject,
+                $messageBody,
+                $pdfContent,
+                $pdfFilename,
+                $shareUrl
+            ));
+
+            $updates = [
+                'sent_at'    => now(),
+                'updated_by' => $user?->id,
+            ];
+            if ($po->status === 'Draft') {
+                $updates['status'] = 'Issued';
+            }
+            $po->update($updates);
+
+            return $this->success([
+                'po_id'      => $po->id,
+                'po_number'  => $po->po_number,
+                'status'     => $po->status,
+                'sent_at'    => $po->sent_at,
+                'to'         => $toEmails,
+                'cc'         => $ccEmails,
+                'share_url'  => $shareUrl,
+            ], 'Purchase order sent successfully.');
+        } catch (\Throwable $e) {
+            return $this->error('Failed to send purchase order email: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * Generate or retrieve a public shareable link for a Purchase Order.
+     */
+    public function shareLink(Request $request, $id): JsonResponse
+    {
+        $user = auth('api')->user();
+        $query = AccountsPurchaseOrder::query();
+        $this->scopeCompany($query, $user);
+
+        $po = $query->find($id);
+        if (!$po) {
+            return $this->error('Purchase order not found', 404);
+        }
+
+        $request->validate([
+            'regenerate'      => 'nullable|boolean',
+            'expires_in_days' => 'nullable|integer|min:1|max:365',
+        ]);
+
+        $regenerate = $request->boolean('regenerate', false);
+        $expiresInDays = $request->input('expires_in_days');
+
+        $token = $this->ensureShareToken($po, $regenerate, $expiresInDays ? (int) $expiresInDays : null, $user?->id);
+
+        return $this->success([
+            'po_id'         => $po->id,
+            'po_number'     => $po->po_number,
+            'share_token'   => $token,
+            'share_url'     => url("/purchase-orders/share/{$token}"),
+            'api_share_url' => url("/api/public/purchase-orders/{$token}"),
+            'pdf_url'       => url("/purchase-orders/share/{$token}/pdf"),
+            'expires_at'    => $po->share_expires_at,
+        ], 'Purchase order share link generated successfully.');
+    }
+
+    /**
+     * Revoke an active share link for a Purchase Order.
+     */
+    public function revokeShareLink($id): JsonResponse
+    {
+        $user = auth('api')->user();
+        $query = AccountsPurchaseOrder::query();
+        $this->scopeCompany($query, $user);
+
+        $po = $query->find($id);
+        if (!$po) {
+            return $this->error('Purchase order not found', 404);
+        }
+
+        $po->update([
+            'share_token'      => null,
+            'share_expires_at' => null,
+            'updated_by'       => $user?->id,
+        ]);
+
+        return $this->success(null, 'Purchase order share link revoked successfully.');
+    }
+
+    /**
+     * Public Web View when opening the shared Purchase Order link in a browser.
+     */
+    public function viewPublic(string $token)
+    {
+        $po = AccountsPurchaseOrder::with(['items', 'vendor', 'company'])
+            ->where('share_token', $token)
+            ->first();
+
+        if (!$po) {
+            abort(404, 'Purchase order link is invalid or has been revoked.');
+        }
+
+        if ($po->share_expires_at && $po->share_expires_at->isPast()) {
+            abort(410, 'This shared purchase order link has expired.');
+        }
+
+        return view('public.purchase_order', [
+            'purchaseOrder' => $po,
+        ]);
+    }
+
+    /**
+     * Public JSON API for fetching a shared Purchase Order by token.
+     */
+    public function showPublic(string $token): JsonResponse
+    {
+        $po = AccountsPurchaseOrder::with(['items', 'vendor', 'company'])
+            ->where('share_token', $token)
+            ->first();
+
+        if (!$po) {
+            return $this->error('Purchase order link is invalid or has been revoked.', 404);
+        }
+
+        if ($po->share_expires_at && $po->share_expires_at->isPast()) {
+            return $this->error('This shared purchase order link has expired.', 410);
+        }
+
+        return $this->success($po);
+    }
+
+    /**
+     * Public PDF Download/Preview from the shared Purchase Order link.
+     */
+    public function downloadPublicPdf(Request $request, string $token)
+    {
+        $po = AccountsPurchaseOrder::with(['items', 'vendor', 'company'])
+            ->where('share_token', $token)
+            ->first();
+
+        if (!$po) {
+            abort(404, 'Purchase order link is invalid or has been revoked.');
+        }
+
+        if ($po->share_expires_at && $po->share_expires_at->isPast()) {
+            abort(410, 'This shared purchase order link has expired.');
+        }
+
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+
+        $pdf = Pdf::loadView('pdf.purchase_order', [
+            'purchaseOrder' => $po,
+        ])->setPaper('a4', 'portrait');
+
+        $filename = 'PO_' . ($po->po_number ?: $po->id) . '.pdf';
+
+        if ($request->boolean('preview')) {
+            return $pdf->stream($filename);
+        }
+
+        return $pdf->download($filename);
+    }
+
+    /**
      * Unified Export for Purchase Orders (supports format=xlsx, csv, pdf).
      */
     public function export(Request $request)
@@ -1198,5 +1479,53 @@ class PurchaseOrderApiController extends ApiController
         if (!auth('api')->check()) {
             abort(403, 'Forbidden - Access denied. Please provide a valid token.');
         }
+    }
+
+    private function ensureShareToken(AccountsPurchaseOrder $po, bool $regenerate = false, ?int $expiresInDays = null, ?int $userId = null): string
+    {
+        $isExpired = $po->share_expires_at && $po->share_expires_at->isPast();
+
+        if ($regenerate || empty($po->share_token) || $isExpired) {
+            $token = Str::random(48);
+            $expiresAt = $expiresInDays ? now()->addDays($expiresInDays) : null;
+
+            $po->update([
+                'share_token'      => $token,
+                'share_expires_at' => $expiresAt,
+                'updated_by'       => $userId ?? $po->updated_by,
+            ]);
+
+            $po->refresh();
+            return $token;
+        }
+
+        if ($expiresInDays !== null) {
+            $po->update([
+                'share_expires_at' => now()->addDays($expiresInDays),
+                'updated_by'       => $userId ?? $po->updated_by,
+            ]);
+            $po->refresh();
+        }
+
+        return $po->share_token;
+    }
+
+    private function normalizeEmailList($input): array
+    {
+        if (empty($input)) {
+            return [];
+        }
+
+        $raw = is_array($input) ? $input : explode(',', (string) $input);
+        $valid = [];
+
+        foreach ($raw as $email) {
+            $trimmed = trim((string) $email);
+            if ($trimmed !== '' && filter_var($trimmed, FILTER_VALIDATE_EMAIL)) {
+                $valid[] = $trimmed;
+            }
+        }
+
+        return array_values(array_unique($valid));
     }
 }
