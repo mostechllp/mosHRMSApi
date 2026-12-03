@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\Admin\PartyApiController;
 use App\Http\Controllers\Api\Admin\Accounts\BillApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ContactPersonApiController;
 use App\Http\Controllers\Api\Admin\Accounts\CreditNoteApiController;
+use App\Http\Controllers\Api\Admin\Accounts\CurrencyAdjustmentApiController;
 use App\Http\Controllers\Api\Admin\Accounts\CustomerApiController as AccountsCustomerApiController;
 use App\Http\Controllers\Api\Admin\Accounts\InvoiceApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ItemApiController;
@@ -865,6 +866,10 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::delete('timesheets/{timesheet}/comments/{comment}', [TimesheetApiController::class, 'deleteComment']);
         Route::apiResource('timesheets', TimesheetApiController::class);
 
+        // Base Currency Adjustments
+        Route::get('currency-adjustments/form-options', [CurrencyAdjustmentApiController::class, 'formOptions']);
+        Route::apiResource('currency-adjustments', CurrencyAdjustmentApiController::class)->only(['index', 'store', 'destroy']);
+
         // Delivery Challans
         Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
         Route::get('delivery-challans/export', [DeliveryChallanApiController::class, 'export']);
@@ -1158,6 +1163,10 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::post('timesheets/{timesheet}/comments', [TimesheetApiController::class, 'addComment']);
     Route::delete('timesheets/{timesheet}/comments/{comment}', [TimesheetApiController::class, 'deleteComment']);
     Route::apiResource('timesheets', TimesheetApiController::class);
+
+    // Base Currency Adjustments
+    Route::get('currency-adjustments/form-options', [CurrencyAdjustmentApiController::class, 'formOptions']);
+    Route::apiResource('currency-adjustments', CurrencyAdjustmentApiController::class)->only(['index', 'store', 'destroy']);
 
     // Delivery Challans (/api/accounts/delivery-challans)
     Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
