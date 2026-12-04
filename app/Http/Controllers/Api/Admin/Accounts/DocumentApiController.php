@@ -624,10 +624,13 @@ class DocumentApiController extends ApiController
             'currency' => 'nullable|string|max:20',
             'notes' => 'nullable|string',
             'items' => 'required|array|min:1',
-            'items.*.item_name' => 'required|string|max:255',
+            'items.*.name' => 'required_without:items.*.item_name|string|max:255',
+            'items.*.item_name' => 'required_without:items.*.name|string|max:255',
             'items.*.description' => 'nullable|string',
-            'items.*.quantity' => 'required|numeric|min:0.01',
+            'items.*.qty' => 'required_without:items.*.quantity|numeric|min:0.01',
+            'items.*.quantity' => 'required_without:items.*.qty|numeric|min:0.01',
             'items.*.rate' => 'required|numeric|min:0',
+            'items.*.tax' => 'nullable|numeric|min:0|max:100',
             'items.*.tax_rate' => 'nullable|numeric|min:0|max:100',
         ]);
 
@@ -638,23 +641,25 @@ class DocumentApiController extends ApiController
         $bill = DB::transaction(function () use ($validated, $document, $vendor, $user, $companyId) {
             $subtotal = 0.0;
             $taxTotal = 0.0;
+            $currency = strtoupper($validated['currency'] ?? 'INR');
             $linePayloads = [];
 
             foreach ($validated['items'] as $idx => $item) {
-                $qty = (float) $item['quantity'];
+                $qty = (float) ($item['qty'] ?? $item['quantity']);
                 $rate = (float) $item['rate'];
-                $taxRate = (float) ($item['tax_rate'] ?? 0);
+                $taxRate = (float) ($item['tax'] ?? $item['tax_rate'] ?? 0);
                 $lineBase = round($qty * $rate, 2);
                 $lineTax = round($lineBase * ($taxRate / 100), 2);
                 $subtotal += $lineBase;
                 $taxTotal += $lineTax;
 
                 $linePayloads[] = [
-                    'item_name' => $item['item_name'],
+                    'name' => $item['name'] ?? $item['item_name'],
                     'description' => $item['description'] ?? null,
-                    'quantity' => $qty,
+                    'qty' => $qty,
                     'rate' => $rate,
-                    'tax_rate' => $taxRate,
+                    'currency' => $currency,
+                    'tax' => $taxRate,
                     'tax_amount' => $lineTax,
                     'amount' => round($lineBase + $lineTax, 2),
                     'sort_order' => $idx + 1,
