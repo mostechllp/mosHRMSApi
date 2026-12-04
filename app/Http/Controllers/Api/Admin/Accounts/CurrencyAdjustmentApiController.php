@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\ApiController;
 use App\Models\AccountsCurrencyAdjustment;
 use App\Models\AccountsCustomer;
 use App\Models\AccountsVendor;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -31,6 +32,7 @@ class CurrencyAdjustmentApiController extends ApiController
     public function index(Request $request): JsonResponse
     {
         $request->validate([
+            'period'   => 'nullable|in:all,today,this_week,this_month,this_quarter,this_year',
             'per_page' => 'nullable|integer|min:1|max:200',
         ]);
 
@@ -44,6 +46,18 @@ class CurrencyAdjustmentApiController extends ApiController
                 $q->where('company_id', $user->company_id)
                     ->orWhereNull('company_id');
             });
+        }
+
+        if ($request->filled('period') && $request->period !== 'all') {
+            $now = Carbon::now();
+            match ($request->period) {
+                'today'        => $query->whereDate('adjustment_date', $now->toDateString()),
+                'this_week'    => $query->whereBetween('adjustment_date', [$now->copy()->startOfWeek()->toDateString(), $now->copy()->endOfWeek()->toDateString()]),
+                'this_month'   => $query->whereBetween('adjustment_date', [$now->copy()->startOfMonth()->toDateString(), $now->copy()->endOfMonth()->toDateString()]),
+                'this_quarter' => $query->whereBetween('adjustment_date', [$now->copy()->startOfQuarter()->toDateString(), $now->copy()->endOfQuarter()->toDateString()]),
+                'this_year'    => $query->whereBetween('adjustment_date', [$now->copy()->startOfYear()->toDateString(), $now->copy()->endOfYear()->toDateString()]),
+                default        => null,
+            };
         }
 
         $perPage = max(1, (int) $request->input('per_page', 20));
