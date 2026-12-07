@@ -32,6 +32,7 @@ use App\Http\Controllers\Api\Admin\Accounts\ProjectApiController as AccountsProj
 use App\Http\Controllers\Api\Admin\Accounts\PurchaseOrderApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringBillApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringExpenseApiController;
+use App\Http\Controllers\Api\Admin\Accounts\AccountantReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\BusinessOverviewReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\TimesheetApiController;
 use App\Http\Controllers\Api\Admin\Accounts\VendorApiController;
@@ -1772,6 +1773,49 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
         Route::get("{$plPrefix}/export/pdf", [BusinessOverviewReportApiController::class, 'exportProfitAndLossPdf']);
         Route::get("{$plPrefix}/export/excel", [BusinessOverviewReportApiController::class, 'exportProfitAndLossExcel']);
         Route::match(['get', 'post'], $plPrefix, [BusinessOverviewReportApiController::class, 'profitAndLoss']);
+    }
+
+    // Accounts -> Accountant Reports (/api/employee/accounts/reports/*)
+    Route::get('accounts/reports/accountant/form-options', [AccountantReportApiController::class, 'formOptions']);
+
+    $accountantReports = [
+        'accounts/reports/account-type-summary' => [
+            'run'   => 'accountTypeSummary',
+            'exp'   => 'exportAccountTypeSummary',
+            'pdf'   => 'exportAccountTypeSummaryPdf',
+            'excel' => 'exportAccountTypeSummaryExcel',
+        ],
+        'accounts/reports/general-ledger' => [
+            'run'   => 'generalLedger',
+            'exp'   => 'exportGeneralLedger',
+            'pdf'   => 'exportGeneralLedgerPdf',
+            'excel' => 'exportGeneralLedgerExcel',
+        ],
+        'accounts/reports/detailed-general-ledger' => [
+            'run'   => 'detailedGeneralLedger',
+            'exp'   => 'exportDetailedGeneralLedger',
+            'pdf'   => 'exportDetailedGeneralLedgerPdf',
+            'excel' => 'exportDetailedGeneralLedgerExcel',
+        ],
+        'accounts/reports/detailed-ledger' => [
+            'run'   => 'detailedGeneralLedger',
+            'exp'   => 'exportDetailedGeneralLedger',
+            'pdf'   => 'exportDetailedGeneralLedgerPdf',
+            'excel' => 'exportDetailedGeneralLedgerExcel',
+        ],
+        'accounts/reports/trial-balance' => [
+            'run'   => 'trialBalance',
+            'exp'   => 'exportTrialBalance',
+            'pdf'   => 'exportTrialBalancePdf',
+            'excel' => 'exportTrialBalanceExcel',
+        ],
+    ];
+
+    foreach ($accountantReports as $repPrefix => $actions) {
+        Route::get("{$repPrefix}/export", [AccountantReportApiController::class, $actions['exp']]);
+        Route::get("{$repPrefix}/export/pdf", [AccountantReportApiController::class, $actions['pdf']]);
+        Route::get("{$repPrefix}/export/excel", [AccountantReportApiController::class, $actions['excel']]);
+        Route::match(['get', 'post'], $repPrefix, [AccountantReportApiController::class, $actions['run']]);
     }
 
     // Profile Settings
