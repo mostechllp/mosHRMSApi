@@ -34,6 +34,8 @@ class AccountsDocumentAssociation extends Model
         'vendor_credit' => AccountsVendorCredit::class,
         'payment_made' => AccountsPaymentMade::class,
         'payment_receipt' => AccountsPaymentReceipt::class,
+        'customer' => AccountsCustomer::class,
+        'vendor' => AccountsVendor::class,
     ];
 
     public function document(): BelongsTo

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin\Accounts;
 
 use App\Exports\AccountsPurchaseOrderExport;
+use App\Http\Controllers\Api\Admin\Accounts\Concerns\HandlesDocumentAttachments;
 use App\Http\Controllers\Api\ApiController;
 use App\Imports\AccountsPurchaseOrderImport;
 use App\Mail\AccountsPurchaseOrderMail;
@@ -25,6 +26,8 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class PurchaseOrderApiController extends ApiController
 {
+    use HandlesDocumentAttachments;
+
     private const VALID_STATUSES = [
         'Draft',
         'Issued',
@@ -212,9 +215,18 @@ class PurchaseOrderApiController extends ApiController
             'items.*.tax'         => 'nullable|numeric|min:0|max:100',
             'attachments'         => 'nullable|array|max:10',
             'attachments.*'       => 'file|max:10240',
+            'attachment_document_id' => 'nullable|integer|exists:accounts_documents,id',
         ]);
 
-        $po = DB::transaction(function () use ($request, $validated, $user, $companyId) {
+        $attachmentDocument = null;
+        if (!empty($validated['attachment_document_id'])) {
+            $attachmentDocument = $this->resolveAccessibleDocument((int) $validated['attachment_document_id'], $user);
+            if (!$attachmentDocument) {
+                return $this->error('Selected document was not found or is not accessible.', 422);
+            }
+        }
+
+        $po = DB::transaction(function () use ($request, $validated, $user, $companyId, $attachmentDocument) {
             $numberSetting = AccountsTransactionNumberSetting::forModule($companyId, 'purchase_order', 'PO-');
             $poNumber = $validated['po_number'] ?? $numberSetting->formatNextNumber();
 
@@ -263,12 +275,15 @@ class PurchaseOrderApiController extends ApiController
 
             $this->syncLineItems($po, $totals['items']);
             $this->storeAttachments($request, $po, $user?->id);
+            if ($attachmentDocument) {
+                $this->syncAttachmentDocument($po, $attachmentDocument->id, $user?->id);
+            }
 
             if ($numberSetting->auto_generate && $poNumber === $numberSetting->formatNextNumber()) {
                 $numberSetting->incrementNextNumber();
             }
 
-            return $po->load(['items', 'attachments', 'vendor']);
+            return $po->load(['items', 'attachments', 'documents', 'vendor']);
         });
 
         return $this->success($po, 'Purchase order created successfully', 201);
@@ -280,7 +295,7 @@ class PurchaseOrderApiController extends ApiController
     public function show($id): JsonResponse
     {
         $user = auth('api')->user();
-        $query = AccountsPurchaseOrder::with(['items.item', 'attachments', 'vendor', 'creator:id,username,email', 'updater:id,username,email']);
+        $query = AccountsPurchaseOrder::with(['items.item', 'attachments', 'documents', 'vendor', 'creator:id,username,email', 'updater:id,username,email']);
         $this->scopeCompany($query, $user);
 
         $po = $query->find($id);
@@ -349,9 +364,16 @@ class PurchaseOrderApiController extends ApiController
             'items.*.tax'         => 'nullable|numeric|min:0|max:100',
             'attachments'         => 'nullable|array|max:10',
             'attachments.*'       => 'file|max:10240',
+            'attachment_document_id' => 'nullable|integer|exists:accounts_documents,id',
         ]);
 
-        $updatedPo = DB::transaction(function () use ($request, $validated, $po, $user, $companyId) {
+        $hasDocumentParam = array_key_exists('attachment_document_id', $validated);
+        $attachmentDocumentId = $hasDocumentParam ? ($validated['attachment_document_id'] ? (int) $validated['attachment_document_id'] : null) : null;
+        if ($attachmentDocumentId !== null && !$this->resolveAccessibleDocument($attachmentDocumentId, $user)) {
+            return $this->error('Selected document was not found or is not accessible.', 422);
+        }
+
+        $updatedPo = DB::transaction(function () use ($request, $validated, $po, $user, $companyId, $hasDocumentParam, $attachmentDocumentId) {
             $vendorData = $this->resolveVendor($validated, $companyId, $po);
 
             $itemsInput = $validated['items'] ?? $po->items->map(fn ($i) => $i->toArray())->toArray();
@@ -398,8 +420,11 @@ class PurchaseOrderApiController extends ApiController
             }
 
             $this->storeAttachments($request, $po, $user?->id);
+            if ($hasDocumentParam) {
+                $this->syncAttachmentDocument($po, $attachmentDocumentId, $user?->id, true);
+            }
 
-            return $po->fresh(['items', 'attachments', 'vendor']);
+            return $po->fresh(['items', 'attachments', 'documents', 'vendor']);
         });
 
         return $this->success($updatedPo, 'Purchase order updated successfully');
@@ -576,16 +601,20 @@ class PurchaseOrderApiController extends ApiController
         }
 
         $attachment = AccountsPurchaseOrderAttachment::where('purchase_order_id', $po->id)->find($attachmentId);
-        if (!$attachment) {
-            return $this->error('Attachment not found', 404);
+        if ($attachment) {
+            if ($attachment->file_path && Storage::disk('public')->exists($attachment->file_path)) {
+                Storage::disk('public')->delete($attachment->file_path);
+            }
+
+            $attachment->delete();
+            return $this->success(null, 'Attachment deleted successfully');
         }
 
-        if ($attachment->file_path && Storage::disk('public')->exists($attachment->file_path)) {
-            Storage::disk('public')->delete($attachment->file_path);
+        if ($this->unlinkDocumentAttachment($po, $attachmentId)) {
+            return $this->success(null, 'Attachment unlinked successfully');
         }
 
-        $attachment->delete();
-        return $this->success(null, 'Attachment deleted successfully');
+        return $this->error('Attachment not found', 404);
     }
 
     /**
@@ -1117,7 +1146,7 @@ class PurchaseOrderApiController extends ApiController
     private function buildFilteredQuery(Request $request)
     {
         $user = auth('api')->user();
-        $query = AccountsPurchaseOrder::with(['items', 'attachments', 'vendor:id,name,display_name,company_name,email']);
+        $query = AccountsPurchaseOrder::with(['items', 'attachments', 'documents', 'vendor:id,name,display_name,company_name,email']);
         $this->scopeCompany($query, $user);
 
         if ($search = trim((string) $request->input('search', ''))) {
@@ -1190,6 +1219,7 @@ class PurchaseOrderApiController extends ApiController
             'taxRate'            => 'tax_rate',
             'termsAndConditions' => 'terms',
             'terms_and_conditions' => 'terms',
+            'attachmentDocumentId' => 'attachment_document_id',
         ];
 
         $merged = [];

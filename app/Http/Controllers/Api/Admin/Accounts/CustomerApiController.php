@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin\Accounts;
 
 use App\Exports\AccountsCustomerExport;
+use App\Http\Controllers\Api\Admin\Accounts\Concerns\HandlesDocumentAttachments;
 use App\Http\Controllers\Api\ApiController;
 use App\Imports\AccountsCustomerImport;
 use App\Models\AccountsCustomer;
@@ -14,6 +15,8 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class CustomerApiController extends ApiController
 {
+    use HandlesDocumentAttachments;
+
     /**
      * Display a listing of accounts customers with search, filters & pagination.
      */
@@ -22,9 +25,10 @@ class CustomerApiController extends ApiController
         $query = AccountsCustomer::query()->latest();
 
         try {
-            $query->with('contactPersons');
+            $query->with(['contactPersons', 'documents']);
         } catch (\Throwable $e) {
             // Safe fallback if relation table is not yet migrated
+            $query->with('documents');
         }
 
         // Multi-tenant check
@@ -78,6 +82,8 @@ class CustomerApiController extends ApiController
      */
     public function store(Request $request): JsonResponse
     {
+        $this->normalizeDocumentAttachmentInput($request);
+
         $request->validate([
             'display_name' => 'required_without:displayName|string|max:255',
             'displayName' => 'nullable|string|max:255',
@@ -120,17 +126,30 @@ class CustomerApiController extends ApiController
             'shipping_address' => 'nullable|array',
             'contactPersons' => 'nullable|array',
             'contact_persons' => 'nullable|array',
+            'attachment_document_id' => 'nullable|integer|exists:accounts_documents,id',
         ]);
+
+        $user = auth('api')->user();
+        $attachmentDocument = null;
+        if ($request->filled('attachment_document_id')) {
+            $attachmentDocument = $this->resolveAccessibleDocument((int) $request->input('attachment_document_id'), $user);
+            if (!$attachmentDocument) {
+                return $this->error('Selected document was not found or is not accessible.', 422);
+            }
+        }
 
         $payload = $this->formatCustomerPayload($request);
 
-        $user = auth('api')->user();
         if ($user) {
             $payload['created_by'] = $user->id;
             $payload['company_id'] = $user->company_id ?? null;
         }
 
         $customer = AccountsCustomer::create($payload);
+
+        if ($attachmentDocument) {
+            $this->syncAttachmentDocument($customer, $attachmentDocument->id, $user?->id);
+        }
 
         // Save Contact Persons if provided
         $contactPersonsList = $request->input('contactPersons') ?? $request->input('contact_persons');
@@ -139,8 +158,9 @@ class CustomerApiController extends ApiController
         }
 
         try {
-            $customer->load('contactPersons');
+            $customer->load(['contactPersons', 'documents']);
         } catch (\Throwable $e) {
+            $customer->load('documents');
         }
 
         return $this->success($customer, 'Customer created successfully', 201);
@@ -152,9 +172,9 @@ class CustomerApiController extends ApiController
     public function show($id): JsonResponse
     {
         try {
-            $customer = AccountsCustomer::with(['contactPersons', 'company', 'creator', 'updater'])->find($id);
+            $customer = AccountsCustomer::with(['contactPersons', 'documents', 'company', 'creator', 'updater'])->find($id);
         } catch (\Throwable $e) {
-            $customer = AccountsCustomer::with(['company', 'creator', 'updater'])->find($id);
+            $customer = AccountsCustomer::with(['documents', 'company', 'creator', 'updater'])->find($id);
         }
 
         if (!$customer) {
@@ -175,6 +195,8 @@ class CustomerApiController extends ApiController
             return $this->error('Customer not found', 404);
         }
 
+        $this->normalizeDocumentAttachmentInput($request);
+
         $request->validate([
             'display_name' => 'nullable|string|max:255',
             'displayName' => 'nullable|string|max:255',
@@ -182,16 +204,27 @@ class CustomerApiController extends ApiController
             'country' => 'nullable|string|max:100',
             'type' => 'nullable|in:Business,Individual,business,individual',
             'customer_type' => 'nullable|in:Business,Individual,business,individual',
+            'attachment_document_id' => 'nullable|integer|exists:accounts_documents,id',
         ]);
+
+        $user = auth('api')->user();
+        $hasDocumentParam = $request->exists('attachment_document_id');
+        $attachmentDocumentId = $hasDocumentParam ? ($request->input('attachment_document_id') ? (int) $request->input('attachment_document_id') : null) : null;
+        if ($attachmentDocumentId !== null && !$this->resolveAccessibleDocument($attachmentDocumentId, $user)) {
+            return $this->error('Selected document was not found or is not accessible.', 422);
+        }
 
         $payload = $this->formatCustomerPayload($request, $customer);
 
-        $user = auth('api')->user();
         if ($user) {
             $payload['updated_by'] = $user->id;
         }
 
         $customer->update($payload);
+
+        if ($hasDocumentParam) {
+            $this->syncAttachmentDocument($customer, $attachmentDocumentId, $user?->id, true);
+        }
 
         // Sync contact persons if provided
         $contactPersonsList = $request->input('contactPersons') ?? $request->input('contact_persons');
@@ -201,8 +234,9 @@ class CustomerApiController extends ApiController
 
         $fresh = $customer->fresh();
         try {
-            $fresh->load('contactPersons');
+            $fresh->load(['contactPersons', 'documents']);
         } catch (\Throwable $e) {
+            $fresh->load('documents');
         }
 
         return $this->success($fresh, 'Customer updated successfully');

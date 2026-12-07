@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin\Accounts;
 
 use App\Exports\AccountsInvoiceExport;
+use App\Http\Controllers\Api\Admin\Accounts\Concerns\HandlesDocumentAttachments;
 use App\Http\Controllers\Api\ApiController;
 use App\Imports\AccountsInvoiceImport;
 use App\Mail\AccountsInvoiceMail;
@@ -24,6 +25,8 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class InvoiceApiController extends ApiController
 {
+    use HandlesDocumentAttachments;
+
     private const VALID_STATUSES = [
         'Draft',
         'Sent',
@@ -226,9 +229,18 @@ class InvoiceApiController extends ApiController
             'items.*.tax' => 'nullable|numeric|min:0|max:100',
             'attachments' => 'nullable|array|max:10',
             'attachments.*' => 'file|max:10240',
+            'attachment_document_id' => 'nullable|integer|exists:accounts_documents,id',
         ]);
 
-        $invoice = DB::transaction(function () use ($request, $validated, $user, $companyId) {
+        $attachmentDocument = null;
+        if (!empty($validated['attachment_document_id'])) {
+            $attachmentDocument = $this->resolveAccessibleDocument((int) $validated['attachment_document_id'], $user);
+            if (!$attachmentDocument) {
+                return $this->error('Selected document was not found or is not accessible.', 422);
+            }
+        }
+
+        $invoice = DB::transaction(function () use ($request, $validated, $user, $companyId, $attachmentDocument) {
             $numberSetting = AccountsTransactionNumberSetting::forModule($companyId, 'invoice', 'INV-');
             $invoiceNumber = $validated['invoice_number'] ?? $numberSetting->formatNextNumber();
 
@@ -278,12 +290,15 @@ class InvoiceApiController extends ApiController
 
             $this->syncLineItems($invoice, $totals['items']);
             $this->storeAttachments($request, $invoice, $user?->id);
+            if ($attachmentDocument) {
+                $this->syncAttachmentDocument($invoice, $attachmentDocument->id, $user?->id);
+            }
 
             if ($numberSetting->auto_generate && $invoiceNumber === $numberSetting->formatNextNumber()) {
                 $numberSetting->incrementNextNumber();
             }
 
-            return $invoice->load(['items', 'attachments', 'customer']);
+            return $invoice->load(['items', 'attachments', 'documents', 'customer']);
         });
 
         return $this->success($invoice, 'Invoice created successfully', 201);
@@ -295,7 +310,7 @@ class InvoiceApiController extends ApiController
     public function show($id): JsonResponse
     {
         $user = auth('api')->user();
-        $query = AccountsInvoice::with(['items', 'attachments', 'payments', 'customer', 'creator:id,username,email', 'updater:id,username,email']);
+        $query = AccountsInvoice::with(['items', 'attachments', 'documents', 'payments', 'customer', 'creator:id,username,email', 'updater:id,username,email']);
         $this->scopeCompany($query, $user);
 
         $invoice = $query->find($id);
@@ -361,7 +376,14 @@ class InvoiceApiController extends ApiController
             'items.*.tax' => 'nullable|numeric|min:0|max:100',
             'attachments' => 'nullable|array|max:10',
             'attachments.*' => 'file|max:10240',
+            'attachment_document_id' => 'nullable|integer|exists:accounts_documents,id',
         ]);
+
+        $hasDocumentParam = array_key_exists('attachment_document_id', $validated);
+        $attachmentDocumentId = $hasDocumentParam ? ($validated['attachment_document_id'] ? (int) $validated['attachment_document_id'] : null) : null;
+        if ($attachmentDocumentId !== null && !$this->resolveAccessibleDocument($attachmentDocumentId, $user)) {
+            return $this->error('Selected document was not found or is not accessible.', 422);
+        }
 
         if ($request->hasFile('attachments')) {
             $existingCount = $invoice->attachments()->count();
@@ -371,7 +393,7 @@ class InvoiceApiController extends ApiController
             }
         }
 
-        $updated = DB::transaction(function () use ($request, $validated, $invoice, $user, $companyId) {
+        $updated = DB::transaction(function () use ($request, $validated, $invoice, $user, $companyId, $hasDocumentParam, $attachmentDocumentId) {
             $customerData = $this->resolveCustomer($validated, $companyId, $invoice);
 
             $itemsInput = $validated['items'] ?? $invoice->items()->get()->map(fn ($i) => [
@@ -427,8 +449,11 @@ class InvoiceApiController extends ApiController
             }
 
             $this->storeAttachments($request, $invoice, $user?->id);
+            if ($hasDocumentParam) {
+                $this->syncAttachmentDocument($invoice, $attachmentDocumentId, $user?->id, true);
+            }
 
-            return $invoice->fresh(['items', 'attachments', 'customer']);
+            return $invoice->fresh(['items', 'attachments', 'documents', 'customer']);
         });
 
         return $this->success($updated, 'Invoice updated successfully');
@@ -494,16 +519,20 @@ class InvoiceApiController extends ApiController
         }
 
         $attachment = AccountsInvoiceAttachment::where('invoice_id', $invoice->id)->find($attachmentId);
-        if (!$attachment) {
-            return $this->error('Attachment not found', 404);
+        if ($attachment) {
+            if ($attachment->file_path && Storage::disk('public')->exists($attachment->file_path)) {
+                Storage::disk('public')->delete($attachment->file_path);
+            }
+
+            $attachment->delete();
+            return $this->success(null, 'Attachment deleted successfully');
         }
 
-        if ($attachment->file_path && Storage::disk('public')->exists($attachment->file_path)) {
-            Storage::disk('public')->delete($attachment->file_path);
+        if ($this->unlinkDocumentAttachment($invoice, $attachmentId)) {
+            return $this->success(null, 'Attachment unlinked successfully');
         }
 
-        $attachment->delete();
-        return $this->success(null, 'Attachment deleted successfully');
+        return $this->error('Attachment not found', 404);
     }
 
     /**
@@ -761,7 +790,7 @@ class InvoiceApiController extends ApiController
 
             return [
                 'payment' => $payment,
-                'invoice' => $invoice->fresh(['items', 'attachments', 'payments', 'customer']),
+                'invoice' => $invoice->fresh(['items', 'attachments', 'documents', 'payments', 'customer']),
             ];
         });
 
@@ -773,7 +802,7 @@ class InvoiceApiController extends ApiController
     private function buildFilteredQuery(Request $request)
     {
         $user = auth('api')->user();
-        $query = AccountsInvoice::with(['items', 'attachments', 'customer:id,display_name,email']);
+        $query = AccountsInvoice::with(['items', 'attachments', 'documents', 'customer:id,display_name,email']);
         $this->scopeCompany($query, $user);
 
         if ($search = trim((string) $request->input('search', ''))) {
@@ -861,6 +890,7 @@ class InvoiceApiController extends ApiController
             'salespersonId' => 'salesperson_id',
             'discountType' => 'discount_type',
             'amountPaid' => 'amount_paid',
+            'attachmentDocumentId' => 'attachment_document_id',
         ];
 
         $merged = [];

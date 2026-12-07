@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin\Accounts;
 
 use App\Exports\AccountsVendorCreditExport;
+use App\Http\Controllers\Api\Admin\Accounts\Concerns\HandlesDocumentAttachments;
 use App\Http\Controllers\Api\ApiController;
 use App\Imports\AccountsVendorCreditImport;
 use App\Models\AccountsBill;
@@ -23,6 +24,8 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class VendorCreditApiController extends ApiController
 {
+    use HandlesDocumentAttachments;
+
     private const VALID_STATUSES = [
         AccountsVendorCredit::STATUS_DRAFT,
         AccountsVendorCredit::STATUS_OPEN,
@@ -159,6 +162,14 @@ class VendorCreditApiController extends ApiController
         $companyId = $user?->company_id;
         $validated = $this->validateVendorCreditRequest($request, $companyId);
 
+        $attachmentDocument = null;
+        if (!empty($validated['attachment_document_id'])) {
+            $attachmentDocument = $this->resolveAccessibleDocument((int) $validated['attachment_document_id'], $user);
+            if (!$attachmentDocument) {
+                return $this->error('Selected document was not found or is not accessible.', 422);
+            }
+        }
+
         $creditDate = $this->parseDateInput($validated['vendor_credit_date'] ?? null) ?? now()->format('Y-m-d');
         $discountType = $this->normalizeDiscountType($validated['discount_type'] ?? 'percentage');
         $discount = (float) ($validated['discount'] ?? 0);
@@ -187,7 +198,8 @@ class VendorCreditApiController extends ApiController
             $adjustment,
             $totals,
             $status,
-            $creditsRemaining
+            $creditsRemaining,
+            $attachmentDocument
         ) {
             $numberSetting = AccountsTransactionNumberSetting::forModule($companyId, 'vendor_credit', 'VC-');
             $creditNumber = !empty($validated['credit_note_number'])
@@ -229,12 +241,15 @@ class VendorCreditApiController extends ApiController
 
             $this->syncLineItems($vendorCredit, $totals['items']);
             $this->storeAttachments($request, $vendorCredit, $user?->id);
+            if ($attachmentDocument) {
+                $this->syncAttachmentDocument($vendorCredit, $attachmentDocument->id, $user?->id);
+            }
 
             if ($numberSetting->auto_generate && $creditNumber === $numberSetting->formatNextNumber()) {
                 $numberSetting->incrementNextNumber();
             }
 
-            return $vendorCredit->load(['items', 'attachments', 'appliedBills.bill', 'vendor', 'company']);
+            return $vendorCredit->load(['items', 'attachments', 'documents', 'appliedBills.bill', 'vendor', 'company']);
         });
 
         return $this->success($this->appendJournalPreview($vendorCredit), 'Vendor credit created successfully', 201);
@@ -250,6 +265,7 @@ class VendorCreditApiController extends ApiController
         $vendorCredit = AccountsVendorCredit::with([
             'items.item',
             'attachments',
+            'documents',
             'appliedBills.bill',
             'vendor',
             'company',
@@ -285,6 +301,12 @@ class VendorCreditApiController extends ApiController
 
         $this->prepareRequestInputs($request);
         $validated = $this->validateVendorCreditRequest($request, $vendorCredit->company_id, $vendorCredit->id);
+
+        $hasDocumentParam = array_key_exists('attachment_document_id', $validated);
+        $attachmentDocumentId = $hasDocumentParam ? ($validated['attachment_document_id'] ? (int) $validated['attachment_document_id'] : null) : null;
+        if ($attachmentDocumentId !== null && !$this->resolveAccessibleDocument($attachmentDocumentId, $user)) {
+            return $this->error('Selected document was not found or is not accessible.', 422);
+        }
 
         if ($request->hasFile('attachments')) {
             $existingCount = $vendorCredit->attachments()->count();
@@ -357,7 +379,9 @@ class VendorCreditApiController extends ApiController
             $adjustment,
             $totals,
             $newStatus,
-            $newRemaining
+            $newRemaining,
+            $hasDocumentParam,
+            $attachmentDocumentId
         ) {
             $vendorData = $this->resolveVendor($validated, $vendorCredit->company_id, $vendorCredit);
 
@@ -394,8 +418,11 @@ class VendorCreditApiController extends ApiController
             }
 
             $this->storeAttachments($request, $vendorCredit, $user?->id);
+            if ($hasDocumentParam) {
+                $this->syncAttachmentDocument($vendorCredit, $attachmentDocumentId, $user?->id, true);
+            }
 
-            return $vendorCredit->fresh(['items', 'attachments', 'appliedBills.bill', 'vendor', 'company']);
+            return $vendorCredit->fresh(['items', 'attachments', 'documents', 'appliedBills.bill', 'vendor', 'company']);
         });
 
         return $this->success($this->appendJournalPreview($updated), 'Vendor credit updated successfully');
@@ -483,16 +510,20 @@ class VendorCreditApiController extends ApiController
         }
 
         $attachment = AccountsVendorCreditAttachment::where('vendor_credit_id', $vendorCredit->id)->find($attachmentId);
-        if (!$attachment) {
-            return $this->error('Attachment not found', 404);
+        if ($attachment) {
+            if ($attachment->file_path && Storage::disk('public')->exists($attachment->file_path)) {
+                Storage::disk('public')->delete($attachment->file_path);
+            }
+
+            $attachment->delete();
+            return $this->success(null, 'Attachment deleted successfully');
         }
 
-        if ($attachment->file_path && Storage::disk('public')->exists($attachment->file_path)) {
-            Storage::disk('public')->delete($attachment->file_path);
+        if ($this->unlinkDocumentAttachment($vendorCredit, $attachmentId)) {
+            return $this->success(null, 'Attachment unlinked successfully');
         }
 
-        $attachment->delete();
-        return $this->success(null, 'Attachment deleted successfully');
+        return $this->error('Attachment not found', 404);
     }
 
     /**
@@ -925,7 +956,7 @@ class VendorCreditApiController extends ApiController
 
     private function buildFilteredQuery(Request $request, ?int $companyId)
     {
-        $query = AccountsVendorCredit::with(['items', 'attachments', 'vendor:id,name,company_name,email'])
+        $query = AccountsVendorCredit::with(['items', 'attachments', 'documents', 'vendor:id,name,company_name,email'])
             ->forCompany($companyId);
 
         if ($search = trim((string) $request->input('search', ''))) {
@@ -1019,6 +1050,7 @@ class VendorCreditApiController extends ApiController
             'taxName' => 'tax_name',
             'taxRate' => 'tax_rate',
             'internalNotes' => 'internal_notes',
+            'attachmentDocumentId' => 'attachment_document_id',
         ];
 
         $merged = [];
@@ -1093,6 +1125,7 @@ class VendorCreditApiController extends ApiController
             'items.*.currency' => 'nullable|string|max:20',
             'attachments' => 'nullable|array|max:5',
             'attachments.*' => 'file|max:10240',
+            'attachment_document_id' => 'nullable|integer|exists:accounts_documents,id',
         ]);
     }
 
