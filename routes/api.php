@@ -27,6 +27,7 @@ use App\Http\Controllers\Api\Admin\Accounts\ProjectApiController as AccountsProj
 use App\Http\Controllers\Api\Admin\Accounts\PurchaseOrderApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringBillApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringExpenseApiController;
+use App\Http\Controllers\Api\Admin\Accounts\BusinessOverviewReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\TimesheetApiController;
 use App\Http\Controllers\Api\Admin\Accounts\VendorApiController;
 use App\Http\Controllers\Api\Admin\Accounts\VendorCreditApiController;
@@ -1117,6 +1118,15 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::delete('documents/{id}/associate', [AccountsDocumentApiController::class, 'unassociate']);
         Route::post('documents/{id}/convert', [AccountsDocumentApiController::class, 'convert']);
         Route::post('documents/{id}/add-to-bank', [AccountsDocumentApiController::class, 'addToBank']);
+
+        // Business Overview -> Reports (/api/admin/accounts/reports/profit-and-loss)
+        foreach (['reports/profit-and-loss', 'business-overview/profit-and-loss'] as $plPrefix) {
+            Route::get("{$plPrefix}/form-options", [BusinessOverviewReportApiController::class, 'profitAndLossOptions']);
+            Route::get("{$plPrefix}/export", [BusinessOverviewReportApiController::class, 'exportProfitAndLoss']);
+            Route::get("{$plPrefix}/export/pdf", [BusinessOverviewReportApiController::class, 'exportProfitAndLossPdf']);
+            Route::get("{$plPrefix}/export/excel", [BusinessOverviewReportApiController::class, 'exportProfitAndLossExcel']);
+            Route::match(['get', 'post'], $plPrefix, [BusinessOverviewReportApiController::class, 'profitAndLoss']);
+        }
     });
 });
 
@@ -1447,6 +1457,15 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::delete('documents/{id}/associate', [AccountsDocumentApiController::class, 'unassociate']);
     Route::post('documents/{id}/convert', [AccountsDocumentApiController::class, 'convert']);
     Route::post('documents/{id}/add-to-bank', [AccountsDocumentApiController::class, 'addToBank']);
+
+    // Business Overview -> Reports (/api/accounts/reports/profit-and-loss)
+    foreach (['reports/profit-and-loss', 'business-overview/profit-and-loss'] as $plPrefix) {
+        Route::get("{$plPrefix}/form-options", [BusinessOverviewReportApiController::class, 'profitAndLossOptions']);
+        Route::get("{$plPrefix}/export", [BusinessOverviewReportApiController::class, 'exportProfitAndLoss']);
+        Route::get("{$plPrefix}/export/pdf", [BusinessOverviewReportApiController::class, 'exportProfitAndLossPdf']);
+        Route::get("{$plPrefix}/export/excel", [BusinessOverviewReportApiController::class, 'exportProfitAndLossExcel']);
+        Route::match(['get', 'post'], $plPrefix, [BusinessOverviewReportApiController::class, 'profitAndLoss']);
+    }
 });
 
 
@@ -1652,6 +1671,15 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
     Route::patch('accounts/purchases/recurring-expenses/{recurring_expense}/status', [RecurringExpenseApiController::class, 'updateStatus']);
     Route::post('accounts/purchases/recurring-expenses/{recurring_expense}/generate-expense', [RecurringExpenseApiController::class, 'generateExpense']);
     Route::apiResource('accounts/purchases/recurring-expenses', RecurringExpenseApiController::class);
+
+    // Accounts -> Business Overview -> Profit and Loss (/api/employee/accounts/reports/profit-and-loss)
+    foreach (['accounts/reports/profit-and-loss', 'accounts/business-overview/profit-and-loss'] as $plPrefix) {
+        Route::get("{$plPrefix}/form-options", [BusinessOverviewReportApiController::class, 'profitAndLossOptions']);
+        Route::get("{$plPrefix}/export", [BusinessOverviewReportApiController::class, 'exportProfitAndLoss']);
+        Route::get("{$plPrefix}/export/pdf", [BusinessOverviewReportApiController::class, 'exportProfitAndLossPdf']);
+        Route::get("{$plPrefix}/export/excel", [BusinessOverviewReportApiController::class, 'exportProfitAndLossExcel']);
+        Route::match(['get', 'post'], $plPrefix, [BusinessOverviewReportApiController::class, 'profitAndLoss']);
+    }
 
     // Profile Settings
     Route::post('change-password', [ProfileApiController::class, 'changePassword']);
