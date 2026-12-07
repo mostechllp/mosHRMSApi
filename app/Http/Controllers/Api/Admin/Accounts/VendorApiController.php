@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin\Accounts;
 
 use App\Exports\AccountsVendorExport;
+use App\Http\Controllers\Api\Admin\Accounts\Concerns\HandlesDocumentAttachments;
 use App\Http\Controllers\Api\ApiController;
 use App\Imports\AccountsVendorImport;
 use App\Models\AccountsVendor;
@@ -13,6 +14,8 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class VendorApiController extends ApiController
 {
+    use HandlesDocumentAttachments;
+
     /**
      * Display a listing of vendors with search, filters & pagination.
      */
@@ -137,9 +140,17 @@ class VendorApiController extends ApiController
             'payment_terms'   => 'nullable|string|max:100',
             'status'          => 'nullable|in:active,inactive,Active,Inactive',
             'remarks'         => 'nullable|string',
+            'attachment_document_id' => 'nullable|integer|exists:accounts_documents,id',
         ]);
 
         $user = auth('api')->user();
+        $attachmentDocument = null;
+        if ($request->filled('attachment_document_id')) {
+            $attachmentDocument = $this->resolveAccessibleDocument((int) $request->input('attachment_document_id'), $user);
+            if (!$attachmentDocument) {
+                return $this->error('Selected document was not found or is not accessible.', 422);
+            }
+        }
         $displayName = trim((string) $request->input('display_name'));
         $workPhone = $request->input('work_phone') ?? $request->input('phone');
 
@@ -167,7 +178,11 @@ class VendorApiController extends ApiController
             'created_by'      => $user?->id,
         ]);
 
-        return $this->success($vendor, 'Vendor created successfully', 201);
+        if ($attachmentDocument) {
+            $this->syncAttachmentDocument($vendor, $attachmentDocument->id, $user?->id);
+        }
+
+        return $this->success($vendor->load('documents'), 'Vendor created successfully', 201);
     }
 
     /**
@@ -175,7 +190,7 @@ class VendorApiController extends ApiController
      */
     public function show($id): JsonResponse
     {
-        $query = AccountsVendor::with(['company', 'creator', 'updater']);
+        $query = AccountsVendor::with(['documents', 'company', 'creator', 'updater']);
         $this->scopeCompany($query, auth('api')->user());
 
         $vendor = $query->find($id);
@@ -220,9 +235,15 @@ class VendorApiController extends ApiController
             'payment_terms'   => 'nullable|string|max:100',
             'status'          => 'nullable|in:active,inactive,Active,Inactive',
             'remarks'         => 'nullable|string',
+            'attachment_document_id' => 'nullable|integer|exists:accounts_documents,id',
         ]);
 
         $user = auth('api')->user();
+        $hasDocumentParam = $request->exists('attachment_document_id');
+        $attachmentDocumentId = $hasDocumentParam ? ($request->input('attachment_document_id') ? (int) $request->input('attachment_document_id') : null) : null;
+        if ($attachmentDocumentId !== null && !$this->resolveAccessibleDocument($attachmentDocumentId, $user)) {
+            return $this->error('Selected document was not found or is not accessible.', 422);
+        }
 
         $displayName = $request->filled('display_name')
             ? trim((string) $request->input('display_name'))
@@ -255,7 +276,11 @@ class VendorApiController extends ApiController
             'updated_by'      => $user?->id,
         ]);
 
-        return $this->success($vendor->fresh(), 'Vendor updated successfully');
+        if ($hasDocumentParam) {
+            $this->syncAttachmentDocument($vendor, $attachmentDocumentId, $user?->id, true);
+        }
+
+        return $this->success($vendor->fresh(['documents']), 'Vendor updated successfully');
     }
 
     /**
@@ -409,7 +434,7 @@ class VendorApiController extends ApiController
 
     private function buildFilteredQuery(Request $request)
     {
-        $query = AccountsVendor::query()->latest();
+        $query = AccountsVendor::with('documents')->latest();
         $this->scopeCompany($query, auth('api')->user());
 
         if ($request->filled('search')) {
@@ -478,6 +503,7 @@ class VendorApiController extends ApiController
             'paymentTerms'   => 'payment_terms',
             'internalNotes'  => 'remarks',
             'internal_notes' => 'remarks',
+            'attachmentDocumentId' => 'attachment_document_id',
         ];
 
         $merged = [];

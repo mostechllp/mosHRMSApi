@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin\Accounts;
 
 use App\Exports\AccountsBillExport;
+use App\Http\Controllers\Api\Admin\Accounts\Concerns\HandlesDocumentAttachments;
 use App\Http\Controllers\Api\ApiController;
 use App\Imports\AccountsBillImport;
 use App\Models\AccountsBill;
@@ -22,6 +23,8 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class BillApiController extends ApiController
 {
+    use HandlesDocumentAttachments;
+
     private const VALID_STATUSES = [
         'Draft',
         'Open',
@@ -274,9 +277,18 @@ class BillApiController extends ApiController
             'items.*.tax' => 'nullable|numeric|min:0|max:100',
             'attachments' => 'nullable|array|max:5',
             'attachments.*' => 'file|max:10240',
+            'attachment_document_id' => 'nullable|integer|exists:accounts_documents,id',
         ]);
 
-        $bill = DB::transaction(function () use ($request, $validated, $user, $companyId) {
+        $attachmentDocument = null;
+        if (!empty($validated['attachment_document_id'])) {
+            $attachmentDocument = $this->resolveAccessibleDocument((int) $validated['attachment_document_id'], $user);
+            if (!$attachmentDocument) {
+                return $this->error('Selected document was not found or is not accessible.', 422);
+            }
+        }
+
+        $bill = DB::transaction(function () use ($request, $validated, $user, $companyId, $attachmentDocument) {
             $numberSetting = AccountsTransactionNumberSetting::forModule($companyId, 'bill', 'BILL-');
             $billNumber = $validated['bill_number'] ?? $numberSetting->formatNextNumber();
 
@@ -328,12 +340,15 @@ class BillApiController extends ApiController
 
             $this->syncLineItems($bill, $totals['items']);
             $this->storeAttachments($request, $bill, $user?->id);
+            if ($attachmentDocument) {
+                $this->syncAttachmentDocument($bill, $attachmentDocument->id, $user?->id);
+            }
 
             if ($numberSetting->auto_generate && $billNumber === $numberSetting->formatNextNumber()) {
                 $numberSetting->incrementNextNumber();
             }
 
-            return $bill->load(['items', 'attachments', 'vendor']);
+            return $bill->load(['items', 'attachments', 'documents', 'vendor']);
         });
 
         return $this->success($bill, 'Bill created successfully', 201);
@@ -345,7 +360,7 @@ class BillApiController extends ApiController
     public function show($id): JsonResponse
     {
         $user = auth('api')->user();
-        $query = AccountsBill::with(['items', 'attachments', 'payments', 'vendor', 'creator:id,username,email', 'updater:id,username,email']);
+        $query = AccountsBill::with(['items', 'attachments', 'documents', 'payments', 'vendor', 'creator:id,username,email', 'updater:id,username,email']);
         $this->scopeCompany($query, $user);
 
         $bill = $query->find($id);
@@ -416,7 +431,14 @@ class BillApiController extends ApiController
             'items.*.tax' => 'nullable|numeric|min:0|max:100',
             'attachments' => 'nullable|array|max:5',
             'attachments.*' => 'file|max:10240',
+            'attachment_document_id' => 'nullable|integer|exists:accounts_documents,id',
         ]);
+
+        $hasDocumentParam = array_key_exists('attachment_document_id', $validated);
+        $attachmentDocumentId = $hasDocumentParam ? ($validated['attachment_document_id'] ? (int) $validated['attachment_document_id'] : null) : null;
+        if ($attachmentDocumentId !== null && !$this->resolveAccessibleDocument($attachmentDocumentId, $user)) {
+            return $this->error('Selected document was not found or is not accessible.', 422);
+        }
 
         if ($request->hasFile('attachments')) {
             $existingCount = $bill->attachments()->count();
@@ -426,7 +448,7 @@ class BillApiController extends ApiController
             }
         }
 
-        $updated = DB::transaction(function () use ($request, $validated, $bill, $user, $companyId) {
+        $updated = DB::transaction(function () use ($request, $validated, $bill, $user, $companyId, $hasDocumentParam, $attachmentDocumentId) {
             $vendorData = $this->resolveVendor($validated, $companyId, $bill);
 
             $itemsInput = $validated['items'] ?? $bill->items()->get()->map(fn ($i) => [
@@ -487,8 +509,11 @@ class BillApiController extends ApiController
             }
 
             $this->storeAttachments($request, $bill, $user?->id);
+            if ($hasDocumentParam) {
+                $this->syncAttachmentDocument($bill, $attachmentDocumentId, $user?->id, true);
+            }
 
-            return $bill->fresh(['items', 'attachments', 'vendor']);
+            return $bill->fresh(['items', 'attachments', 'documents', 'vendor']);
         });
 
         return $this->success($updated, 'Bill updated successfully');
@@ -553,16 +578,20 @@ class BillApiController extends ApiController
         }
 
         $attachment = AccountsBillAttachment::where('bill_id', $bill->id)->find($attachmentId);
-        if (!$attachment) {
-            return $this->error('Attachment not found', 404);
+        if ($attachment) {
+            if ($attachment->file_path && Storage::disk('public')->exists($attachment->file_path)) {
+                Storage::disk('public')->delete($attachment->file_path);
+            }
+
+            $attachment->delete();
+            return $this->success(null, 'Attachment deleted successfully');
         }
 
-        if ($attachment->file_path && Storage::disk('public')->exists($attachment->file_path)) {
-            Storage::disk('public')->delete($attachment->file_path);
+        if ($this->unlinkDocumentAttachment($bill, $attachmentId)) {
+            return $this->success(null, 'Attachment unlinked successfully');
         }
 
-        $attachment->delete();
-        return $this->success(null, 'Attachment deleted successfully');
+        return $this->error('Attachment not found', 404);
     }
 
     /**
@@ -749,7 +778,7 @@ class BillApiController extends ApiController
 
             return [
                 'payment' => $payment,
-                'bill' => $bill->fresh(['items', 'attachments', 'payments', 'vendor']),
+                'bill' => $bill->fresh(['items', 'attachments', 'documents', 'payments', 'vendor']),
             ];
         });
 
@@ -761,7 +790,7 @@ class BillApiController extends ApiController
     private function buildFilteredQuery(Request $request)
     {
         $user = auth('api')->user();
-        $query = AccountsBill::with(['items', 'attachments', 'vendor:id,name,company_name,email']);
+        $query = AccountsBill::with(['items', 'attachments', 'documents', 'vendor:id,name,company_name,email']);
         $this->scopeCompany($query, $user);
 
         if ($search = trim((string) $request->input('search', ''))) {
@@ -855,6 +884,7 @@ class BillApiController extends ApiController
             'taxRate' => 'tax_rate',
             'amountPaid' => 'amount_paid',
             'termsAndConditions' => 'terms',
+            'attachmentDocumentId' => 'attachment_document_id',
         ];
 
         $merged = [];

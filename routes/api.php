@@ -17,11 +17,14 @@ use App\Http\Controllers\Api\Admin\Accounts\ChartOfAccountApiController;
 use App\Http\Controllers\Api\Admin\Accounts\BudgetApiController;
 use App\Http\Controllers\Api\Admin\Accounts\BulkUpdateApiController;
 use App\Http\Controllers\Api\Admin\Accounts\TransactionLockingApiController;
+use App\Http\Controllers\Api\Admin\Accounts\BankAccountApiController;
 use App\Http\Controllers\Api\Admin\Accounts\BillApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ContactPersonApiController;
 use App\Http\Controllers\Api\Admin\Accounts\CreditNoteApiController;
 use App\Http\Controllers\Api\Admin\Accounts\CurrencyAdjustmentApiController;
 use App\Http\Controllers\Api\Admin\Accounts\CustomerApiController as AccountsCustomerApiController;
+use App\Http\Controllers\Api\Admin\Accounts\DocumentApiController as AccountsDocumentApiController;
+use App\Http\Controllers\Api\Admin\Accounts\DocumentFolderApiController as AccountsDocumentFolderApiController;
 use App\Http\Controllers\Api\Admin\Accounts\InvoiceApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ItemApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ManualJournalApiController;
@@ -1137,7 +1140,32 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
             Route::apiResource($cnPrefix, CreditNoteApiController::class);
         }
 
-        
+        // Banking -> Bank & Credit Card Accounts (/api/admin/accounts/banking/accounts & /api/admin/accounts/bank-accounts)
+        foreach (['banking/accounts', 'bank-accounts'] as $baPrefix) {
+            Route::patch("{$baPrefix}/{account}/status", [BankAccountApiController::class, 'updateStatus']);
+            Route::patch("{$baPrefix}/{account}/primary", [BankAccountApiController::class, 'setPrimary']);
+            Route::apiResource($baPrefix, BankAccountApiController::class);
+        }
+
+        // Documents Module (/api/admin/accounts/documents/...)
+        Route::get('documents/folders', [AccountsDocumentFolderApiController::class, 'index']);
+        Route::post('documents/folders', [AccountsDocumentFolderApiController::class, 'store']);
+        Route::match(['put', 'patch'], 'documents/folders/{id}', [AccountsDocumentFolderApiController::class, 'update']);
+        Route::delete('documents/folders/{id}', [AccountsDocumentFolderApiController::class, 'destroy']);
+
+        Route::get('documents/summary', [AccountsDocumentApiController::class, 'summary']);
+        Route::post('documents/upload', [AccountsDocumentApiController::class, 'upload']);
+        Route::post('documents/bulk-move', [AccountsDocumentApiController::class, 'bulkMove']);
+        Route::post('documents/bulk-delete', [AccountsDocumentApiController::class, 'bulkDelete']);
+        Route::get('documents', [AccountsDocumentApiController::class, 'index']);
+        Route::get('documents/{id}', [AccountsDocumentApiController::class, 'show']);
+        Route::get('documents/{id}/download', [AccountsDocumentApiController::class, 'download']);
+        Route::match(['put', 'patch'], 'documents/{id}', [AccountsDocumentApiController::class, 'update']);
+        Route::delete('documents/{id}', [AccountsDocumentApiController::class, 'destroy']);
+        Route::post('documents/{id}/associate', [AccountsDocumentApiController::class, 'associate']);
+        Route::delete('documents/{id}/associate', [AccountsDocumentApiController::class, 'unassociate']);
+        Route::post('documents/{id}/convert', [AccountsDocumentApiController::class, 'convert']);
+        Route::post('documents/{id}/add-to-bank', [AccountsDocumentApiController::class, 'addToBank']);
     });
 });
 
@@ -1485,6 +1513,33 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
         Route::post("{$cnPrefix}/{id}/send-email", [CreditNoteApiController::class, 'sendEmail']);
         Route::apiResource($cnPrefix, CreditNoteApiController::class);
         }
+
+    // Banking -> Bank & Credit Card Accounts (/api/accounts/banking/accounts & /api/accounts/bank-accounts)
+    foreach (['banking/accounts', 'bank-accounts'] as $baPrefix) {
+        Route::patch("{$baPrefix}/{account}/status", [BankAccountApiController::class, 'updateStatus']);
+        Route::patch("{$baPrefix}/{account}/primary", [BankAccountApiController::class, 'setPrimary']);
+        Route::apiResource($baPrefix, BankAccountApiController::class);
+    }
+
+    // Documents Module (/api/accounts/documents/...)
+    Route::get('documents/folders', [AccountsDocumentFolderApiController::class, 'index']);
+    Route::post('documents/folders', [AccountsDocumentFolderApiController::class, 'store']);
+    Route::match(['put', 'patch'], 'documents/folders/{id}', [AccountsDocumentFolderApiController::class, 'update']);
+    Route::delete('documents/folders/{id}', [AccountsDocumentFolderApiController::class, 'destroy']);
+
+    Route::get('documents/summary', [AccountsDocumentApiController::class, 'summary']);
+    Route::post('documents/upload', [AccountsDocumentApiController::class, 'upload']);
+    Route::post('documents/bulk-move', [AccountsDocumentApiController::class, 'bulkMove']);
+    Route::post('documents/bulk-delete', [AccountsDocumentApiController::class, 'bulkDelete']);
+    Route::get('documents', [AccountsDocumentApiController::class, 'index']);
+    Route::get('documents/{id}', [AccountsDocumentApiController::class, 'show']);
+    Route::get('documents/{id}/download', [AccountsDocumentApiController::class, 'download']);
+    Route::match(['put', 'patch'], 'documents/{id}', [AccountsDocumentApiController::class, 'update']);
+    Route::delete('documents/{id}', [AccountsDocumentApiController::class, 'destroy']);
+    Route::post('documents/{id}/associate', [AccountsDocumentApiController::class, 'associate']);
+    Route::delete('documents/{id}/associate', [AccountsDocumentApiController::class, 'unassociate']);
+    Route::post('documents/{id}/convert', [AccountsDocumentApiController::class, 'convert']);
+    Route::post('documents/{id}/add-to-bank', [AccountsDocumentApiController::class, 'addToBank']);
 });
 
 
