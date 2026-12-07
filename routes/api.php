@@ -1774,6 +1774,32 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
         Route::match(['get', 'post'], $plPrefix, [BusinessOverviewReportApiController::class, 'profitAndLoss']);
     }
 
+    // Accounts -> Business Overview -> Additional Financial Reports
+    $businessOverviewReportMap = [
+        'profit-and-loss-schedule-iii' => 'ProfitAndLossScheduleIii',
+        'cash-flow-statement'          => 'CashFlowStatement',
+        'balance-sheet'                => 'BalanceSheet',
+        'horizontal-balance-sheet'     => 'HorizontalBalanceSheet',
+        'balance-sheet-schedule-iii'   => 'BalanceSheetScheduleIii',
+        'cash-flow-forecasting'        => 'CashFlowForecasting',
+    ];
+
+    foreach ($businessOverviewReportMap as $slug => $actionBase) {
+        $optionsMethod = lcfirst($actionBase) . 'Options';
+        $runMethod     = lcfirst($actionBase);
+        $exportMethod  = "export{$actionBase}";
+        $pdfMethod     = "export{$actionBase}Pdf";
+        $excelMethod   = "export{$actionBase}Excel";
+
+        foreach (["accounts/reports/{$slug}", "accounts/business-overview/{$slug}"] as $repPrefix) {
+            Route::get("{$repPrefix}/form-options", [BusinessOverviewReportApiController::class, $optionsMethod]);
+            Route::get("{$repPrefix}/export", [BusinessOverviewReportApiController::class, $exportMethod]);
+            Route::get("{$repPrefix}/export/pdf", [BusinessOverviewReportApiController::class, $pdfMethod]);
+            Route::get("{$repPrefix}/export/excel", [BusinessOverviewReportApiController::class, $excelMethod]);
+            Route::match(['get', 'post'], $repPrefix, [BusinessOverviewReportApiController::class, $runMethod]);
+        }
+    }
+
     // Profile Settings
     Route::post('change-password', [ProfileApiController::class, 'changePassword']);
     Route::post('update-profile', [ProfileApiController::class, 'updateProfile']);
