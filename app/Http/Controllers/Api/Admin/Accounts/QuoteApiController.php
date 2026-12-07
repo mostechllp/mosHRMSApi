@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin\Accounts;
 
 use App\Exports\AccountsQuoteExport;
+use App\Http\Controllers\Api\Admin\Accounts\Concerns\HandlesDocumentAttachments;
 use App\Http\Controllers\Api\ApiController;
 use App\Imports\AccountsQuoteImport;
 use App\Models\AccountsCustomer;
@@ -29,6 +30,8 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class QuoteApiController extends ApiController
 {
+    use HandlesDocumentAttachments;
+
     /**
      * List quotes with search, status filter, sorting, pagination, and KPI summary.
      */
@@ -280,7 +283,16 @@ class QuoteApiController extends ApiController
         $user = auth('api')->user();
         $companyId = $user?->company_id;
 
+        $this->normalizeDocumentAttachmentInput($request);
         $this->validateQuoteRequest($request, $companyId);
+
+        $attachmentDocument = null;
+        if ($request->filled('attachment_document_id')) {
+            $attachmentDocument = $this->resolveAccessibleDocument((int) $request->input('attachment_document_id'), $user);
+            if (!$attachmentDocument) {
+                return $this->error('Selected document was not found or is not accessible.', 422);
+            }
+        }
 
         $customerId = $request->input('customer_id') ?? $request->input('customerId');
         $customer = AccountsCustomer::where(function ($q) use ($companyId) {
@@ -331,7 +343,8 @@ class QuoteApiController extends ApiController
                 $discountValue,
                 $adjustment,
                 $computed,
-                $status
+                $status,
+                $attachmentDocument
             ) {
                 $quoteNumber = ($pref->is_auto_generate && ($manualNumber === '' || $manualNumber === $pref->formatNumber()))
                     ? AccountsQuoteNumberPreference::generateAndIncrement($companyId, Carbon::parse($quoteDate))
@@ -363,7 +376,11 @@ class QuoteApiController extends ApiController
 
                 $this->syncQuoteItems($quote, $computed['items']);
 
-                return $quote->load(['customer', 'items']);
+                if ($attachmentDocument) {
+                    $this->syncAttachmentDocument($quote, $attachmentDocument->id, $user?->id);
+                }
+
+                return $quote->load(['customer', 'items', 'documents']);
             });
 
             return $this->success($quote, 'Quote created successfully', 201);
@@ -380,7 +397,7 @@ class QuoteApiController extends ApiController
         $companyId = auth('api')->user()?->company_id;
 
         $relations = array_merge(
-            ['customer.contactPersons', 'items.item', 'creator', 'updater'],
+            ['customer.contactPersons', 'items.item', 'documents', 'creator', 'updater'],
             $this->conversionRelations()
         );
 
@@ -408,7 +425,14 @@ class QuoteApiController extends ApiController
             return $this->error('Quote not found', 404);
         }
 
+        $this->normalizeDocumentAttachmentInput($request);
         $this->validateQuoteRequest($request, $companyId, $quote->id);
+
+        $hasDocumentParam = $request->exists('attachment_document_id');
+        $attachmentDocumentId = $hasDocumentParam ? ($request->input('attachment_document_id') ? (int) $request->input('attachment_document_id') : null) : null;
+        if ($attachmentDocumentId !== null && !$this->resolveAccessibleDocument($attachmentDocumentId, $user)) {
+            return $this->error('Selected document was not found or is not accessible.', 422);
+        }
 
         $customerId = $request->input('customer_id') ?? $request->input('customerId') ?? $quote->customer_id;
         $customer = AccountsCustomer::withTrashed()
@@ -480,7 +504,9 @@ class QuoteApiController extends ApiController
                 $discountValue,
                 $adjustment,
                 $computed,
-                $status
+                $status,
+                $hasDocumentParam,
+                $attachmentDocumentId
             ) {
                 $quote->update([
                     'customer_id'          => $customer->id,
@@ -507,7 +533,11 @@ class QuoteApiController extends ApiController
                     $this->syncQuoteItems($quote, $computed['items']);
                 }
 
-                return $quote->fresh(['customer', 'items']);
+                if ($hasDocumentParam) {
+                    $this->syncAttachmentDocument($quote, $attachmentDocumentId, $user?->id, true);
+                }
+
+                return $quote->fresh(['customer', 'items', 'documents']);
             });
 
             return $this->success($updated, 'Quote updated successfully');
@@ -1096,7 +1126,7 @@ class QuoteApiController extends ApiController
     private function buildFilteredQuery(Request $request, ?int $companyId)
     {
         $relations = array_merge(
-            ['customer:id,display_name,company_name,email'],
+            ['customer:id,display_name,company_name,email', 'documents'],
             $this->conversionRelations()
         );
 
@@ -1197,6 +1227,7 @@ class QuoteApiController extends ApiController
             'items.*.currency'     => 'nullable|string|max:20',
             'items.*.gst_percent'  => 'nullable|numeric|min:0|max:100',
             'items.*.gstPercent'   => 'nullable|numeric|min:0|max:100',
+            'attachment_document_id' => 'nullable|integer|exists:accounts_documents,id',
         ]);
     }
 

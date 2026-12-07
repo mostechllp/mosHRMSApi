@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin\Accounts;
 
 use App\Exports\AccountsExpenseExport;
+use App\Http\Controllers\Api\Admin\Accounts\Concerns\HandlesDocumentAttachments;
 use App\Http\Controllers\Api\ApiController;
 use App\Imports\AccountsExpenseImport;
 use App\Models\AccountsCustomer;
@@ -22,6 +23,8 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class ExpenseApiController extends ApiController
 {
+    use HandlesDocumentAttachments;
+
     private const VALID_STATUSES = [
         'Paid',
         'Draft',
@@ -254,9 +257,18 @@ class ExpenseApiController extends ApiController
             'attachments.*' => 'file|max:10240',
             'receipts' => 'nullable|array|max:10',
             'receipts.*' => 'file|max:10240',
+            'attachment_document_id' => 'nullable|integer|exists:accounts_documents,id',
         ]);
 
-        $expense = DB::transaction(function () use ($request, $validated, $user, $companyId) {
+        $attachmentDocument = null;
+        if (!empty($validated['attachment_document_id'])) {
+            $attachmentDocument = $this->resolveAccessibleDocument((int) $validated['attachment_document_id'], $user);
+            if (!$attachmentDocument) {
+                return $this->error('Selected document was not found or is not accessible.', 422);
+            }
+        }
+
+        $expense = DB::transaction(function () use ($request, $validated, $user, $companyId, $attachmentDocument) {
             $vendorData = $this->resolveVendor($validated, $companyId);
             $customerData = $this->resolveCustomer($validated, $companyId);
 
@@ -299,8 +311,11 @@ class ExpenseApiController extends ApiController
             }
 
             $this->storeAttachments($request, $expense, $user?->id);
+            if ($attachmentDocument) {
+                $this->syncAttachmentDocument($expense, $attachmentDocument->id, $user?->id);
+            }
 
-            return $expense->load(['items', 'attachments', 'vendor', 'customer', 'employee']);
+            return $expense->load(['items', 'attachments', 'documents', 'vendor', 'customer', 'employee']);
         });
 
         return $this->success($expense, 'Expense recorded successfully', 201);
@@ -395,7 +410,7 @@ class ExpenseApiController extends ApiController
     public function show($id): JsonResponse
     {
         $user = auth('api')->user();
-        $query = AccountsExpense::with(['items', 'attachments', 'vendor', 'customer', 'employee', 'creator:id,username,email', 'updater:id,username,email']);
+        $query = AccountsExpense::with(['items', 'attachments', 'documents', 'vendor', 'customer', 'employee', 'creator:id,username,email', 'updater:id,username,email']);
         $this->scopeCompany($query, $user);
 
         $expense = $query->find($id);
@@ -452,9 +467,16 @@ class ExpenseApiController extends ApiController
             'attachments.*' => 'file|max:10240',
             'receipts' => 'nullable|array|max:10',
             'receipts.*' => 'file|max:10240',
+            'attachment_document_id' => 'nullable|integer|exists:accounts_documents,id',
         ]);
 
-        $updated = DB::transaction(function () use ($request, $validated, $expense, $user, $companyId) {
+        $hasDocumentParam = array_key_exists('attachment_document_id', $validated);
+        $attachmentDocumentId = $hasDocumentParam ? ($validated['attachment_document_id'] ? (int) $validated['attachment_document_id'] : null) : null;
+        if ($attachmentDocumentId !== null && !$this->resolveAccessibleDocument($attachmentDocumentId, $user)) {
+            return $this->error('Selected document was not found or is not accessible.', 422);
+        }
+
+        $updated = DB::transaction(function () use ($request, $validated, $expense, $user, $companyId, $hasDocumentParam, $attachmentDocumentId) {
             $vendorData = $this->resolveVendor($validated, $companyId, $expense);
             $customerData = $this->resolveCustomer($validated, $companyId, $expense);
 
@@ -491,8 +513,11 @@ class ExpenseApiController extends ApiController
             }
 
             $this->storeAttachments($request, $expense, $user?->id);
+            if ($hasDocumentParam) {
+                $this->syncAttachmentDocument($expense, $attachmentDocumentId, $user?->id, true);
+            }
 
-            return $expense->fresh(['items', 'attachments', 'vendor', 'customer', 'employee']);
+            return $expense->fresh(['items', 'attachments', 'documents', 'vendor', 'customer', 'employee']);
         });
 
         return $this->success($updated, 'Expense updated successfully');
@@ -557,16 +582,20 @@ class ExpenseApiController extends ApiController
         }
 
         $attachment = AccountsExpenseAttachment::where('expense_id', $expense->id)->find($attachmentId);
-        if (!$attachment) {
-            return $this->error('Attachment not found', 404);
+        if ($attachment) {
+            if ($attachment->file_path && Storage::disk('public')->exists($attachment->file_path)) {
+                Storage::disk('public')->delete($attachment->file_path);
+            }
+
+            $attachment->delete();
+            return $this->success(null, 'Attachment deleted successfully');
         }
 
-        if ($attachment->file_path && Storage::disk('public')->exists($attachment->file_path)) {
-            Storage::disk('public')->delete($attachment->file_path);
+        if ($this->unlinkDocumentAttachment($expense, $attachmentId)) {
+            return $this->success(null, 'Attachment unlinked successfully');
         }
 
-        $attachment->delete();
-        return $this->success(null, 'Attachment deleted successfully');
+        return $this->error('Attachment not found', 404);
     }
 
     /**
@@ -693,7 +722,7 @@ class ExpenseApiController extends ApiController
     private function buildFilteredQuery(Request $request)
     {
         $user = auth('api')->user();
-        $query = AccountsExpense::with(['items', 'attachments', 'vendor:id,name,company_name,email', 'customer:id,display_name,email']);
+        $query = AccountsExpense::with(['items', 'attachments', 'documents', 'vendor:id,name,company_name,email', 'customer:id,display_name,email']);
         $this->scopeCompany($query, $user);
 
         if ($search = trim((string) $request->input('search', ''))) {
@@ -794,6 +823,7 @@ class ExpenseApiController extends ApiController
             'billable' => 'is_billable',
             'calculateMileageUsing' => 'mileage_calculation_method',
             'ratePerKm' => 'rate_per_km',
+            'attachmentDocumentId' => 'attachment_document_id',
         ];
 
         $merged = [];

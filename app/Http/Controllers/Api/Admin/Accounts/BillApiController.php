@@ -3,14 +3,13 @@
 namespace App\Http\Controllers\Api\Admin\Accounts;
 
 use App\Exports\AccountsBillExport;
+use App\Http\Controllers\Api\Admin\Accounts\Concerns\HandlesDocumentAttachments;
 use App\Http\Controllers\Api\ApiController;
 use App\Imports\AccountsBillImport;
 use App\Models\AccountsBill;
 use App\Models\AccountsBillAttachment;
 use App\Models\AccountsBillPayment;
 use App\Models\AccountsCustomer;
-use App\Models\AccountsDocument;
-use App\Models\AccountsDocumentAssociation;
 use App\Models\AccountsItem;
 use App\Models\AccountsTransactionNumberSetting;
 use App\Models\AccountsVendor;
@@ -24,6 +23,8 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class BillApiController extends ApiController
 {
+    use HandlesDocumentAttachments;
+
     private const VALID_STATUSES = [
         'Draft',
         'Open',
@@ -586,13 +587,7 @@ class BillApiController extends ApiController
             return $this->success(null, 'Attachment deleted successfully');
         }
 
-        $association = AccountsDocumentAssociation::where('associable_type', AccountsBill::class)
-            ->where('associable_id', $bill->id)
-            ->where('document_id', $attachmentId)
-            ->first();
-
-        if ($association) {
-            $association->delete();
+        if ($this->unlinkDocumentAttachment($bill, $attachmentId)) {
             return $this->success(null, 'Attachment unlinked successfully');
         }
 
@@ -1042,42 +1037,5 @@ class BillApiController extends ApiController
                 'uploaded_by' => $userId,
             ]);
         }
-    }
-
-    private function resolveAccessibleDocument(int $documentId, $user): ?AccountsDocument
-    {
-        $query = AccountsDocument::query();
-        $this->scopeCompany($query, $user);
-
-        return $query->find($documentId);
-    }
-
-    private function syncAttachmentDocument(
-        AccountsBill $bill,
-        ?int $documentId,
-        ?int $userId,
-        bool $replaceExisting = false
-    ): void {
-        if ($replaceExisting) {
-            AccountsDocumentAssociation::where('associable_type', AccountsBill::class)
-                ->where('associable_id', $bill->id)
-                ->when($documentId !== null, fn ($q) => $q->where('document_id', '!=', $documentId))
-                ->delete();
-        }
-
-        if ($documentId === null) {
-            return;
-        }
-
-        AccountsDocumentAssociation::firstOrCreate(
-            [
-                'document_id' => $documentId,
-                'associable_type' => AccountsBill::class,
-                'associable_id' => $bill->id,
-            ],
-            [
-                'created_by' => $userId,
-            ]
-        );
     }
 }

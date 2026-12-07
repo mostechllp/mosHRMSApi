@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin\Accounts;
 
 use App\Exports\AccountsSalesOrderExport;
+use App\Http\Controllers\Api\Admin\Accounts\Concerns\HandlesDocumentAttachments;
 use App\Http\Controllers\Api\ApiController;
 use App\Imports\AccountsSalesOrderImport;
 use App\Models\AccountsCustomer;
@@ -24,6 +25,8 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class SalesOrderApiController extends ApiController
 {
+    use HandlesDocumentAttachments;
+
     private const DEFAULT_DELIVERY_METHODS = [
         'Courier',
         'Standard Shipping',
@@ -330,6 +333,14 @@ class SalesOrderApiController extends ApiController
 
         $this->validateSalesOrderRequest($request, $companyId);
 
+        $attachmentDocument = null;
+        if ($request->filled('attachment_document_id')) {
+            $attachmentDocument = $this->resolveAccessibleDocument((int) $request->input('attachment_document_id'), $user);
+            if (!$attachmentDocument) {
+                return $this->error('Selected document was not found or is not accessible.', 422);
+            }
+        }
+
         $customerId = $request->input('customer_id') ?? $request->input('customerId');
         $customer = AccountsCustomer::where(function ($q) use ($companyId) {
             if ($companyId) {
@@ -398,7 +409,8 @@ class SalesOrderApiController extends ApiController
                 $adjustment,
                 $computed,
                 $status,
-                &$storedPaths
+                &$storedPaths,
+                $attachmentDocument
             ) {
                 $soNumber = ($pref->is_auto_generate && ($manualNumber === '' || $manualNumber === $pref->formatNumber()))
                     ? AccountsSalesOrderNumberPreference::generateAndIncrement($companyId, Carbon::parse($orderDate))
@@ -439,7 +451,11 @@ class SalesOrderApiController extends ApiController
                     $storedPaths = $this->storeAttachments($salesOrder, $request->file('attachments'), $user?->id);
                 }
 
-                return $salesOrder->load(['customer', 'salesperson', 'items', 'attachments']);
+                if ($attachmentDocument) {
+                    $this->syncAttachmentDocument($salesOrder, $attachmentDocument->id, $user?->id);
+                }
+
+                return $salesOrder->load(['customer', 'salesperson', 'items', 'attachments', 'documents']);
             });
 
             return $this->success($salesOrder, 'Sales order created successfully', 201);
@@ -463,6 +479,7 @@ class SalesOrderApiController extends ApiController
             'salesperson',
             'items.item',
             'attachments',
+            'documents',
             'creator',
             'updater',
         ])
@@ -492,6 +509,12 @@ class SalesOrderApiController extends ApiController
         }
 
         $this->validateSalesOrderRequest($request, $companyId, $salesOrder->id);
+
+        $hasDocumentParam = $request->exists('attachment_document_id');
+        $attachmentDocumentId = $hasDocumentParam ? ($request->input('attachment_document_id') ? (int) $request->input('attachment_document_id') : null) : null;
+        if ($attachmentDocumentId !== null && !$this->resolveAccessibleDocument($attachmentDocumentId, $user)) {
+            return $this->error('Selected document was not found or is not accessible.', 422);
+        }
 
         $customerId = $request->input('customer_id') ?? $request->input('customerId') ?? $salesOrder->customer_id;
         $customer = AccountsCustomer::withTrashed()
@@ -592,7 +615,9 @@ class SalesOrderApiController extends ApiController
                 $deletedAttachmentIds,
                 $incomingFiles,
                 &$storedPaths,
-                &$pathsToDeleteAfterCommit
+                &$pathsToDeleteAfterCommit,
+                $hasDocumentParam,
+                $attachmentDocumentId
             ) {
                 $salesOrder->update([
                     'customer_id'          => $customer->id,
@@ -645,7 +670,11 @@ class SalesOrderApiController extends ApiController
                     $storedPaths = $this->storeAttachments($salesOrder, $incomingFiles, $user?->id);
                 }
 
-                return $salesOrder->fresh(['customer', 'salesperson', 'items', 'attachments']);
+                if ($hasDocumentParam) {
+                    $this->syncAttachmentDocument($salesOrder, $attachmentDocumentId, $user?->id, true);
+                }
+
+                return $salesOrder->fresh(['customer', 'salesperson', 'items', 'attachments', 'documents']);
             });
 
             foreach ($pathsToDeleteAfterCommit as $oldPath) {
@@ -775,17 +804,21 @@ class SalesOrderApiController extends ApiController
         }
 
         $attachment = AccountsSalesOrderAttachment::where('sales_order_id', $salesOrder->id)->find($attachmentId);
-        if (!$attachment) {
-            return $this->error('Attachment not found for this sales order', 404);
+        if ($attachment) {
+            if ($attachment->file_path && Storage::disk('public')->exists($attachment->file_path)) {
+                Storage::disk('public')->delete($attachment->file_path);
+            }
+
+            $attachment->delete();
+
+            return $this->success(null, 'Attachment deleted successfully');
         }
 
-        if ($attachment->file_path && Storage::disk('public')->exists($attachment->file_path)) {
-            Storage::disk('public')->delete($attachment->file_path);
+        if ($this->unlinkDocumentAttachment($salesOrder, $attachmentId)) {
+            return $this->success(null, 'Attachment unlinked successfully');
         }
 
-        $attachment->delete();
-
-        return $this->success(null, 'Attachment deleted successfully');
+        return $this->error('Attachment not found for this sales order', 404);
     }
 
     /**
@@ -941,6 +974,8 @@ class SalesOrderApiController extends ApiController
         $query = AccountsSalesOrder::with([
             'customer:id,display_name,company_name,email',
             'salesperson:id,first_name,last_name',
+            'attachments',
+            'documents',
         ])
             ->withCount('attachments')
             ->forCompany($companyId);
@@ -1097,11 +1132,13 @@ class SalesOrderApiController extends ApiController
             'attachments.*'            => 'file|max:' . AccountsSalesOrderAttachment::MAX_FILE_SIZE_KB . '|mimes:pdf,jpg,jpeg,png,webp,doc,docx,xls,xlsx,csv,txt',
             'deleted_attachment_ids'   => 'nullable|array',
             'deleted_attachment_ids.*' => 'integer',
+            'attachment_document_id'   => 'nullable|integer|exists:accounts_documents,id',
         ]);
     }
 
     private function decodeMultipartJsonFields(Request $request): void
     {
+        $this->normalizeDocumentAttachmentInput($request);
         if (is_string($request->input('items'))) {
             $decoded = json_decode($request->input('items'), true);
             if (is_array($decoded)) {
