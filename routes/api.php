@@ -13,6 +13,10 @@ use App\Http\Controllers\Api\Admin\TaskApiController;
 use App\Http\Controllers\Api\Admin\HolidayApiController;
 use App\Http\Controllers\Api\Admin\DashboardApiController;
 use App\Http\Controllers\Api\Admin\PartyApiController;
+use App\Http\Controllers\Api\Admin\Accounts\ChartOfAccountApiController;
+use App\Http\Controllers\Api\Admin\Accounts\BudgetApiController;
+use App\Http\Controllers\Api\Admin\Accounts\BulkUpdateApiController;
+use App\Http\Controllers\Api\Admin\Accounts\TransactionLockingApiController;
 use App\Http\Controllers\Api\Admin\Accounts\BankAccountApiController;
 use App\Http\Controllers\Api\Admin\Accounts\BillApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ContactPersonApiController;
@@ -23,6 +27,7 @@ use App\Http\Controllers\Api\Admin\Accounts\DocumentApiController as AccountsDoc
 use App\Http\Controllers\Api\Admin\Accounts\DocumentFolderApiController as AccountsDocumentFolderApiController;
 use App\Http\Controllers\Api\Admin\Accounts\InvoiceApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ItemApiController;
+use App\Http\Controllers\Api\Admin\Accounts\ManualJournalApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ProjectApiController as AccountsProjectApiController;
 use App\Http\Controllers\Api\Admin\Accounts\PurchaseOrderApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringBillApiController;
@@ -873,6 +878,50 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::get('currency-adjustments/form-options', [CurrencyAdjustmentApiController::class, 'formOptions']);
         Route::apiResource('currency-adjustments', CurrencyAdjustmentApiController::class)->only(['index', 'store', 'destroy']);
 
+        // Chart of Accounts
+        Route::get('chart-of-accounts/form-options', [ChartOfAccountApiController::class, 'formOptions']);
+        Route::patch('chart-of-accounts/{chartOfAccount}/status', [ChartOfAccountApiController::class, 'updateStatus']);
+        Route::apiResource('chart-of-accounts', ChartOfAccountApiController::class);
+
+        // Manual Journals
+        Route::get('manual-journals/form-options', [ManualJournalApiController::class, 'formOptions']);
+        Route::get('manual-journals/number-settings', [ManualJournalApiController::class, 'getNumberSettings']);
+        Route::put('manual-journals/number-settings', [ManualJournalApiController::class, 'updateNumberSettings']);
+        Route::post('manual-journals/{manualJournal}/publish', [ManualJournalApiController::class, 'publish']);
+        Route::post('manual-journals/{manualJournal}/unpublish', [ManualJournalApiController::class, 'unpublish']);
+        Route::post('manual-journals/{manualJournal}/duplicate', [ManualJournalApiController::class, 'duplicate']);
+        Route::post('manual-journals/{manualJournal}/reverse', [ManualJournalApiController::class, 'reverse']);
+        Route::get('manual-journals/{manualJournal}/activity-logs', [ManualJournalApiController::class, 'activityLogs']);
+        Route::post('manual-journals/{manualJournal}/attachments', [ManualJournalApiController::class, 'uploadAttachments']);
+        Route::get('manual-journals/{manualJournal}/attachments/{attachment}/download', [ManualJournalApiController::class, 'downloadAttachment']);
+        Route::delete('manual-journals/{manualJournal}/attachments/{attachment}', [ManualJournalApiController::class, 'deleteAttachment']);
+        Route::apiResource('manual-journals', ManualJournalApiController::class);
+
+        // Budgets
+        Route::get('budgets/form-options', [BudgetApiController::class, 'formOptions']);
+        Route::post('budgets/{budget}/autofill', [BudgetApiController::class, 'autofill']);
+        Route::post('budgets/{budget}/clone', [BudgetApiController::class, 'clone']);
+        Route::get('budgets/{budget}/export', [BudgetApiController::class, 'export']);
+        Route::apiResource('budgets', BudgetApiController::class);
+
+         // Bulk Update
+        Route::get('bulk-update/form-options', [BulkUpdateApiController::class, 'formOptions']);
+        Route::post('bulk-update/filter', [BulkUpdateApiController::class, 'filter']);
+        Route::post('bulk-update/execute', [BulkUpdateApiController::class, 'execute']);
+        Route::get('bulk-update/history', [BulkUpdateApiController::class, 'history']);
+        Route::get('bulk-update/history/{bulkUpdateLog}', [BulkUpdateApiController::class, 'showHistory']);
+
+        // Transaction Locking
+        Route::get('transaction-locking', [TransactionLockingApiController::class, 'index']);
+        Route::post('transaction-locking/lock', [TransactionLockingApiController::class, 'lock']);
+        Route::put('transaction-locking/edit', [TransactionLockingApiController::class, 'edit']);
+        Route::post('transaction-locking/unlock', [TransactionLockingApiController::class, 'unlock']);
+        Route::post('transaction-locking/partial-unlock', [TransactionLockingApiController::class, 'partialUnlock']);
+        Route::post('transaction-locking/cancel-partial-unlock', [TransactionLockingApiController::class, 'cancelPartialUnlock']);
+        Route::put('transaction-locking/settings', [TransactionLockingApiController::class, 'updateSettings']);
+        Route::post('transaction-locking/check', [TransactionLockingApiController::class, 'check']);
+        Route::get('transaction-locking/history', [TransactionLockingApiController::class, 'history']);
+
         // Delivery Challans
         Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
         Route::get('delivery-challans/export', [DeliveryChallanApiController::class, 'export']);
@@ -1195,6 +1244,50 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     // Base Currency Adjustments
     Route::get('currency-adjustments/form-options', [CurrencyAdjustmentApiController::class, 'formOptions']);
     Route::apiResource('currency-adjustments', CurrencyAdjustmentApiController::class)->only(['index', 'store', 'destroy']);
+
+    // Chart of Accounts (/api/accounts/chart-of-accounts)
+    Route::get('chart-of-accounts/form-options', [ChartOfAccountApiController::class, 'formOptions']);
+    Route::patch('chart-of-accounts/{chartOfAccount}/status', [ChartOfAccountApiController::class, 'updateStatus']);
+    Route::apiResource('chart-of-accounts', ChartOfAccountApiController::class);
+
+    // Manual Journals (/api/accounts/manual-journals)
+    Route::get('manual-journals/form-options', [ManualJournalApiController::class, 'formOptions']);
+    Route::get('manual-journals/number-settings', [ManualJournalApiController::class, 'getNumberSettings']);
+    Route::put('manual-journals/number-settings', [ManualJournalApiController::class, 'updateNumberSettings']);
+    Route::post('manual-journals/{manualJournal}/publish', [ManualJournalApiController::class, 'publish']);
+    Route::post('manual-journals/{manualJournal}/unpublish', [ManualJournalApiController::class, 'unpublish']);
+    Route::post('manual-journals/{manualJournal}/duplicate', [ManualJournalApiController::class, 'duplicate']);
+    Route::post('manual-journals/{manualJournal}/reverse', [ManualJournalApiController::class, 'reverse']);
+    Route::get('manual-journals/{manualJournal}/activity-logs', [ManualJournalApiController::class, 'activityLogs']);
+    Route::post('manual-journals/{manualJournal}/attachments', [ManualJournalApiController::class, 'uploadAttachments']);
+    Route::get('manual-journals/{manualJournal}/attachments/{attachment}/download', [ManualJournalApiController::class, 'downloadAttachment']);
+    Route::delete('manual-journals/{manualJournal}/attachments/{attachment}', [ManualJournalApiController::class, 'deleteAttachment']);
+    Route::apiResource('manual-journals', ManualJournalApiController::class);
+
+    // Budgets (/api/accounts/budgets)
+    Route::get('budgets/form-options', [BudgetApiController::class, 'formOptions']);
+    Route::post('budgets/{budget}/autofill', [BudgetApiController::class, 'autofill']);
+    Route::post('budgets/{budget}/clone', [BudgetApiController::class, 'clone']);
+    Route::get('budgets/{budget}/export', [BudgetApiController::class, 'export']);
+    Route::apiResource('budgets', BudgetApiController::class);
+
+    // Bulk Update (/api/accounts/bulk-update)
+    Route::get('bulk-update/form-options', [BulkUpdateApiController::class, 'formOptions']);
+    Route::post('bulk-update/filter', [BulkUpdateApiController::class, 'filter']);
+    Route::post('bulk-update/execute', [BulkUpdateApiController::class, 'execute']);
+    Route::get('bulk-update/history', [BulkUpdateApiController::class, 'history']);
+    Route::get('bulk-update/history/{bulkUpdateLog}', [BulkUpdateApiController::class, 'showHistory']);
+
+    // Transaction Locking (/api/accounts/transaction-locking)
+    Route::get('transaction-locking', [TransactionLockingApiController::class, 'index']);
+    Route::post('transaction-locking/lock', [TransactionLockingApiController::class, 'lock']);
+    Route::put('transaction-locking/edit', [TransactionLockingApiController::class, 'edit']);
+    Route::post('transaction-locking/unlock', [TransactionLockingApiController::class, 'unlock']);
+    Route::post('transaction-locking/partial-unlock', [TransactionLockingApiController::class, 'partialUnlock']);
+    Route::post('transaction-locking/cancel-partial-unlock', [TransactionLockingApiController::class, 'cancelPartialUnlock']);
+    Route::put('transaction-locking/settings', [TransactionLockingApiController::class, 'updateSettings']);
+    Route::post('transaction-locking/check', [TransactionLockingApiController::class, 'check']);
+    Route::get('transaction-locking/history', [TransactionLockingApiController::class, 'history']);
 
     // Delivery Challans (/api/accounts/delivery-challans)
     Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
