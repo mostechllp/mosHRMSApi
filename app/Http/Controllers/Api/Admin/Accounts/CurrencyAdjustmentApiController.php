@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin\Accounts;
 use App\Http\Controllers\Api\ApiController;
 use App\Models\AccountsCurrencyAdjustment;
 use App\Models\AccountsCustomer;
+use App\Models\AccountsTransactionLock;
 use App\Models\AccountsVendor;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -143,6 +144,10 @@ class CurrencyAdjustmentApiController extends ApiController
             $newRate
         );
 
+        if ($lockError = AccountsTransactionLock::lockMessageForDate($user?->company_id, 'accountant', $validated['adjustment_date'])) {
+            return $this->error($lockError, 422);
+        }
+
         $adjustment = AccountsCurrencyAdjustment::create([
             'company_id'      => $user?->company_id,
             'adjustment_date' => $validated['adjustment_date'],
@@ -170,6 +175,10 @@ class CurrencyAdjustmentApiController extends ApiController
         $adjustment = $this->findScopedAdjustment($id);
         if (!$adjustment) {
             return $this->error('Currency adjustment not found', 404);
+        }
+
+        if ($adjustment->adjustment_date && ($lockError = AccountsTransactionLock::lockMessageForDate(auth('api')->user()?->company_id, 'accountant', $adjustment->adjustment_date->toDateString()))) {
+            return $this->error($lockError, 422);
         }
 
         $adjustment->delete();
