@@ -1091,9 +1091,12 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
             Route::apiResource($cnPrefix, CreditNoteApiController::class);
         }
 
-        // Banking -> Add Bank or Credit Card (/api/admin/accounts/banking/accounts & /api/admin/accounts/bank-accounts)
-        Route::post('banking/accounts', [BankAccountApiController::class, 'store']);
-        Route::post('bank-accounts', [BankAccountApiController::class, 'store']);
+        // Banking -> Bank & Credit Card Accounts (/api/admin/accounts/banking/accounts & /api/admin/accounts/bank-accounts)
+        foreach (['banking/accounts', 'bank-accounts'] as $baPrefix) {
+            Route::patch("{$baPrefix}/{account}/status", [BankAccountApiController::class, 'updateStatus']);
+            Route::patch("{$baPrefix}/{account}/primary", [BankAccountApiController::class, 'setPrimary']);
+            Route::apiResource($baPrefix, BankAccountApiController::class);
+        }
 
         // Documents Module (/api/admin/accounts/documents/...)
         Route::get('documents/folders', [AccountsDocumentFolderApiController::class, 'index']);
@@ -1418,9 +1421,12 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
         Route::apiResource($cnPrefix, CreditNoteApiController::class);
         }
 
-    // Banking -> Add Bank or Credit Card (/api/accounts/banking/accounts & /api/accounts/bank-accounts)
-    Route::post('banking/accounts', [BankAccountApiController::class, 'store']);
-    Route::post('bank-accounts', [BankAccountApiController::class, 'store']);
+    // Banking -> Bank & Credit Card Accounts (/api/accounts/banking/accounts & /api/accounts/bank-accounts)
+    foreach (['banking/accounts', 'bank-accounts'] as $baPrefix) {
+        Route::patch("{$baPrefix}/{account}/status", [BankAccountApiController::class, 'updateStatus']);
+        Route::patch("{$baPrefix}/{account}/primary", [BankAccountApiController::class, 'setPrimary']);
+        Route::apiResource($baPrefix, BankAccountApiController::class);
+    }
 
     // Documents Module (/api/accounts/documents/...)
     Route::get('documents/folders', [AccountsDocumentFolderApiController::class, 'index']);
