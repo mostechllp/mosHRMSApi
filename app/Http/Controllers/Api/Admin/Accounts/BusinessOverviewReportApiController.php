@@ -62,13 +62,13 @@ class BusinessOverviewReportApiController extends ApiController
         $companyId = $user?->company_id;
 
         $customers = AccountsCustomer::query()
-            ->when($companyId, fn ($q) => $q->where(fn ($sub) => $sub->where('company_id', $companyId)->orWhereNull('company_id')))
+            ->when($companyId, fn($q) => $q->where(fn($sub) => $sub->where('company_id', $companyId)->orWhereNull('company_id')))
             ->select('id', 'display_name', 'company_name')
             ->orderBy('display_name')
             ->get();
 
         $vendors = AccountsVendor::query()
-            ->when($companyId, fn ($q) => $q->where(fn ($sub) => $sub->where('company_id', $companyId)->orWhereNull('company_id')))
+            ->when($companyId, fn($q) => $q->where(fn($sub) => $sub->where('company_id', $companyId)->orWhereNull('company_id')))
             ->select('id', 'name', 'display_name', 'company_name')
             ->orderBy('name')
             ->get();
@@ -104,8 +104,8 @@ class BusinessOverviewReportApiController extends ApiController
                 ['key' => 'variance', 'label' => 'CHANGE', 'default' => false],
                 ['key' => 'variance_percent', 'label' => 'CHANGE %', 'default' => false],
             ],
-            'customers'     => $customers,
-            'vendors'       => $vendors,
+            'customers' => $customers,
+            'vendors' => $vendors,
             'base_currency' => 'INR',
         ]);
     }
@@ -167,7 +167,7 @@ class BusinessOverviewReportApiController extends ApiController
         $this->authenticateFromToken($request);
 
         $report = $this->buildProfitAndLossReport($request);
-        $headings = array_map(fn ($col) => $col['label'], $report['columns']);
+        $headings = array_map(fn($col) => $col['label'], $report['columns']);
         $rows = [];
 
         foreach ($report['rows'] as $row) {
@@ -229,8 +229,8 @@ class BusinessOverviewReportApiController extends ApiController
 
         $filters = [
             'customer_id' => $request->input('customer_id'),
-            'vendor_id'   => $request->input('vendor_id'),
-            'project'     => $request->input('project'),
+            'vendor_id' => $request->input('vendor_id'),
+            'project' => $request->input('project'),
         ];
 
         $baseCurrency = strtoupper((string) ($request->input('currency') ?: 'INR'));
@@ -285,24 +285,24 @@ class BusinessOverviewReportApiController extends ApiController
                 $pctOfIncome = $totalIncomeBase != 0.0 ? round(($currVal / $totalIncomeBase) * 100, 2) : null;
 
                 $sections[] = [
-                    'key'                  => $key,
-                    'type'                 => 'summary',
-                    'title'                => $def['title'],
-                    'total'                => $currVal,
-                    'previous_total'       => $prevVal,
-                    'variance'             => $variance,
-                    'variance_percent'     => $variancePct,
+                    'key' => $key,
+                    'type' => 'summary',
+                    'title' => $def['title'],
+                    'total' => $currVal,
+                    'previous_total' => $prevVal,
+                    'variance' => $variance,
+                    'variance_percent' => $variancePct,
                     'percentage_of_income' => $pctOfIncome,
                 ];
 
                 $flatRows[] = [
-                    'type'                 => 'summary_row',
-                    'key'                  => $key,
-                    'label'                => $def['title'],
-                    'total'                => $currVal,
-                    'previous_total'       => $prevVal,
-                    'variance'             => $variance,
-                    'variance_percent'     => $variancePct,
+                    'type' => 'summary_row',
+                    'key' => $key,
+                    'label' => $def['title'],
+                    'total' => $currVal,
+                    'previous_total' => $prevVal,
+                    'variance' => $variance,
+                    'variance_percent' => $variancePct,
                     'percentage_of_income' => $pctOfIncome,
                 ];
                 continue;
@@ -327,11 +327,11 @@ class BusinessOverviewReportApiController extends ApiController
                 $pctOfIncome = $totalIncomeBase != 0.0 ? round(($currAmt / $totalIncomeBase) * 100, 2) : null;
 
                 $accountRows[] = [
-                    'account'              => $accName,
-                    'total'                => $currAmt,
-                    'previous_total'       => $prevAmt,
-                    'variance'             => $variance,
-                    'variance_percent'     => $variancePct,
+                    'account' => $accName,
+                    'total' => $currAmt,
+                    'previous_total' => $prevAmt,
+                    'variance' => $variance,
+                    'variance_percent' => $variancePct,
                     'percentage_of_income' => $pctOfIncome,
                 ];
             }
@@ -343,50 +343,50 @@ class BusinessOverviewReportApiController extends ApiController
             $secPctInc = $totalIncomeBase != 0.0 ? round(($secTotal / $totalIncomeBase) * 100, 2) : null;
 
             $sections[] = [
-                'key'                  => $key,
-                'type'                 => 'group',
-                'title'                => $def['title'],
-                'total_label'          => $def['total_label'],
-                'total'                => $secTotal,
-                'previous_total'       => $secPrev,
-                'variance'             => $secVar,
-                'variance_percent'     => $secVarPct,
+                'key' => $key,
+                'type' => 'group',
+                'title' => $def['title'],
+                'total_label' => $def['total_label'],
+                'total' => $secTotal,
+                'previous_total' => $secPrev,
+                'variance' => $secVar,
+                'variance_percent' => $secVarPct,
                 'percentage_of_income' => $secPctInc,
-                'accounts'             => $accountRows,
+                'accounts' => $accountRows,
             ];
 
             $flatRows[] = [
-                'type'                 => 'section_header',
-                'key'                  => $key,
-                'label'                => $def['title'],
-                'total'                => null,
-                'previous_total'       => null,
-                'variance'             => null,
-                'variance_percent'     => null,
+                'type' => 'section_header',
+                'key' => $key,
+                'label' => $def['title'],
+                'total' => null,
+                'previous_total' => null,
+                'variance' => null,
+                'variance_percent' => null,
                 'percentage_of_income' => null,
             ];
 
             foreach ($accountRows as $accRow) {
                 $flatRows[] = [
-                    'type'                 => 'account_row',
-                    'key'                  => $key,
-                    'label'                => $accRow['account'],
-                    'total'                => $accRow['total'],
-                    'previous_total'       => $accRow['previous_total'],
-                    'variance'             => $accRow['variance'],
-                    'variance_percent'     => $accRow['variance_percent'],
+                    'type' => 'account_row',
+                    'key' => $key,
+                    'label' => $accRow['account'],
+                    'total' => $accRow['total'],
+                    'previous_total' => $accRow['previous_total'],
+                    'variance' => $accRow['variance'],
+                    'variance_percent' => $accRow['variance_percent'],
                     'percentage_of_income' => $accRow['percentage_of_income'],
                 ];
             }
 
             $flatRows[] = [
-                'type'                 => 'section_total',
-                'key'                  => $key,
-                'label'                => $def['total_label'],
-                'total'                => $secTotal,
-                'previous_total'       => $secPrev,
-                'variance'             => $secVar,
-                'variance_percent'     => $secVarPct,
+                'type' => 'section_total',
+                'key' => $key,
+                'label' => $def['total_label'],
+                'total' => $secTotal,
+                'previous_total' => $secPrev,
+                'variance' => $secVar,
+                'variance_percent' => $secVarPct,
                 'percentage_of_income' => $secPctInc,
             ];
         }
@@ -394,25 +394,25 @@ class BusinessOverviewReportApiController extends ApiController
         $chart = $this->buildChartSeries($companyId, $startDate, $endDate, $basis, $filters);
 
         return [
-            'report_name'       => 'Profit and Loss',
-            'module'            => 'BUSINESS OVERVIEW',
-            'company_name'      => $companyName,
-            'basis'             => $basis,
-            'date_range'        => $dateRangeKey,
-            'start_date'        => $startDate->format('Y-m-d'),
-            'end_date'          => $endDate->format('Y-m-d'),
-            'display_period'    => 'From ' . $startDate->format('d/m/Y') . ' to ' . $endDate->format('d/m/Y'),
-            'compare_with'      => $compareWith,
+            'report_name' => 'Profit and Loss',
+            'module' => 'BUSINESS OVERVIEW',
+            'company_name' => $companyName,
+            'basis' => $basis,
+            'date_range' => $dateRangeKey,
+            'start_date' => $startDate->format('Y-m-d'),
+            'end_date' => $endDate->format('Y-m-d'),
+            'display_period' => 'From ' . $startDate->format('d/m/Y') . ' to ' . $endDate->format('d/m/Y'),
+            'compare_with' => $compareWith,
             'comparison_period' => $comparisonPeriod,
-            'base_currency'     => $baseCurrency,
-            'currency_symbol'   => $this->getCurrencySymbol($baseCurrency),
-            'columns'           => $columns,
-            'summary'           => $current['totals'],
-            'previous_summary'  => $previous ? $previous['totals'] : null,
-            'sections'          => $sections,
-            'rows'              => $flatRows,
-            'chart'             => $chart,
-            'footer_note'       => "**Amount is displayed in your base currency {$baseCurrency}",
+            'base_currency' => $baseCurrency,
+            'currency_symbol' => $this->getCurrencySymbol($baseCurrency),
+            'columns' => $columns,
+            'summary' => $current['totals'],
+            'previous_summary' => $previous ? $previous['totals'] : null,
+            'sections' => $sections,
+            'rows' => $flatRows,
+            'chart' => $chart,
+            'footer_note' => "**Amount is displayed in your base currency {$baseCurrency}",
         ];
     }
 
@@ -422,11 +422,11 @@ class BusinessOverviewReportApiController extends ApiController
     private function computePeriodBreakdown(?int $companyId, Carbon $startDate, Carbon $endDate, string $basis, array $filters): array
     {
         $buckets = [
-            'operating_income'           => [],
-            'cost_of_goods_sold'         => [],
-            'operating_expense'          => [],
-            'non_operating_income'       => [],
-            'non_operating_expense'      => [],
+            'operating_income' => [],
+            'cost_of_goods_sold' => [],
+            'operating_expense' => [],
+            'non_operating_income' => [],
+            'non_operating_expense' => [],
             'other_comprehensive_income' => [],
         ];
 
@@ -440,8 +440,8 @@ class BusinessOverviewReportApiController extends ApiController
             // 1. Invoices (excluding Draft)
             if (Schema::hasTable('accounts_invoices')) {
                 $invoices = AccountsInvoice::with(['items.item'])
-                    ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
-                    ->when($customerId, fn ($q) => $q->where('customer_id', $customerId))
+                    ->when($companyId, fn($q) => $q->where(fn($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                    ->when($customerId, fn($q) => $q->where('customer_id', $customerId))
                     ->whereRaw('LOWER(status) != ?', ['draft'])
                     ->whereDate('invoice_date', '>=', $startStr)
                     ->whereDate('invoice_date', '<=', $endStr)
@@ -470,8 +470,8 @@ class BusinessOverviewReportApiController extends ApiController
             // 2. Credit Notes (excluding draft, void) reduce Operating Income
             if (!$vendorId && Schema::hasTable('accounts_credit_notes')) {
                 $creditNotes = AccountsCreditNote::with(['items.item'])
-                    ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
-                    ->when($customerId, fn ($q) => $q->where('customer_id', $customerId))
+                    ->when($companyId, fn($q) => $q->where(fn($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                    ->when($customerId, fn($q) => $q->where('customer_id', $customerId))
                     ->whereNotIn(DB::raw('LOWER(status)'), ['draft', 'void'])
                     ->whereDate('credit_note_date', '>=', $startStr)
                     ->whereDate('credit_note_date', '<=', $endStr)
@@ -497,8 +497,8 @@ class BusinessOverviewReportApiController extends ApiController
             // 3. Bills (excluding Draft) -> COGS / Operating Expense / Non-Operating Expense
             if (!$customerId && Schema::hasTable('accounts_bills')) {
                 $bills = AccountsBill::with(['items.item'])
-                    ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
-                    ->when($vendorId, fn ($q) => $q->where('vendor_id', $vendorId))
+                    ->when($companyId, fn($q) => $q->where(fn($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                    ->when($vendorId, fn($q) => $q->where('vendor_id', $vendorId))
                     ->whereRaw('LOWER(status) != ?', ['draft'])
                     ->whereDate('bill_date', '>=', $startStr)
                     ->whereDate('bill_date', '<=', $endStr)
@@ -528,8 +528,8 @@ class BusinessOverviewReportApiController extends ApiController
             // 4. Vendor Credits (excluding Draft) reduce COGS / Expense
             if (!$customerId && Schema::hasTable('accounts_vendor_credits')) {
                 $vendorCredits = AccountsVendorCredit::with(['items.item'])
-                    ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
-                    ->when($vendorId, fn ($q) => $q->where('vendor_id', $vendorId))
+                    ->when($companyId, fn($q) => $q->where(fn($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                    ->when($vendorId, fn($q) => $q->where('vendor_id', $vendorId))
                     ->whereRaw('LOWER(status) != ?', ['draft'])
                     ->whereDate('vendor_credit_date', '>=', $startStr)
                     ->whereDate('vendor_credit_date', '<=', $endStr)
@@ -552,10 +552,10 @@ class BusinessOverviewReportApiController extends ApiController
             // 5. Expenses (excluding Draft)
             if (Schema::hasTable('accounts_expenses')) {
                 $expenses = AccountsExpense::with('items')
-                    ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
-                    ->when($customerId, fn ($q) => $q->where('customer_id', $customerId))
-                    ->when($vendorId, fn ($q) => $q->where('vendor_id', $vendorId))
-                    ->when($project, fn ($q) => $q->where('project', $project))
+                    ->when($companyId, fn($q) => $q->where(fn($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                    ->when($customerId, fn($q) => $q->where('customer_id', $customerId))
+                    ->when($vendorId, fn($q) => $q->where('vendor_id', $vendorId))
+                    ->when($project, fn($q) => $q->where('project', $project))
                     ->whereRaw('LOWER(status) != ?', ['draft'])
                     ->whereDate('expense_date', '>=', $startStr)
                     ->whereDate('expense_date', '<=', $endStr)
@@ -581,8 +581,8 @@ class BusinessOverviewReportApiController extends ApiController
 
             if (!$vendorId && Schema::hasTable('accounts_invoice_payments')) {
                 $invPayments = AccountsInvoicePayment::with('invoice.items.item')
-                    ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
-                    ->when($customerId, fn ($q) => $q->where('customer_id', $customerId))
+                    ->when($companyId, fn($q) => $q->where(fn($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                    ->when($customerId, fn($q) => $q->where('customer_id', $customerId))
                     ->whereDate('payment_date', '>=', $startStr)
                     ->whereDate('payment_date', '<=', $endStr)
                     ->get();
@@ -617,8 +617,8 @@ class BusinessOverviewReportApiController extends ApiController
 
             if (!$vendorId && Schema::hasTable('payment_receipts')) {
                 $receipts = PaymentReceipt::query()
-                    ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
-                    ->when($customerId, fn ($q) => $q->where('customer_id', $customerId))
+                    ->when($companyId, fn($q) => $q->where(fn($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                    ->when($customerId, fn($q) => $q->where('customer_id', $customerId))
                     ->whereRaw('LOWER(status) != ?', ['void'])
                     ->whereDate('payment_date', '>=', $startStr)
                     ->whereDate('payment_date', '<=', $endStr)
@@ -639,8 +639,8 @@ class BusinessOverviewReportApiController extends ApiController
 
             if (!$customerId && Schema::hasTable('accounts_bill_payments')) {
                 $billPayments = AccountsBillPayment::with('bill.items.item')
-                    ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
-                    ->when($vendorId, fn ($q) => $q->where('vendor_id', $vendorId))
+                    ->when($companyId, fn($q) => $q->where(fn($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                    ->when($vendorId, fn($q) => $q->where('vendor_id', $vendorId))
                     ->whereDate('payment_date', '>=', $startStr)
                     ->whereDate('payment_date', '<=', $endStr)
                     ->get();
@@ -670,8 +670,8 @@ class BusinessOverviewReportApiController extends ApiController
 
             if (!$customerId && Schema::hasTable('accounts_payments_made')) {
                 $paymentsMade = AccountsPaymentMade::query()
-                    ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
-                    ->when($vendorId, fn ($q) => $q->where('vendor_id', $vendorId))
+                    ->when($companyId, fn($q) => $q->where(fn($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                    ->when($vendorId, fn($q) => $q->where('vendor_id', $vendorId))
                     ->whereNotIn(DB::raw('LOWER(status)'), ['draft', 'void'])
                     ->whereDate('payment_date', '>=', $startStr)
                     ->whereDate('payment_date', '<=', $endStr)
@@ -690,10 +690,10 @@ class BusinessOverviewReportApiController extends ApiController
 
             if (Schema::hasTable('accounts_expenses')) {
                 $paidExpenses = AccountsExpense::with('items')
-                    ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
-                    ->when($customerId, fn ($q) => $q->where('customer_id', $customerId))
-                    ->when($vendorId, fn ($q) => $q->where('vendor_id', $vendorId))
-                    ->when($project, fn ($q) => $q->where('project', $project))
+                    ->when($companyId, fn($q) => $q->where(fn($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                    ->when($customerId, fn($q) => $q->where('customer_id', $customerId))
+                    ->when($vendorId, fn($q) => $q->where('vendor_id', $vendorId))
+                    ->when($project, fn($q) => $q->where('project', $project))
                     ->whereRaw('LOWER(status) = ?', ['paid'])
                     ->whereDate('expense_date', '>=', $startStr)
                     ->whereDate('expense_date', '<=', $endStr)
@@ -718,8 +718,8 @@ class BusinessOverviewReportApiController extends ApiController
         // Bank charges from Payment Receipts -> Non Operating Expense
         if (!$vendorId && Schema::hasTable('payment_receipts')) {
             $bankCharges = (float) PaymentReceipt::query()
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
-                ->when($customerId, fn ($q) => $q->where('customer_id', $customerId))
+                ->when($companyId, fn($q) => $q->where(fn($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                ->when($customerId, fn($q) => $q->where('customer_id', $customerId))
                 ->whereRaw('LOWER(status) != ?', ['void'])
                 ->whereDate('payment_date', '>=', $startStr)
                 ->whereDate('payment_date', '<=', $endStr)
@@ -733,7 +733,7 @@ class BusinessOverviewReportApiController extends ApiController
         // Currency Adjustments -> Exchange Gain / Loss
         if (!$customerId && !$vendorId && Schema::hasTable('accounts_currency_adjustments')) {
             $adjustments = AccountsCurrencyAdjustment::query()
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                ->when($companyId, fn($q) => $q->where(fn($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
                 ->whereDate('adjustment_date', '>=', $startStr)
                 ->whereDate('adjustment_date', '<=', $endStr)
                 ->get();
@@ -760,15 +760,15 @@ class BusinessOverviewReportApiController extends ApiController
 
         return [
             'buckets' => $buckets,
-            'totals'  => [
-                'operating_income'           => $opIncome,
-                'cost_of_goods_sold'         => $cogs,
-                'gross_profit'               => $grossProfit,
-                'operating_expense'          => $opExpense,
-                'operating_profit'           => $opProfit,
-                'non_operating_income'       => $nonOpIncome,
-                'non_operating_expense'      => $nonOpExpense,
-                'net_profit_loss'            => $netProfitLoss,
+            'totals' => [
+                'operating_income' => $opIncome,
+                'cost_of_goods_sold' => $cogs,
+                'gross_profit' => $grossProfit,
+                'operating_expense' => $opExpense,
+                'operating_profit' => $opProfit,
+                'non_operating_income' => $nonOpIncome,
+                'non_operating_expense' => $nonOpExpense,
+                'net_profit_loss' => $netProfitLoss,
                 'other_comprehensive_income' => $oci,
             ],
         ];
@@ -829,11 +829,11 @@ class BusinessOverviewReportApiController extends ApiController
         }
 
         return [
-            'labels'             => $labels,
-            'operating_income'   => $incomeSeries,
+            'labels' => $labels,
+            'operating_income' => $incomeSeries,
             'cost_of_goods_sold' => $cogsSeries,
-            'operating_expense'  => $expenseSeries,
-            'net_profit_loss'    => $netProfitSeries,
+            'operating_expense' => $expenseSeries,
+            'net_profit_loss' => $netProfitSeries,
         ];
     }
 
@@ -878,16 +878,16 @@ class BusinessOverviewReportApiController extends ApiController
         $now = Carbon::today();
 
         return match ($key) {
-            'today'        => [$now->copy(), $now->copy()],
-            'yesterday'    => [$now->copy()->subDay(), $now->copy()->subDay()],
-            'this_week'    => [$now->copy()->startOfWeek(), $now->copy()->endOfWeek()],
-            'last_week'    => [$now->copy()->subWeek()->startOfWeek(), $now->copy()->subWeek()->endOfWeek()],
-            'last_month'   => [$now->copy()->subMonthNoOverflow()->startOfMonth(), $now->copy()->subMonthNoOverflow()->endOfMonth()],
+            'today' => [$now->copy(), $now->copy()],
+            'yesterday' => [$now->copy()->subDay(), $now->copy()->subDay()],
+            'this_week' => [$now->copy()->startOfWeek(), $now->copy()->endOfWeek()],
+            'last_week' => [$now->copy()->subWeek()->startOfWeek(), $now->copy()->subWeek()->endOfWeek()],
+            'last_month' => [$now->copy()->subMonthNoOverflow()->startOfMonth(), $now->copy()->subMonthNoOverflow()->endOfMonth()],
             'this_quarter' => [$now->copy()->startOfQuarter(), $now->copy()->endOfQuarter()],
             'last_quarter' => [$now->copy()->subQuarterNoOverflow()->startOfQuarter(), $now->copy()->subQuarterNoOverflow()->endOfQuarter()],
-            'this_year'    => [$now->copy()->startOfYear(), $now->copy()->endOfYear()],
-            'last_year'    => [$now->copy()->subYear()->startOfYear(), $now->copy()->subYear()->endOfYear()],
-            default        => $parsedStart && $parsedEnd
+            'this_year' => [$now->copy()->startOfYear(), $now->copy()->endOfYear()],
+            'last_year' => [$now->copy()->subYear()->startOfYear(), $now->copy()->subYear()->endOfYear()],
+            default => $parsedStart && $parsedEnd
                 ? [$parsedStart, $parsedEnd]
                 : [$now->copy()->startOfMonth(), $now->copy()->endOfMonth()],
         };
@@ -915,12 +915,12 @@ class BusinessOverviewReportApiController extends ApiController
     private function resolveColumns($requestedColumns, bool $hasComparison): array
     {
         $available = [
-            'account'              => 'ACCOUNT',
-            'total'                => 'TOTAL',
+            'account' => 'ACCOUNT',
+            'total' => 'TOTAL',
             'percentage_of_income' => '% OF INCOME',
-            'previous_total'       => 'PREVIOUS PERIOD',
-            'variance'             => 'CHANGE',
-            'variance_percent'     => 'CHANGE %',
+            'previous_total' => 'PREVIOUS PERIOD',
+            'variance' => 'CHANGE',
+            'variance_percent' => 'CHANGE %',
         ];
 
         if (is_string($requestedColumns) && trim($requestedColumns) !== '') {
@@ -944,7 +944,7 @@ class BusinessOverviewReportApiController extends ApiController
         }
 
         $selectedKeys = array_values(array_unique($selectedKeys));
-        return array_map(fn ($k) => ['key' => $k, 'label' => $available[$k]], $selectedKeys);
+        return array_map(fn($k) => ['key' => $k, 'label' => $available[$k]], $selectedKeys);
     }
 
     private function getCurrencySymbol(?string $currencyCode): string
