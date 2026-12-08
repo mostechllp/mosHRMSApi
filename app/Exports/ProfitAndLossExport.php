@@ -13,11 +13,13 @@ class ProfitAndLossExport implements FromArray, WithHeadings, WithStyles, Should
 {
     protected array $rows;
     protected array $headings;
+    protected string $sheetTitle;
 
-    public function __construct(array $rows, array $headings = ['Account', 'Total'])
+    public function __construct(array $rows, array $headings = ['Account', 'Total'], string $sheetTitle = 'Profit and Loss')
     {
         $this->rows = $rows;
         $this->headings = $headings;
+        $this->sheetTitle = substr($sheetTitle, 0, 31);
     }
 
     public function array(): array
@@ -48,6 +50,6 @@ class ProfitAndLossExport implements FromArray, WithHeadings, WithStyles, Should
 
     public function title(): string
     {
-        return 'Profit and Loss';
+        return $this->sheetTitle;
     }
 }

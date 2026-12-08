@@ -17,6 +17,9 @@ use App\Models\AccountsVendor;
 use App\Models\AccountsVendorCredit;
 use App\Models\Company;
 use App\Models\PaymentReceipt;
+use App\Services\Accounts\Reports\BalanceSheetReportService;
+use App\Services\Accounts\Reports\CashFlowReportService;
+use App\Services\Accounts\Reports\ProfitAndLossScheduleIiiService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -981,5 +984,528 @@ class BusinessOverviewReportApiController extends ApiController
         if (!auth('api')->check()) {
             abort(403, 'Forbidden - Access denied. Please provide a valid token.');
         }
+    }
+
+    // ── Profit and Loss (Schedule III) [r2] ────────────────────────────────────
+
+    public function profitAndLossScheduleIiiOptions(Request $request): JsonResponse
+    {
+        return $this->profitAndLossOptions($request);
+    }
+
+    public function profitAndLossScheduleIii(Request $request): JsonResponse
+    {
+        return $this->success($this->buildProfitAndLossScheduleIiiReport($request));
+    }
+
+    public function exportProfitAndLossScheduleIii(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        if (strtolower((string) $request->input('format', 'pdf')) === 'pdf') {
+            return $this->exportProfitAndLossScheduleIiiPdf($request);
+        }
+        return $this->exportProfitAndLossScheduleIiiExcel($request);
+    }
+
+    public function exportProfitAndLossScheduleIiiPdf(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildProfitAndLossScheduleIiiReport($request);
+        return $this->renderPdfResponse('pdf.profit_and_loss_schedule_iii', $report, 'profit_and_loss_schedule_iii', 'portrait', $request);
+    }
+
+    public function exportProfitAndLossScheduleIiiExcel(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildProfitAndLossScheduleIiiReport($request);
+        $rows = array_map(fn ($r) => [
+            ($r['indent'] ?? false) ? '    ' . $r['label'] : $r['label'],
+            $r['note'] ?? '',
+            $r['current'] !== null ? number_format((float) $r['current'], 2, '.', '') : '',
+            $r['previous'] !== null ? number_format((float) $r['previous'], 2, '.', '') : '',
+        ], $report['rows']);
+
+        return $this->downloadExcelResponse($rows, $report['columns'], 'profit_and_loss_schedule_iii', 'P&L Schedule III', $request);
+    }
+
+    // ── Cash Flow Statement [r4] ───────────────────────────────────────────────
+
+    public function cashFlowStatementOptions(Request $request): JsonResponse
+    {
+        return $this->profitAndLossOptions($request);
+    }
+
+    public function cashFlowStatement(Request $request): JsonResponse
+    {
+        return $this->success($this->buildCashFlowStatementReport($request));
+    }
+
+    public function exportCashFlowStatement(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        if (strtolower((string) $request->input('format', 'pdf')) === 'pdf') {
+            return $this->exportCashFlowStatementPdf($request);
+        }
+        return $this->exportCashFlowStatementExcel($request);
+    }
+
+    public function exportCashFlowStatementPdf(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildCashFlowStatementReport($request);
+        return $this->renderPdfResponse('pdf.cash_flow_statement', $report, 'cash_flow_statement', 'portrait', $request);
+    }
+
+    public function exportCashFlowStatementExcel(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildCashFlowStatementReport($request);
+        $rows = array_map(fn ($r) => [
+            str_repeat('    ', (int) ($r['indent'] ?? 0)) . $r['label'],
+            $r['amount'] !== null ? number_format((float) $r['amount'], 2, '.', '') : '',
+        ], $report['flatRows']);
+
+        return $this->downloadExcelResponse($rows, ['ACCOUNT', 'TOTAL'], 'cash_flow_statement', 'Cash Flow Statement', $request);
+    }
+
+    // ── Balance Sheet [r5] ─────────────────────────────────────────────────────
+
+    public function balanceSheetOptions(Request $request): JsonResponse
+    {
+        return $this->profitAndLossOptions($request);
+    }
+
+    public function balanceSheet(Request $request): JsonResponse
+    {
+        return $this->success($this->buildBalanceSheetReport($request));
+    }
+
+    public function exportBalanceSheet(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        if (strtolower((string) $request->input('format', 'pdf')) === 'pdf') {
+            return $this->exportBalanceSheetPdf($request);
+        }
+        return $this->exportBalanceSheetExcel($request);
+    }
+
+    public function exportBalanceSheetPdf(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildBalanceSheetReport($request);
+        return $this->renderPdfResponse('pdf.balance_sheet', $report, 'balance_sheet', 'portrait', $request);
+    }
+
+    public function exportBalanceSheetExcel(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildBalanceSheetReport($request);
+        $rows = array_map(fn ($r) => [
+            str_repeat('    ', (int) ($r['indent'] ?? 0)) . $r['label'],
+            $r['amount'] !== null ? number_format((float) $r['amount'], 2, '.', '') : '',
+        ], $report['flatRows']);
+
+        return $this->downloadExcelResponse($rows, ['ACCOUNT', 'TOTAL'], 'balance_sheet', 'Balance Sheet', $request);
+    }
+
+    // ── Horizontal Balance Sheet [r6] ──────────────────────────────────────────
+
+    public function horizontalBalanceSheetOptions(Request $request): JsonResponse
+    {
+        return $this->profitAndLossOptions($request);
+    }
+
+    public function horizontalBalanceSheet(Request $request): JsonResponse
+    {
+        return $this->success($this->buildHorizontalBalanceSheetReport($request));
+    }
+
+    public function exportHorizontalBalanceSheet(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        if (strtolower((string) $request->input('format', 'pdf')) === 'pdf') {
+            return $this->exportHorizontalBalanceSheetPdf($request);
+        }
+        return $this->exportHorizontalBalanceSheetExcel($request);
+    }
+
+    public function exportHorizontalBalanceSheetPdf(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildHorizontalBalanceSheetReport($request);
+        return $this->renderPdfResponse('pdf.horizontal_balance_sheet', $report, 'horizontal_balance_sheet', 'landscape', $request);
+    }
+
+    public function exportHorizontalBalanceSheetExcel(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildHorizontalBalanceSheetReport($request);
+        $max = max(count($report['leftRows']), count($report['rightRows']));
+        $rows = [];
+        for ($i = 0; $i < $max; $i++) {
+            $l = $report['leftRows'][$i] ?? null;
+            $r = $report['rightRows'][$i] ?? null;
+            $rows[] = [
+                $l['label'] ?? '',
+                isset($l['amount']) && $l['amount'] !== null ? number_format((float) $l['amount'], 2, '.', '') : '',
+                $r['label'] ?? '',
+                isset($r['amount']) && $r['amount'] !== null ? number_format((float) $r['amount'], 2, '.', '') : '',
+            ];
+        }
+
+        return $this->downloadExcelResponse(
+            $rows,
+            ['LIABILITIES & EQUITIES', 'AMOUNT', 'ASSETS', 'AMOUNT'],
+            'horizontal_balance_sheet',
+            'Horizontal Balance Sheet',
+            $request
+        );
+    }
+
+    // ── Balance Sheet (Schedule III) [r7] ──────────────────────────────────────
+
+    public function balanceSheetScheduleIiiOptions(Request $request): JsonResponse
+    {
+        return $this->profitAndLossOptions($request);
+    }
+
+    public function balanceSheetScheduleIii(Request $request): JsonResponse
+    {
+        return $this->success($this->buildBalanceSheetScheduleIiiReport($request));
+    }
+
+    public function exportBalanceSheetScheduleIii(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        if (strtolower((string) $request->input('format', 'pdf')) === 'pdf') {
+            return $this->exportBalanceSheetScheduleIiiPdf($request);
+        }
+        return $this->exportBalanceSheetScheduleIiiExcel($request);
+    }
+
+    public function exportBalanceSheetScheduleIiiPdf(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildBalanceSheetScheduleIiiReport($request);
+        return $this->renderPdfResponse('pdf.balance_sheet_schedule_iii', $report, 'balance_sheet_schedule_iii', 'portrait', $request);
+    }
+
+    public function exportBalanceSheetScheduleIiiExcel(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildBalanceSheetScheduleIiiReport($request);
+        $rows = array_map(fn ($r) => [
+            str_repeat('    ', (int) ($r['indent'] ?? 0)) . $r['label'],
+            $r['note'] ?? '',
+            $r['current'] !== null ? number_format((float) $r['current'], 2, '.', '') : '',
+            $r['previous'] !== null ? number_format((float) $r['previous'], 2, '.', '') : '',
+        ], $report['rows']);
+
+        return $this->downloadExcelResponse($rows, $report['columns'], 'balance_sheet_schedule_iii', 'BS Schedule III', $request);
+    }
+
+    // ── Cash Flow Forecasting [r9] ─────────────────────────────────────────────
+
+    public function cashFlowForecastingOptions(Request $request): JsonResponse
+    {
+        return $this->success([
+            'forecast_periods' => [
+                ['value' => 'next_3_months', 'label' => 'Next 3 months'],
+                ['value' => 'next_6_months', 'label' => 'Next 6 months'],
+                ['value' => 'next_12_months', 'label' => 'Next 12 months'],
+                ['value' => 'custom', 'label' => 'Custom'],
+            ],
+            'intervals' => [
+                ['value' => 'monthly', 'label' => 'Monthly'],
+                ['value' => 'weekly', 'label' => 'Weekly'],
+            ],
+            'base_currency' => 'INR',
+        ]);
+    }
+
+    public function cashFlowForecasting(Request $request): JsonResponse
+    {
+        return $this->success($this->buildCashFlowForecastingReport($request));
+    }
+
+    public function exportCashFlowForecasting(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        if (strtolower((string) $request->input('format', 'pdf')) === 'pdf') {
+            return $this->exportCashFlowForecastingPdf($request);
+        }
+        return $this->exportCashFlowForecastingExcel($request);
+    }
+
+    public function exportCashFlowForecastingPdf(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildCashFlowForecastingReport($request);
+        return $this->renderPdfResponse('pdf.cash_flow_forecasting', $report, 'cash_flow_forecasting', 'landscape', $request);
+    }
+
+    public function exportCashFlowForecastingExcel(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildCashFlowForecastingReport($request);
+        $headings = array_merge([$report['accountHeader'] ?? 'ACCOUNT'], $report['periods']);
+        $rows = array_map(function ($r) use ($report) {
+            $line = [$r['label']];
+            $vals = $r['values'] ?? array_fill(0, count($report['periods']), null);
+            foreach ($vals as $v) {
+                $line[] = $v !== null ? number_format((float) $v, 2, '.', '') : '';
+            }
+            return $line;
+        }, $report['rows']);
+
+        return $this->downloadExcelResponse($rows, $headings, 'cash_flow_forecasting', 'Cash Flow Forecast', $request);
+    }
+
+    // ── Shared Report Context & Builders ───────────────────────────────────────
+
+    private function resolveReportContext(Request $request): array
+    {
+        $user = auth('api')->user();
+        $companyId = $user?->company_id;
+        $companyName = $companyId ? (Company::find($companyId)?->company_name ?? config('app.name', 'Company')) : config('app.name', 'Company');
+
+        $dateRangeKey = strtolower((string) $request->input('date_range', 'this_month'));
+        [$startDate, $endDate] = $this->resolveDateRange(
+            $dateRangeKey,
+            $request->input('start_date') ?? $request->input('date_from'),
+            $request->input('end_date') ?? $request->input('date_to') ?? $request->input('as_of_date')
+        );
+
+        $basisInput = strtolower((string) ($request->input('report_basis') ?? $request->input('basis', 'accrual')));
+        $basis = $basisInput === 'cash' ? 'Cash' : 'Accrual';
+        $compareWith = strtolower((string) $request->input('compare_with', 'none'));
+        $showZeroRows = filter_var($request->input('show_zero_rows', $request->input('include_zero_balance', false)), FILTER_VALIDATE_BOOLEAN);
+        $baseCurrency = strtoupper((string) ($request->input('currency') ?: 'INR'));
+        $currencySymbol = $this->getCurrencySymbol($baseCurrency);
+
+        return compact(
+            'companyId',
+            'companyName',
+            'dateRangeKey',
+            'startDate',
+            'endDate',
+            'basis',
+            'compareWith',
+            'showZeroRows',
+            'baseCurrency',
+            'currencySymbol'
+        );
+    }
+
+    private function resolveComparisonDates(Carbon $startDate, Carbon $endDate, string $compareWith): array
+    {
+        if ($compareWith === 'previous_period') {
+            $daysDiff = $startDate->diffInDays($endDate) + 1;
+            $prevEnd = $startDate->copy()->subDay();
+            $prevStart = $prevEnd->copy()->subDays($daysDiff - 1);
+            return [$prevStart, $prevEnd];
+        }
+        if ($compareWith === 'previous_year') {
+            return [$startDate->copy()->subYear(), $endDate->copy()->subYear()];
+        }
+        return [null, null];
+    }
+
+    private function buildProfitAndLossScheduleIiiReport(Request $request): array
+    {
+        $ctx = $this->resolveReportContext($request);
+        $filters = [
+            'customer_id' => $request->input('customer_id'),
+            'vendor_id'   => $request->input('vendor_id'),
+            'project'     => $request->input('project'),
+        ];
+
+        $current = $this->computePeriodBreakdown($ctx['companyId'], $ctx['startDate'], $ctx['endDate'], $ctx['basis'], $filters);
+
+        $compareWith = $ctx['compareWith'] === 'none' ? 'previous_period' : $ctx['compareWith'];
+        [$prevStart, $prevEnd] = $this->resolveComparisonDates($ctx['startDate'], $ctx['endDate'], $compareWith);
+        $previous = ($prevStart && $prevEnd)
+            ? $this->computePeriodBreakdown($ctx['companyId'], $prevStart, $prevEnd, $ctx['basis'], $filters)
+            : null;
+
+        $chart = $this->buildChartSeries($ctx['companyId'], $ctx['startDate'], $ctx['endDate'], $ctx['basis'], $filters);
+
+        return app(ProfitAndLossScheduleIiiService::class)->build(
+            $current,
+            $previous,
+            $ctx['startDate'],
+            $ctx['endDate'],
+            $prevStart,
+            $prevEnd,
+            $ctx['companyName'],
+            $ctx['baseCurrency'],
+            $ctx['currencySymbol'],
+            $ctx['basis'],
+            $ctx['dateRangeKey'],
+            $compareWith,
+            $chart
+        );
+    }
+
+    private function computeSnapshotWithEarnings(?int $companyId, Carbon $asOfDate, string $basis): array
+    {
+        $fyStart = $asOfDate->copy()->startOfYear();
+        $pnl = $this->computePeriodBreakdown($companyId, $fyStart, $asOfDate, $basis, []);
+        $earnings = (float) ($pnl['totals']['net_profit_loss'] ?? 0.0);
+
+        return app(BalanceSheetReportService::class)->computeSnapshot($companyId, $asOfDate, $basis, $earnings);
+    }
+
+    private function buildBalanceSheetReport(Request $request): array
+    {
+        $ctx = $this->resolveReportContext($request);
+        $asOfDate = $this->parseDate($request->input('as_of_date')) ?? $ctx['endDate'];
+        $snapshot = $this->computeSnapshotWithEarnings($ctx['companyId'], $asOfDate, $ctx['basis']);
+
+        return app(BalanceSheetReportService::class)->buildBalanceSheet(
+            $snapshot,
+            $asOfDate,
+            $ctx['companyName'],
+            $ctx['baseCurrency'],
+            $ctx['currencySymbol'],
+            $ctx['basis'],
+            $ctx['dateRangeKey'],
+            $ctx['showZeroRows']
+        );
+    }
+
+    private function buildHorizontalBalanceSheetReport(Request $request): array
+    {
+        $ctx = $this->resolveReportContext($request);
+        $asOfDate = $this->parseDate($request->input('as_of_date')) ?? $ctx['endDate'];
+        $snapshot = $this->computeSnapshotWithEarnings($ctx['companyId'], $asOfDate, $ctx['basis']);
+
+        return app(BalanceSheetReportService::class)->buildHorizontalBalanceSheet(
+            $snapshot,
+            $asOfDate,
+            $ctx['companyName'],
+            $ctx['baseCurrency'],
+            $ctx['currencySymbol'],
+            $ctx['basis'],
+            $ctx['dateRangeKey'],
+            $ctx['showZeroRows']
+        );
+    }
+
+    private function buildBalanceSheetScheduleIiiReport(Request $request): array
+    {
+        $ctx = $this->resolveReportContext($request);
+        $asOfDate = $this->parseDate($request->input('as_of_date')) ?? $ctx['endDate'];
+        $compareWith = $ctx['compareWith'] === 'none' ? 'previous_year' : $ctx['compareWith'];
+
+        $prevAsOfDate = $compareWith === 'previous_period'
+            ? $asOfDate->copy()->subMonthNoOverflow()->endOfMonth()
+            : $asOfDate->copy()->subYear();
+
+        $currentSnapshot = $this->computeSnapshotWithEarnings($ctx['companyId'], $asOfDate, $ctx['basis']);
+        $previousSnapshot = $this->computeSnapshotWithEarnings($ctx['companyId'], $prevAsOfDate, $ctx['basis']);
+
+        return app(BalanceSheetReportService::class)->buildBalanceSheetScheduleIii(
+            $currentSnapshot,
+            $previousSnapshot,
+            $asOfDate,
+            $prevAsOfDate,
+            $ctx['companyName'],
+            $ctx['baseCurrency'],
+            $ctx['currencySymbol'],
+            $ctx['basis'],
+            $ctx['dateRangeKey'],
+            $compareWith
+        );
+    }
+
+    private function buildCashFlowStatementReport(Request $request): array
+    {
+        $ctx = $this->resolveReportContext($request);
+        $pnl = $this->computePeriodBreakdown($ctx['companyId'], $ctx['startDate'], $ctx['endDate'], $ctx['basis'], []);
+        $openingSnapshot = $this->computeSnapshotWithEarnings($ctx['companyId'], $ctx['startDate']->copy()->subDay(), $ctx['basis']);
+        $closingSnapshot = $this->computeSnapshotWithEarnings($ctx['companyId'], $ctx['endDate'], $ctx['basis']);
+
+        return app(CashFlowReportService::class)->buildCashFlowStatement(
+            $pnl,
+            $openingSnapshot,
+            $closingSnapshot,
+            $ctx['startDate'],
+            $ctx['endDate'],
+            $ctx['companyName'],
+            $ctx['baseCurrency'],
+            $ctx['currencySymbol'],
+            $ctx['basis'],
+            $ctx['dateRangeKey']
+        );
+    }
+
+    private function buildCashFlowForecastingReport(Request $request): array
+    {
+        $ctx = $this->resolveReportContext($request);
+        $forecastPeriodKey = strtolower((string) $request->input('forecast_period', 'next_3_months'));
+        $interval = strtolower((string) $request->input('interval', 'monthly')) === 'weekly' ? 'weekly' : 'monthly';
+
+        $today = Carbon::today();
+        $parsedStart = $this->parseDate($request->input('start_date'));
+        $parsedEnd = $this->parseDate($request->input('end_date'));
+
+        if ($forecastPeriodKey === 'custom' && $parsedStart && $parsedEnd) {
+            $startDate = $parsedStart;
+            $endDate = $parsedEnd;
+        } else {
+            $startDate = $today->copy()->startOfMonth();
+            $months = match ($forecastPeriodKey) {
+                'next_6_months'  => 6,
+                'next_12_months' => 12,
+                default          => 3,
+            };
+            $endDate = $startDate->copy()->addMonthsNoOverflow($months)->subDay();
+        }
+
+        $openingSnapshot = $this->computeSnapshotWithEarnings($ctx['companyId'], $startDate->copy()->subDay(), 'Accrual');
+        $beginningCash = (float) ($openingSnapshot['totals']['cash_and_equivalents'] ?? 0.0);
+
+        return app(CashFlowReportService::class)->buildCashFlowForecasting(
+            $ctx['companyId'],
+            $beginningCash,
+            $startDate,
+            $endDate,
+            $interval,
+            $forecastPeriodKey,
+            $ctx['companyName'],
+            $ctx['baseCurrency'],
+            $ctx['currencySymbol']
+        );
+    }
+
+    private function renderPdfResponse(string $view, array $report, string $filenamePrefix, string $orientation, Request $request)
+    {
+        if (!app()->runningUnitTests()) {
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+        }
+
+        $filename = $filenamePrefix . '_' . now()->format('YmdHis') . '.pdf';
+        $pdf = Pdf::loadView($view, ['report' => $report])->setPaper('a4', $orientation);
+
+        if ($request->boolean('preview')) {
+            return $pdf->stream($filename);
+        }
+
+        return $pdf->download($filename);
+    }
+
+    private function downloadExcelResponse(array $rows, array $headings, string $filenamePrefix, string $sheetTitle, Request $request)
+    {
+        $filename = $filenamePrefix . '_' . now()->format('YmdHis');
+        $format = strtolower((string) $request->input('format', 'xlsx'));
+
+        if ($format === 'csv') {
+            return Excel::download(new ProfitAndLossExport($rows, $headings, $sheetTitle), $filename . '.csv', \Maatwebsite\Excel\Excel::CSV);
+        }
+
+        return Excel::download(new ProfitAndLossExport($rows, $headings, $sheetTitle), $filename . '.xlsx', \Maatwebsite\Excel\Excel::XLSX);
     }
 }
