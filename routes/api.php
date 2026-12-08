@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\Admin\Accounts\PurchaseOrderApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringBillApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringExpenseApiController;
 use App\Http\Controllers\Api\Admin\Accounts\AccountantReportApiController;
+use App\Http\Controllers\Api\Admin\Accounts\AccountsDashboardApiController;
 use App\Http\Controllers\Api\Admin\Accounts\BusinessOverviewReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\TimesheetApiController;
 use App\Http\Controllers\Api\Admin\Accounts\VendorApiController;
@@ -1169,6 +1170,10 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::post('documents/{id}/convert', [AccountsDocumentApiController::class, 'convert']);
         Route::post('documents/{id}/add-to-bank', [AccountsDocumentApiController::class, 'addToBank']);
 
+        // Accounts Dashboard (/api/admin/accounts/dashboard)
+        Route::get('dashboard', [AccountsDashboardApiController::class, 'index']);
+        Route::get('dashboard/export', [AccountsDashboardApiController::class, 'export']);
+
         // Business Overview -> Reports (/api/admin/accounts/reports/profit-and-loss)
         foreach (['reports/profit-and-loss', 'business-overview/profit-and-loss'] as $plPrefix) {
             Route::get("{$plPrefix}/form-options", [BusinessOverviewReportApiController::class, 'profitAndLossOptions']);
@@ -1591,6 +1596,10 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::post('documents/{id}/convert', [AccountsDocumentApiController::class, 'convert']);
     Route::post('documents/{id}/add-to-bank', [AccountsDocumentApiController::class, 'addToBank']);
 
+    // Accounts Dashboard (/api/accounts/dashboard)
+    Route::get('dashboard', [AccountsDashboardApiController::class, 'index']);
+    Route::get('dashboard/export', [AccountsDashboardApiController::class, 'export']);
+
     // Business Overview -> Reports (/api/accounts/reports/profit-and-loss)
     foreach (['reports/profit-and-loss', 'business-overview/profit-and-loss'] as $plPrefix) {
         Route::get("{$plPrefix}/form-options", [BusinessOverviewReportApiController::class, 'profitAndLossOptions']);
@@ -1843,6 +1852,10 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
     Route::patch('accounts/purchases/recurring-expenses/{recurring_expense}/status', [RecurringExpenseApiController::class, 'updateStatus']);
     Route::post('accounts/purchases/recurring-expenses/{recurring_expense}/generate-expense', [RecurringExpenseApiController::class, 'generateExpense']);
     Route::apiResource('accounts/purchases/recurring-expenses', RecurringExpenseApiController::class);
+
+    // Accounts -> Dashboard (/api/employee/accounts/dashboard)
+    Route::get('accounts/dashboard', [AccountsDashboardApiController::class, 'index']);
+    Route::get('accounts/dashboard/export', [AccountsDashboardApiController::class, 'export']);
 
     // Accounts -> Business Overview -> Profit and Loss (/api/employee/accounts/reports/profit-and-loss)
     foreach (['accounts/reports/profit-and-loss', 'accounts/business-overview/profit-and-loss'] as $plPrefix) {
