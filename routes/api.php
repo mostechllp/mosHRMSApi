@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\Admin\Accounts\DocumentFolderApiController as Accou
 use App\Http\Controllers\Api\Admin\Accounts\InvoiceApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ItemApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ManualJournalApiController;
+use App\Http\Controllers\Api\Admin\Accounts\PaymentReceivedReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ProjectApiController as AccountsProjectApiController;
 use App\Http\Controllers\Api\Admin\Accounts\PurchaseOrderApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringBillApiController;
@@ -900,6 +901,60 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::delete('manual-journals/{manualJournal}/attachments/{attachment}', [ManualJournalApiController::class, 'deleteAttachment']);
         Route::apiResource('manual-journals', ManualJournalApiController::class);
 
+        // Budgets
+        Route::get('budgets/form-options', [BudgetApiController::class, 'formOptions']);
+        Route::post('budgets/{budget}/autofill', [BudgetApiController::class, 'autofill']);
+        Route::post('budgets/{budget}/clone', [BudgetApiController::class, 'clone']);
+        Route::get('budgets/{budget}/export', [BudgetApiController::class, 'export']);
+        Route::apiResource('budgets', BudgetApiController::class);
+
+         // Bulk Update
+        Route::get('bulk-update/form-options', [BulkUpdateApiController::class, 'formOptions']);
+        Route::post('bulk-update/filter', [BulkUpdateApiController::class, 'filter']);
+        Route::post('bulk-update/execute', [BulkUpdateApiController::class, 'execute']);
+        Route::get('bulk-update/history', [BulkUpdateApiController::class, 'history']);
+        Route::get('bulk-update/history/{bulkUpdateLog}', [BulkUpdateApiController::class, 'showHistory']);
+
+        // Transaction Locking
+        Route::get('transaction-locking', [TransactionLockingApiController::class, 'index']);
+        Route::post('transaction-locking/lock', [TransactionLockingApiController::class, 'lock']);
+        Route::put('transaction-locking/edit', [TransactionLockingApiController::class, 'edit']);
+        Route::post('transaction-locking/unlock', [TransactionLockingApiController::class, 'unlock']);
+        Route::post('transaction-locking/partial-unlock', [TransactionLockingApiController::class, 'partialUnlock']);
+        Route::post('transaction-locking/cancel-partial-unlock', [TransactionLockingApiController::class, 'cancelPartialUnlock']);
+        Route::put('transaction-locking/settings', [TransactionLockingApiController::class, 'updateSettings']);
+        Route::post('transaction-locking/check', [TransactionLockingApiController::class, 'check']);
+        Route::get('transaction-locking/history', [TransactionLockingApiController::class, 'history']);
+
+        // Reports -> Payments Received
+        Route::get('reports/payments-received/form-options', [PaymentReceivedReportApiController::class, 'formOptions']);
+        Route::get('reports/payments-received/export', [PaymentReceivedReportApiController::class, 'export']);
+        Route::get('reports/payments-received', [PaymentReceivedReportApiController::class, 'index']);
+        Route::get('reports/time-to-get-paid/export', [PaymentReceivedReportApiController::class, 'exportTimeToGetPaid']);
+        Route::get('reports/time-to-get-paid', [PaymentReceivedReportApiController::class, 'timeToGetPaid']);
+        Route::get('reports/credit-note-details/export', [PaymentReceivedReportApiController::class, 'exportCreditNoteDetails']);
+        Route::get('reports/credit-note-details', [PaymentReceivedReportApiController::class, 'creditNoteDetails']);
+        Route::get('reports/refund-history/export', [PaymentReceivedReportApiController::class, 'exportRefundHistory']);
+        Route::get('reports/refund-history', [PaymentReceivedReportApiController::class, 'refundHistory']);
+
+        // Delivery Challans
+        Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
+        Route::get('delivery-challans/export', [DeliveryChallanApiController::class, 'export']);
+        Route::get('delivery-challans/export/excel', [DeliveryChallanApiController::class, 'exportExcel']);
+        Route::get('delivery-challans/export/pdf', [DeliveryChallanApiController::class, 'exportPdf']);
+        Route::post('delivery-challans/import', [DeliveryChallanApiController::class, 'import']);
+        Route::get('delivery-challans/form-options', [DeliveryChallanApiController::class, 'formOptions']);
+        Route::apiResource('delivery-challans', DeliveryChallanApiController::class);
+
+        // Payments Received
+        Route::get('payments-received/customers', [PaymentReceiptApiController::class, 'customers']);
+        Route::get('payments-received/export', [PaymentReceiptApiController::class, 'export']);
+        Route::get('payments-received/export/excel', [PaymentReceiptApiController::class, 'exportExcel']);
+        Route::get('payments-received/export/pdf', [PaymentReceiptApiController::class, 'exportPdf']);
+        Route::post('payments-received/import', [PaymentReceiptApiController::class, 'import']);
+        Route::get('payments-received/form-options', [PaymentReceiptApiController::class, 'formOptions']);
+        Route::apiResource('payments-received', PaymentReceiptApiController::class);
+        Route::apiResource('payment-receipts', PaymentReceiptApiController::class);
         // Sales -> Invoices (/api/admin/accounts/sales/invoices)
         Route::get('sales/invoices/export', [InvoiceApiController::class, 'export']);
         Route::get('sales/invoices/export/excel', [InvoiceApiController::class, 'exportExcel']);
@@ -1300,6 +1355,18 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::put('transaction-locking/settings', [TransactionLockingApiController::class, 'updateSettings']);
     Route::post('transaction-locking/check', [TransactionLockingApiController::class, 'check']);
     Route::get('transaction-locking/history', [TransactionLockingApiController::class, 'history']);
+
+    // Reports -> Payments Received (/api/accounts/reports/payments-received)
+    Route::get('reports/payments-received/form-options', [PaymentReceivedReportApiController::class, 'formOptions']);
+    Route::get('reports/payments-received/export', [PaymentReceivedReportApiController::class, 'export']);
+    Route::get('reports/payments-received', [PaymentReceivedReportApiController::class, 'index']);
+    Route::get('reports/time-to-get-paid/export', [PaymentReceivedReportApiController::class, 'exportTimeToGetPaid']);
+    Route::get('reports/time-to-get-paid', [PaymentReceivedReportApiController::class, 'timeToGetPaid']);
+    Route::get('reports/credit-note-details/export', [PaymentReceivedReportApiController::class, 'exportCreditNoteDetails']);
+    Route::get('reports/credit-note-details', [PaymentReceivedReportApiController::class, 'creditNoteDetails']);
+    Route::get('reports/refund-history/export', [PaymentReceivedReportApiController::class, 'exportRefundHistory']);
+    Route::get('reports/refund-history', [PaymentReceivedReportApiController::class, 'refundHistory']);
+
 
     // Delivery Challans (/api/accounts/delivery-challans)
     Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
