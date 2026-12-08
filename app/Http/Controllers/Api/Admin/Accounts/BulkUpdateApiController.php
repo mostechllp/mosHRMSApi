@@ -19,12 +19,12 @@ class BulkUpdateApiController extends ApiController
 {
     private const TRANSACTION_TYPES = [
         ['key' => 'manual_journal', 'label' => 'Manual Journal'],
-        ['key' => 'invoice',        'label' => 'Invoice'],
-        ['key' => 'credit_note',    'label' => 'Credit Note'],
+        ['key' => 'invoice', 'label' => 'Invoice'],
+        ['key' => 'credit_note', 'label' => 'Credit Note'],
         ['key' => 'purchase_order', 'label' => 'Purchase Order'],
-        ['key' => 'expense',        'label' => 'Expense'],
-        ['key' => 'bill',           'label' => 'Bill'],
-        ['key' => 'vendor_credit',  'label' => 'Vendor Credit'],
+        ['key' => 'expense', 'label' => 'Expense'],
+        ['key' => 'bill', 'label' => 'Bill'],
+        ['key' => 'vendor_credit', 'label' => 'Vendor Credit'],
     ];
 
     /**
@@ -51,13 +51,13 @@ class BulkUpdateApiController extends ApiController
                 $name = $c->display_name
                     ?: ($c->company_name ?: trim(($c->first_name ?? '') . ' ' . ($c->last_name ?? '')));
                 return [
-                    'id'    => $c->id,
-                    'type'  => 'customer',
-                    'name'  => $name,
+                    'id' => $c->id,
+                    'type' => 'customer',
+                    'name' => $name,
                     'label' => $name,
                 ];
             })
-            ->filter(fn ($c) => $c['name'] !== '')
+            ->filter(fn($c) => $c['name'] !== '')
             ->values();
 
         $vendorsQuery = AccountsVendor::query();
@@ -68,29 +68,29 @@ class BulkUpdateApiController extends ApiController
             ->map(function (AccountsVendor $v) {
                 $name = $v->name ?: $v->company_name;
                 return [
-                    'id'    => $v->id,
-                    'type'  => 'vendor',
-                    'name'  => $name,
+                    'id' => $v->id,
+                    'type' => 'vendor',
+                    'name' => $name,
                     'label' => $name,
                 ];
             })
-            ->filter(fn ($v) => $v['name'] !== '')
+            ->filter(fn($v) => $v['name'] !== '')
             ->values();
 
         return $this->success([
-            'accounts' => $accounts->map(fn (AccountsChartOfAccount $a) => [
-                'id'               => $a->id,
-                'name'             => $a->account_name,
-                'account_name'     => $a->account_name,
-                'account_code'     => $a->account_code,
-                'account_type'     => $a->account_type,
+            'accounts' => $accounts->map(fn(AccountsChartOfAccount $a) => [
+                'id' => $a->id,
+                'name' => $a->account_name,
+                'account_name' => $a->account_name,
+                'account_code' => $a->account_code,
+                'account_type' => $a->account_type,
                 'account_category' => $a->account_category,
-                'balance'          => (float) $a->balance,
+                'balance' => (float) $a->balance,
             ])->values(),
             'contacts' => [
                 'customers' => $customers,
-                'vendors'   => $vendors,
-                'all'       => $customers->concat($vendors)->values(),
+                'vendors' => $vendors,
+                'all' => $customers->concat($vendors)->values(),
             ],
             'transaction_types' => self::TRANSACTION_TYPES,
         ]);
@@ -104,24 +104,24 @@ class BulkUpdateApiController extends ApiController
         $companyId = auth('api')->user()?->company_id;
 
         $normalized = [
-            'account_id'        => $request->input('account_id', $request->input('accountId')),
-            'account'           => trim((string) $request->input('account', $request->input('account_name', ''))),
-            'contact'           => trim((string) $request->input('contact', $request->input('contact_name', ''))),
-            'start_date'        => $request->input('start_date', $request->input('startDate')) ?: null,
-            'end_date'          => $request->input('end_date', $request->input('endDate')) ?: null,
-            'min_amount'        => $request->input('min_amount', $request->input('minAmount')),
-            'max_amount'        => $request->input('max_amount', $request->input('maxAmount')),
+            'account_id' => $request->input('account_id', $request->input('accountId')),
+            'account' => trim((string) $request->input('account', $request->input('account_name', ''))),
+            'contact' => trim((string) $request->input('contact', $request->input('contact_name', ''))),
+            'start_date' => $request->input('start_date', $request->input('startDate')) ?: null,
+            'end_date' => $request->input('end_date', $request->input('endDate')) ?: null,
+            'min_amount' => $request->input('min_amount', $request->input('minAmount')),
+            'max_amount' => $request->input('max_amount', $request->input('maxAmount')),
             'transaction_types' => $request->input('transaction_types', []),
         ];
 
         $validated = validator($normalized, [
-            'account_id'        => 'nullable|integer',
-            'account'           => 'nullable|string|max:255',
-            'contact'           => 'nullable|string|max:255',
-            'start_date'        => 'nullable|date',
-            'end_date'          => 'nullable|date|after_or_equal:start_date',
-            'min_amount'        => 'nullable|numeric|min:0',
-            'max_amount'        => 'nullable|numeric|min:0',
+            'account_id' => 'nullable|integer',
+            'account' => 'nullable|string|max:255',
+            'contact' => 'nullable|string|max:255',
+            'start_date' => 'nullable|date',
+            'end_date' => 'nullable|date|after_or_equal:start_date',
+            'min_amount' => 'nullable|numeric|min:0',
+            'max_amount' => 'nullable|numeric|min:0',
             'transaction_types' => 'nullable|array',
         ])->validate();
 
@@ -155,7 +155,7 @@ class BulkUpdateApiController extends ApiController
 
         // Sort newest first
         $sorted = $transactions
-            ->sortByDesc(fn (array $t) => ($t['date'] ?? '') . '_' . str_pad((string) ($t['line_id'] ?? $t['transaction_id']), 10, '0', STR_PAD_LEFT))
+            ->sortByDesc(fn(array $t) => ($t['date'] ?? '') . '_' . str_pad((string) ($t['line_id'] ?? $t['transaction_id']), 10, '0', STR_PAD_LEFT))
             ->values();
 
         // Eligible destination accounts (active accounts excluding source account).
@@ -169,37 +169,37 @@ class BulkUpdateApiController extends ApiController
             ->orderBy('account_type')
             ->orderBy('account_name')
             ->get(['id', 'account_name', 'account_code', 'account_type', 'account_category'])
-            ->map(fn (AccountsChartOfAccount $a) => [
-                'id'               => $a->id,
-                'name'             => $a->account_name,
-                'account_name'     => $a->account_name,
-                'account_code'     => $a->account_code,
-                'account_type'     => $a->account_type,
+            ->map(fn(AccountsChartOfAccount $a) => [
+                'id' => $a->id,
+                'name' => $a->account_name,
+                'account_name' => $a->account_name,
+                'account_code' => $a->account_code,
+                'account_type' => $a->account_type,
                 'account_category' => $a->account_category,
-                'same_category'    => $a->account_category === $sourceAccount->account_category,
+                'same_category' => $a->account_category === $sourceAccount->account_category,
             ])
             ->values();
 
         return $this->success([
             'source_account' => [
-                'id'               => $sourceAccount->id,
-                'name'             => $sourceAccount->account_name,
-                'account_type'     => $sourceAccount->account_type,
+                'id' => $sourceAccount->id,
+                'name' => $sourceAccount->account_name,
+                'account_type' => $sourceAccount->account_type,
                 'account_category' => $sourceAccount->account_category,
-                'balance'          => (float) $sourceAccount->balance,
+                'balance' => (float) $sourceAccount->balance,
             ],
             'applied_filters' => [
                 'account_id' => $sourceAccount->id,
-                'account'    => $sourceAccount->account_name,
-                'contact'    => $validated['contact'],
+                'account' => $sourceAccount->account_name,
+                'contact' => $validated['contact'],
                 'start_date' => $validated['start_date'],
-                'end_date'   => $validated['end_date'],
+                'end_date' => $validated['end_date'],
                 'min_amount' => $validated['min_amount'] !== null && $validated['min_amount'] !== '' ? (float) $validated['min_amount'] : null,
                 'max_amount' => $validated['max_amount'] !== null && $validated['max_amount'] !== '' ? (float) $validated['max_amount'] : null,
             ],
-            'transactions'         => $sorted,
-            'total_count'          => $sorted->count(),
-            'total_amount'         => round((float) $sorted->sum('amount'), 2),
+            'transactions' => $sorted,
+            'total_count' => $sorted->count(),
+            'total_amount' => round((float) $sorted->sum('amount'), 2),
             'destination_accounts' => $destinationAccounts,
         ]);
     }
@@ -213,24 +213,24 @@ class BulkUpdateApiController extends ApiController
         $companyId = $user?->company_id;
 
         $normalized = [
-            'source_account_id'      => $request->input('source_account_id', $request->input('sourceAccountId')),
-            'source_account'         => trim((string) $request->input('source_account', $request->input('sourceAccount', ''))),
+            'source_account_id' => $request->input('source_account_id', $request->input('sourceAccountId')),
+            'source_account' => trim((string) $request->input('source_account', $request->input('sourceAccount', ''))),
             'destination_account_id' => $request->input('destination_account_id', $request->input('destinationAccountId')),
-            'destination_account'    => trim((string) $request->input('destination_account', $request->input('destinationAccount', ''))),
-            'transactions'           => $request->input('transactions', []),
-            'filters'                => $request->input('filters', null),
+            'destination_account' => trim((string) $request->input('destination_account', $request->input('destinationAccount', ''))),
+            'transactions' => $request->input('transactions', []),
+            'filters' => $request->input('filters', null),
         ];
 
         $validated = validator($normalized, [
-            'source_account_id'                 => 'nullable|integer',
-            'source_account'                    => 'nullable|string|max:255',
-            'destination_account_id'            => 'nullable|integer',
-            'destination_account'               => 'nullable|string|max:255',
-            'transactions'                      => 'required|array|min:1',
-            'transactions.*.transaction_type'   => 'required|string|max:40',
-            'transactions.*.transaction_id'     => 'required|integer',
-            'transactions.*.line_id'            => 'nullable|integer',
-            'filters'                           => 'nullable|array',
+            'source_account_id' => 'nullable|integer',
+            'source_account' => 'nullable|string|max:255',
+            'destination_account_id' => 'nullable|integer',
+            'destination_account' => 'nullable|string|max:255',
+            'transactions' => 'required|array|min:1',
+            'transactions.*.transaction_type' => 'required|string|max:40',
+            'transactions.*.transaction_id' => 'required|integer',
+            'transactions.*.line_id' => 'nullable|integer',
+            'filters' => 'nullable|array',
         ])->validate();
 
         $sourceAccount = $this->resolveAccount($validated['source_account_id'], $validated['source_account'], $companyId);
@@ -264,16 +264,16 @@ class BulkUpdateApiController extends ApiController
             $dst = $lockedAccounts->get($destinationAccount->id);
 
             $log = AccountsBulkUpdateLog::create([
-                'company_id'               => $companyId,
-                'source_account_id'        => $src->id,
-                'source_account_name'      => $src->account_name,
-                'destination_account_id'   => $dst->id,
+                'company_id' => $companyId,
+                'source_account_id' => $src->id,
+                'source_account_name' => $src->account_name,
+                'destination_account_id' => $dst->id,
                 'destination_account_name' => $dst->account_name,
-                'filters'                  => $validated['filters'],
-                'affected_count'           => 0,
-                'total_amount'             => 0,
-                'status'                   => 'completed',
-                'performed_by'             => $user?->id,
+                'filters' => $validated['filters'],
+                'affected_count' => 0,
+                'total_amount' => 0,
+                'status' => 'completed',
+                'performed_by' => $user?->id,
             ]);
 
             $updatedCount = 0;
@@ -330,21 +330,21 @@ class BulkUpdateApiController extends ApiController
                     }
 
                     $line->update([
-                        'account_id'   => $dst->id,
+                        'account_id' => $dst->id,
                         'account_name' => $dst->account_name,
                     ]);
 
                     AccountsBulkUpdateLogItem::create([
                         'bulk_update_log_id' => $log->id,
-                        'transaction_type'   => 'manual_journal',
-                        'transaction_id'     => $journal->id,
-                        'line_id'            => $line->id,
+                        'transaction_type' => 'manual_journal',
+                        'transaction_id' => $journal->id,
+                        'line_id' => $line->id,
                         'transaction_number' => $journal->journal_number,
-                        'transaction_date'   => $journal->journal_date?->toDateString(),
-                        'contact_name'       => $line->contact_name,
-                        'amount'             => $lineAmount,
-                        'base_debit'         => $baseDebit,
-                        'base_credit'        => $baseCredit,
+                        'transaction_date' => $journal->journal_date?->toDateString(),
+                        'contact_name' => $line->contact_name,
+                        'amount' => $lineAmount,
+                        'base_debit' => $baseDebit,
+                        'base_credit' => $baseCredit,
                     ]);
 
                     $touchedJournals[$journal->id] = $journal;
@@ -364,29 +364,29 @@ class BulkUpdateApiController extends ApiController
             // Log activity on every modified manual journal.
             foreach ($touchedJournals as $journal) {
                 AccountsManualJournalActivityLog::create([
-                    'journal_id'   => $journal->id,
-                    'action'       => 'updated',
-                    'description'  => "Bulk updated account from '{$src->account_name}' to '{$dst->account_name}'.",
+                    'journal_id' => $journal->id,
+                    'action' => 'updated',
+                    'description' => "Bulk updated account from '{$src->account_name}' to '{$dst->account_name}'.",
                     'performed_by' => $user?->id,
-                    'created_at'   => now(),
+                    'created_at' => now(),
                 ]);
             }
 
             $log->update([
                 'affected_count' => $updatedCount,
-                'total_amount'   => round($totalAmount, 2),
+                'total_amount' => round($totalAmount, 2),
             ]);
 
             return [
-                'log'                 => $log->fresh(['items', 'actor:id,username']),
-                'source_account'      => [
-                    'id'      => $src->id,
-                    'name'    => $src->account_name,
+                'log' => $log->fresh(['items', 'actor:id,username']),
+                'source_account' => [
+                    'id' => $src->id,
+                    'name' => $src->account_name,
                     'balance' => (float) $src->balance,
                 ],
                 'destination_account' => [
-                    'id'      => $dst->id,
-                    'name'    => $dst->account_name,
+                    'id' => $dst->id,
+                    'name' => $dst->account_name,
                     'balance' => (float) $dst->balance,
                 ],
             ];
@@ -398,8 +398,8 @@ class BulkUpdateApiController extends ApiController
 
         return $this->success(
             [
-                'batch'               => $this->formatLog($result['log'], true),
-                'source_account'      => $result['source_account'],
+                'batch' => $this->formatLog($result['log'], true),
+                'source_account' => $result['source_account'],
                 'destination_account' => $result['destination_account'],
             ],
             "Successfully updated {$result['log']->affected_count} transaction(s) from '{$result['source_account']['name']}' to '{$result['destination_account']['name']}'."
@@ -425,15 +425,15 @@ class BulkUpdateApiController extends ApiController
         $perPage = max(1, (int) $request->input('per_page', 20));
         $paginated = $query->paginate($perPage);
 
-        $paginated->getCollection()->transform(fn (AccountsBulkUpdateLog $log) => $this->formatLog($log));
+        $paginated->getCollection()->transform(fn(AccountsBulkUpdateLog $log) => $this->formatLog($log));
 
         return $this->success([
-            'logs'       => $paginated->items(),
+            'logs' => $paginated->items(),
             'pagination' => [
                 'current_page' => $paginated->currentPage(),
-                'last_page'    => $paginated->lastPage(),
-                'per_page'     => $paginated->perPage(),
-                'total'        => $paginated->total(),
+                'last_page' => $paginated->lastPage(),
+                'per_page' => $paginated->perPage(),
+                'total' => $paginated->total(),
             ],
         ]);
     }
@@ -531,24 +531,24 @@ class BulkUpdateApiController extends ApiController
                 $baseAmount = max((float) $row->base_debit, (float) $row->base_credit);
 
                 return [
-                    'key'                    => "manual_journal:{$row->transaction_id}:{$row->line_id}",
-                    'transaction_type'       => 'manual_journal',
+                    'key' => "manual_journal:{$row->transaction_id}:{$row->line_id}",
+                    'transaction_type' => 'manual_journal',
                     'transaction_type_label' => 'Manual Journal',
-                    'transaction_id'         => (int) $row->transaction_id,
-                    'line_id'                => (int) $row->line_id,
-                    'date'                   => is_string($row->journal_date) ? substr($row->journal_date, 0, 10) : (string) $row->journal_date,
-                    'transaction_number'     => $row->journal_number,
-                    'reference_number'       => $row->reference_number ?? '',
-                    'contact_name'           => $row->contact_name ?? '',
-                    'account_id'             => $row->account_id ? (int) $row->account_id : null,
-                    'account_name'           => $row->account_name,
-                    'description'            => $row->description ?? '',
-                    'currency_code'          => $row->currency_code ?? 'INR',
-                    'debit'                  => round($debit, 2),
-                    'credit'                 => round($credit, 2),
-                    'amount'                 => round($amount, 2),
-                    'base_amount'            => round($baseAmount, 2),
-                    'status'                 => $row->status === 'published' ? 'Published' : 'Draft',
+                    'transaction_id' => (int) $row->transaction_id,
+                    'line_id' => (int) $row->line_id,
+                    'date' => is_string($row->journal_date) ? substr($row->journal_date, 0, 10) : (string) $row->journal_date,
+                    'transaction_number' => $row->journal_number,
+                    'reference_number' => $row->reference_number ?? '',
+                    'contact_name' => $row->contact_name ?? '',
+                    'account_id' => $row->account_id ? (int) $row->account_id : null,
+                    'account_name' => $row->account_name,
+                    'description' => $row->description ?? '',
+                    'currency_code' => $row->currency_code ?? 'INR',
+                    'debit' => round($debit, 2),
+                    'credit' => round($credit, 2),
+                    'amount' => round($amount, 2),
+                    'base_amount' => round($baseAmount, 2),
+                    'status' => $row->status === 'published' ? 'Published' : 'Draft',
                 ];
             });
     }
@@ -599,31 +599,31 @@ class BulkUpdateApiController extends ApiController
     private function formatLog(AccountsBulkUpdateLog $log, bool $includeItems = false): array
     {
         $data = [
-            'id'                       => $log->id,
-            'source_account_id'        => $log->source_account_id,
-            'source_account_name'      => $log->source_account_name,
-            'destination_account_id'   => $log->destination_account_id,
+            'id' => $log->id,
+            'source_account_id' => $log->source_account_id,
+            'source_account_name' => $log->source_account_name,
+            'destination_account_id' => $log->destination_account_id,
             'destination_account_name' => $log->destination_account_name,
-            'filters'                  => $log->filters,
-            'affected_count'           => (int) $log->affected_count,
-            'total_amount'             => (float) $log->total_amount,
-            'status'                   => $log->status,
-            'performed_by'             => $log->relationLoaded('actor') ? ($log->actor?->username ?? 'System') : 'System',
-            'created_at'               => $log->created_at?->toISOString(),
+            'filters' => $log->filters,
+            'affected_count' => (int) $log->affected_count,
+            'total_amount' => (float) $log->total_amount,
+            'status' => $log->status,
+            'performed_by' => $log->relationLoaded('actor') ? ($log->actor?->username ?? 'System') : 'System',
+            'created_at' => $log->created_at?->toISOString(),
         ];
 
         if ($includeItems && $log->relationLoaded('items')) {
-            $data['items'] = $log->items->map(fn (AccountsBulkUpdateLogItem $i) => [
-                'id'                 => $i->id,
-                'transaction_type'   => $i->transaction_type,
-                'transaction_id'     => $i->transaction_id,
-                'line_id'            => $i->line_id,
+            $data['items'] = $log->items->map(fn(AccountsBulkUpdateLogItem $i) => [
+                'id' => $i->id,
+                'transaction_type' => $i->transaction_type,
+                'transaction_id' => $i->transaction_id,
+                'line_id' => $i->line_id,
                 'transaction_number' => $i->transaction_number,
-                'transaction_date'   => $i->transaction_date?->toDateString(),
-                'contact_name'       => $i->contact_name,
-                'amount'             => (float) $i->amount,
-                'base_debit'         => (float) $i->base_debit,
-                'base_credit'        => (float) $i->base_credit,
+                'transaction_date' => $i->transaction_date?->toDateString(),
+                'contact_name' => $i->contact_name,
+                'amount' => (float) $i->amount,
+                'base_debit' => (float) $i->base_debit,
+                'base_credit' => (float) $i->base_credit,
             ])->values();
         }
 

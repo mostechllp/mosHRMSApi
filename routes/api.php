@@ -1331,7 +1331,7 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::delete('manual-journals/{manualJournal}/attachments/{attachment}', [ManualJournalApiController::class, 'deleteAttachment']);
     Route::apiResource('manual-journals', ManualJournalApiController::class);
 
-    // Budgets (/api/accounts/budgets)
+    // Budgets (/api/accounts/budgets) - deleted now
     Route::get('budgets/form-options', [BudgetApiController::class, 'formOptions']);
     Route::post('budgets/{budget}/autofill', [BudgetApiController::class, 'autofill']);
     Route::post('budgets/{budget}/clone', [BudgetApiController::class, 'clone']);
@@ -1385,13 +1385,6 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::post('payments-received/import', [PaymentReceiptApiController::class, 'import']);
     Route::get('payments-received/form-options', [PaymentReceiptApiController::class, 'formOptions']);
     Route::apiResource('payments-received', PaymentReceiptApiController::class);
-
-    Route::get('payment-receipts/customers', [PaymentReceiptApiController::class, 'customers']);
-    Route::get('payment-receipts/export', [PaymentReceiptApiController::class, 'export']);
-    Route::get('payment-receipts/export/excel', [PaymentReceiptApiController::class, 'exportExcel']);
-    Route::get('payment-receipts/export/pdf', [PaymentReceiptApiController::class, 'exportPdf']);
-    Route::post('payment-receipts/import', [PaymentReceiptApiController::class, 'import']);
-    Route::get('payment-receipts/form-options', [PaymentReceiptApiController::class, 'formOptions']);
     Route::apiResource('payment-receipts', PaymentReceiptApiController::class);
     // Sales -> Invoices (/api/accounts/sales/invoices)
     Route::get('sales/invoices/export', [InvoiceApiController::class, 'export']);
@@ -1738,23 +1731,6 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
     Route::put('meetings/{meeting}', [MeetingApiController::class, 'update']);
     Route::patch('meetings/{meeting}', [MeetingApiController::class, 'update']);
     Route::delete('meetings/{meeting}', [MeetingApiController::class, 'destroy']);
-
-
-    // Accounts -> Sales -> Invoices (/api/employee/accounts/sales/invoices)
-    Route::get('accounts/sales/invoices/export', [InvoiceApiController::class, 'export']);
-    Route::get('accounts/sales/invoices/export/excel', [InvoiceApiController::class, 'exportExcel']);
-    Route::get('accounts/sales/invoices/export/pdf', [InvoiceApiController::class, 'exportPdf']);
-    Route::post('accounts/sales/invoices/import', [InvoiceApiController::class, 'import']);
-    Route::get('accounts/sales/invoices/form-options', [InvoiceApiController::class, 'formOptions']);
-    Route::get('accounts/sales/invoices/number-settings', [InvoiceApiController::class, 'getNumberSettings']);
-    Route::put('accounts/sales/invoices/number-settings', [InvoiceApiController::class, 'updateNumberSettings']);
-    Route::patch('accounts/sales/invoices/{invoice}/status', [InvoiceApiController::class, 'updateStatus']);
-    Route::get('accounts/sales/invoices/{invoice}/pdf', [InvoiceApiController::class, 'downloadPdf']);
-    Route::post('accounts/sales/invoices/{invoice}/send-email', [InvoiceApiController::class, 'sendEmail']);
-    Route::get('accounts/sales/invoices/{invoice}/payments', [InvoiceApiController::class, 'payments']);
-    Route::post('accounts/sales/invoices/{invoice}/record-payment', [InvoiceApiController::class, 'recordPayment']);
-    Route::delete('accounts/sales/invoices/{invoice}/attachments/{attachment}', [InvoiceApiController::class, 'deleteAttachment']);
-    Route::apiResource('accounts/sales/invoices', InvoiceApiController::class);
 
     // Accounts -> Sales -> Recurring Invoices (/api/employee/accounts/sales/recurring)
     Route::get('accounts/sales/recurring/export', [RecurringInvoiceApiController::class, 'export']);
