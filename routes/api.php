@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\Admin\Accounts\DocumentFolderApiController as Accou
 use App\Http\Controllers\Api\Admin\Accounts\InvoiceApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ItemApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ManualJournalApiController;
+use App\Http\Controllers\Api\Admin\Accounts\PaymentReceivedReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ProjectApiController as AccountsProjectApiController;
 use App\Http\Controllers\Api\Admin\Accounts\PurchaseOrderApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringBillApiController;
@@ -925,6 +926,17 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::post('transaction-locking/check', [TransactionLockingApiController::class, 'check']);
         Route::get('transaction-locking/history', [TransactionLockingApiController::class, 'history']);
 
+        // Reports -> Payments Received
+        Route::get('reports/payments-received/form-options', [PaymentReceivedReportApiController::class, 'formOptions']);
+        Route::get('reports/payments-received/export', [PaymentReceivedReportApiController::class, 'export']);
+        Route::get('reports/payments-received', [PaymentReceivedReportApiController::class, 'index']);
+        Route::get('reports/time-to-get-paid/export', [PaymentReceivedReportApiController::class, 'exportTimeToGetPaid']);
+        Route::get('reports/time-to-get-paid', [PaymentReceivedReportApiController::class, 'timeToGetPaid']);
+        Route::get('reports/credit-note-details/export', [PaymentReceivedReportApiController::class, 'exportCreditNoteDetails']);
+        Route::get('reports/credit-note-details', [PaymentReceivedReportApiController::class, 'creditNoteDetails']);
+        Route::get('reports/refund-history/export', [PaymentReceivedReportApiController::class, 'exportRefundHistory']);
+        Route::get('reports/refund-history', [PaymentReceivedReportApiController::class, 'refundHistory']);
+
         // Delivery Challans
         Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
         Route::get('delivery-challans/export', [DeliveryChallanApiController::class, 'export']);
@@ -1343,6 +1355,18 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::put('transaction-locking/settings', [TransactionLockingApiController::class, 'updateSettings']);
     Route::post('transaction-locking/check', [TransactionLockingApiController::class, 'check']);
     Route::get('transaction-locking/history', [TransactionLockingApiController::class, 'history']);
+
+    // Reports -> Payments Received (/api/accounts/reports/payments-received)
+    Route::get('reports/payments-received/form-options', [PaymentReceivedReportApiController::class, 'formOptions']);
+    Route::get('reports/payments-received/export', [PaymentReceivedReportApiController::class, 'export']);
+    Route::get('reports/payments-received', [PaymentReceivedReportApiController::class, 'index']);
+    Route::get('reports/time-to-get-paid/export', [PaymentReceivedReportApiController::class, 'exportTimeToGetPaid']);
+    Route::get('reports/time-to-get-paid', [PaymentReceivedReportApiController::class, 'timeToGetPaid']);
+    Route::get('reports/credit-note-details/export', [PaymentReceivedReportApiController::class, 'exportCreditNoteDetails']);
+    Route::get('reports/credit-note-details', [PaymentReceivedReportApiController::class, 'creditNoteDetails']);
+    Route::get('reports/refund-history/export', [PaymentReceivedReportApiController::class, 'exportRefundHistory']);
+    Route::get('reports/refund-history', [PaymentReceivedReportApiController::class, 'refundHistory']);
+
 
     // Delivery Challans (/api/accounts/delivery-challans)
     Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
