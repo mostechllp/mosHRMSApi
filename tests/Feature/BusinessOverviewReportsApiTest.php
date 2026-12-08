@@ -400,4 +400,23 @@ class BusinessOverviewReportsApiTest extends TestCase
             ->get('/api/employee/accounts/reports/cash-flow-forecasting/export?format=csv')
             ->assertOk();
     }
+
+    public function test_admin_prefix_routes_work_for_all_six_reports(): void
+    {
+        $slugs = [
+            'profit-and-loss-schedule-iii',
+            'cash-flow-statement',
+            'balance-sheet',
+            'horizontal-balance-sheet',
+            'balance-sheet-schedule-iii',
+            'cash-flow-forecasting',
+        ];
+
+        foreach ($slugs as $slug) {
+            $this->actingAs($this->user, 'api')
+                ->getJson("/api/admin/accounts/reports/{$slug}")
+                ->assertOk()
+                ->assertJsonPath('status', 'success');
+        }
+    }
 }
