@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\Admin\Accounts\ManualJournalApiController;
 use App\Http\Controllers\Api\Admin\Accounts\PaymentReceivedReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\SalesReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ReceivablesReportApiController;
+use App\Http\Controllers\Api\Admin\Accounts\RetentionReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ProjectApiController as AccountsProjectApiController;
 use App\Http\Controllers\Api\Admin\Accounts\PurchaseOrderApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringBillApiController;
@@ -969,6 +970,14 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
             Route::match(['get', 'post'], $recPrefix, [ReceivablesReportApiController::class, $run]);
         }
 
+        // Reports -> Retention (/api/admin/accounts/reports/*)
+        Route::get('reports/retention/form-options', [RetentionReportApiController::class, 'formOptions']);
+        Route::get('reports/renewal-failures/export', [RetentionReportApiController::class, 'exportRenewalFailures']);
+        Route::get('reports/renewal-failures/export/pdf', [RetentionReportApiController::class, 'exportRenewalFailuresPdf']);
+        Route::get('reports/renewal-failures/export/excel', [RetentionReportApiController::class, 'exportRenewalFailuresExcel']);
+        Route::match(['get', 'post'], 'reports/renewal-failures', [RetentionReportApiController::class, 'renewalFailures']);
+        Route::patch('reports/renewal-failures/{id}/resolve', [RetentionReportApiController::class, 'resolveFailure']);
+
         // Delivery Challans
         Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
         Route::get('delivery-challans/export', [DeliveryChallanApiController::class, 'export']);
@@ -1431,6 +1440,14 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
         Route::get("{$recPrefix}/export/excel", [ReceivablesReportApiController::class, $excel]);
         Route::match(['get', 'post'], $recPrefix, [ReceivablesReportApiController::class, $run]);
     }
+
+    // Reports -> Retention (/api/accounts/reports/*)
+    Route::get('reports/retention/form-options', [RetentionReportApiController::class, 'formOptions']);
+    Route::get('reports/renewal-failures/export', [RetentionReportApiController::class, 'exportRenewalFailures']);
+    Route::get('reports/renewal-failures/export/pdf', [RetentionReportApiController::class, 'exportRenewalFailuresPdf']);
+    Route::get('reports/renewal-failures/export/excel', [RetentionReportApiController::class, 'exportRenewalFailuresExcel']);
+    Route::match(['get', 'post'], 'reports/renewal-failures', [RetentionReportApiController::class, 'renewalFailures']);
+    Route::patch('reports/renewal-failures/{id}/resolve', [RetentionReportApiController::class, 'resolveFailure']);
 
 
     // Delivery Challans (/api/accounts/delivery-challans)
@@ -2018,6 +2035,14 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
         Route::get("{$salesPrefix}/export/excel", [SalesReportApiController::class, $excel]);
         Route::match(['get', 'post'], $salesPrefix, [SalesReportApiController::class, $run]);
     }
+
+    // Accounts -> Retention Reports (/api/employee/accounts/reports/*)
+    Route::get('accounts/reports/retention/form-options', [RetentionReportApiController::class, 'formOptions']);
+    Route::get('accounts/reports/renewal-failures/export', [RetentionReportApiController::class, 'exportRenewalFailures']);
+    Route::get('accounts/reports/renewal-failures/export/pdf', [RetentionReportApiController::class, 'exportRenewalFailuresPdf']);
+    Route::get('accounts/reports/renewal-failures/export/excel', [RetentionReportApiController::class, 'exportRenewalFailuresExcel']);
+    Route::match(['get', 'post'], 'accounts/reports/renewal-failures', [RetentionReportApiController::class, 'renewalFailures']);
+    Route::patch('accounts/reports/renewal-failures/{id}/resolve', [RetentionReportApiController::class, 'resolveFailure']);
 
     // Profile Settings
     Route::post('change-password', [ProfileApiController::class, 'changePassword']);
