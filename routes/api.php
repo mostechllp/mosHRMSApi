@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\Admin\Accounts\ItemApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ManualJournalApiController;
 use App\Http\Controllers\Api\Admin\Accounts\PaymentReceivedReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\SalesReportApiController;
+use App\Http\Controllers\Api\Admin\Accounts\ReceivablesReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ProjectApiController as AccountsProjectApiController;
 use App\Http\Controllers\Api\Admin\Accounts\PurchaseOrderApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringBillApiController;
@@ -953,6 +954,21 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
             Route::match(['get', 'post'], $salesPrefix, [SalesReportApiController::class, $run]);
         }
 
+        // Reports -> Receivables & Order Details (/api/admin/accounts/reports/*)
+        Route::get('reports/receivables/form-options', [ReceivablesReportApiController::class, 'formOptions']);
+        foreach ([
+            'reports/ar-aging-summary'         => ['arAgingSummary', 'exportArAgingSummary', 'exportArAgingSummaryPdf', 'exportArAgingSummaryExcel'],
+            'reports/ar-aging-details'         => ['arAgingDetails', 'exportArAgingDetails', 'exportArAgingDetailsPdf', 'exportArAgingDetailsExcel'],
+            'reports/invoice-details'          => ['invoiceDetails', 'exportInvoiceDetails', 'exportInvoiceDetailsPdf', 'exportInvoiceDetailsExcel'],
+            'reports/sales-order-details'      => ['salesOrderDetails', 'exportSalesOrderDetails', 'exportSalesOrderDetailsPdf', 'exportSalesOrderDetailsExcel'],
+            'reports/delivery-challan-details' => ['deliveryChallanDetails', 'exportDeliveryChallanDetails', 'exportDeliveryChallanDetailsPdf', 'exportDeliveryChallanDetailsExcel'],
+        ] as $recPrefix => [$run, $exp, $pdf, $excel]) {
+            Route::get("{$recPrefix}/export", [ReceivablesReportApiController::class, $exp]);
+            Route::get("{$recPrefix}/export/pdf", [ReceivablesReportApiController::class, $pdf]);
+            Route::get("{$recPrefix}/export/excel", [ReceivablesReportApiController::class, $excel]);
+            Route::match(['get', 'post'], $recPrefix, [ReceivablesReportApiController::class, $run]);
+        }
+
         // Delivery Challans
         Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
         Route::get('delivery-challans/export', [DeliveryChallanApiController::class, 'export']);
@@ -1399,6 +1415,21 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
         Route::get("{$salesPrefix}/export/pdf", [SalesReportApiController::class, $pdf]);
         Route::get("{$salesPrefix}/export/excel", [SalesReportApiController::class, $excel]);
         Route::match(['get', 'post'], $salesPrefix, [SalesReportApiController::class, $run]);
+    }
+
+    // Reports -> Receivables & Order Details (/api/accounts/reports/*)
+    Route::get('reports/receivables/form-options', [ReceivablesReportApiController::class, 'formOptions']);
+    foreach ([
+        'reports/ar-aging-summary'         => ['arAgingSummary', 'exportArAgingSummary', 'exportArAgingSummaryPdf', 'exportArAgingSummaryExcel'],
+        'reports/ar-aging-details'         => ['arAgingDetails', 'exportArAgingDetails', 'exportArAgingDetailsPdf', 'exportArAgingDetailsExcel'],
+        'reports/invoice-details'          => ['invoiceDetails', 'exportInvoiceDetails', 'exportInvoiceDetailsPdf', 'exportInvoiceDetailsExcel'],
+        'reports/sales-order-details'      => ['salesOrderDetails', 'exportSalesOrderDetails', 'exportSalesOrderDetailsPdf', 'exportSalesOrderDetailsExcel'],
+        'reports/delivery-challan-details' => ['deliveryChallanDetails', 'exportDeliveryChallanDetails', 'exportDeliveryChallanDetailsPdf', 'exportDeliveryChallanDetailsExcel'],
+    ] as $recPrefix => [$run, $exp, $pdf, $excel]) {
+        Route::get("{$recPrefix}/export", [ReceivablesReportApiController::class, $exp]);
+        Route::get("{$recPrefix}/export/pdf", [ReceivablesReportApiController::class, $pdf]);
+        Route::get("{$recPrefix}/export/excel", [ReceivablesReportApiController::class, $excel]);
+        Route::match(['get', 'post'], $recPrefix, [ReceivablesReportApiController::class, $run]);
     }
 
 
