@@ -931,14 +931,17 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
 
         // Reports -> Payments Received
         Route::get('reports/payments-received/form-options', [PaymentReceivedReportApiController::class, 'formOptions']);
-        Route::get('reports/payments-received/export', [PaymentReceivedReportApiController::class, 'export']);
-        Route::get('reports/payments-received', [PaymentReceivedReportApiController::class, 'index']);
-        Route::get('reports/time-to-get-paid/export', [PaymentReceivedReportApiController::class, 'exportTimeToGetPaid']);
-        Route::get('reports/time-to-get-paid', [PaymentReceivedReportApiController::class, 'timeToGetPaid']);
-        Route::get('reports/credit-note-details/export', [PaymentReceivedReportApiController::class, 'exportCreditNoteDetails']);
-        Route::get('reports/credit-note-details', [PaymentReceivedReportApiController::class, 'creditNoteDetails']);
-        Route::get('reports/refund-history/export', [PaymentReceivedReportApiController::class, 'exportRefundHistory']);
-        Route::get('reports/refund-history', [PaymentReceivedReportApiController::class, 'refundHistory']);
+        foreach ([
+            'reports/payments-received'   => ['index', 'export', 'exportPdf', 'exportExcel'],
+            'reports/time-to-get-paid'    => ['timeToGetPaid', 'exportTimeToGetPaid', 'exportTimeToGetPaidPdf', 'exportTimeToGetPaidExcel'],
+            'reports/credit-note-details' => ['creditNoteDetails', 'exportCreditNoteDetails', 'exportCreditNoteDetailsPdf', 'exportCreditNoteDetailsExcel'],
+            'reports/refund-history'      => ['refundHistory', 'exportRefundHistory', 'exportRefundHistoryPdf', 'exportRefundHistoryExcel'],
+        ] as $prPrefix => [$run, $exp, $pdf, $excel]) {
+            Route::get("{$prPrefix}/export", [PaymentReceivedReportApiController::class, $exp]);
+            Route::get("{$prPrefix}/export/pdf", [PaymentReceivedReportApiController::class, $pdf]);
+            Route::get("{$prPrefix}/export/excel", [PaymentReceivedReportApiController::class, $excel]);
+            Route::match(['get', 'post'], $prPrefix, [PaymentReceivedReportApiController::class, $run]);
+        }
 
         // Reports -> Sales (/api/admin/accounts/reports/sales-*)
         Route::get('reports/sales/form-options', [SalesReportApiController::class, 'formOptions']);
@@ -1402,14 +1405,17 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
 
     // Reports -> Payments Received (/api/accounts/reports/payments-received)
     Route::get('reports/payments-received/form-options', [PaymentReceivedReportApiController::class, 'formOptions']);
-    Route::get('reports/payments-received/export', [PaymentReceivedReportApiController::class, 'export']);
-    Route::get('reports/payments-received', [PaymentReceivedReportApiController::class, 'index']);
-    Route::get('reports/time-to-get-paid/export', [PaymentReceivedReportApiController::class, 'exportTimeToGetPaid']);
-    Route::get('reports/time-to-get-paid', [PaymentReceivedReportApiController::class, 'timeToGetPaid']);
-    Route::get('reports/credit-note-details/export', [PaymentReceivedReportApiController::class, 'exportCreditNoteDetails']);
-    Route::get('reports/credit-note-details', [PaymentReceivedReportApiController::class, 'creditNoteDetails']);
-    Route::get('reports/refund-history/export', [PaymentReceivedReportApiController::class, 'exportRefundHistory']);
-    Route::get('reports/refund-history', [PaymentReceivedReportApiController::class, 'refundHistory']);
+    foreach ([
+        'reports/payments-received'   => ['index', 'export', 'exportPdf', 'exportExcel'],
+        'reports/time-to-get-paid'    => ['timeToGetPaid', 'exportTimeToGetPaid', 'exportTimeToGetPaidPdf', 'exportTimeToGetPaidExcel'],
+        'reports/credit-note-details' => ['creditNoteDetails', 'exportCreditNoteDetails', 'exportCreditNoteDetailsPdf', 'exportCreditNoteDetailsExcel'],
+        'reports/refund-history'      => ['refundHistory', 'exportRefundHistory', 'exportRefundHistoryPdf', 'exportRefundHistoryExcel'],
+    ] as $prPrefix => [$run, $exp, $pdf, $excel]) {
+        Route::get("{$prPrefix}/export", [PaymentReceivedReportApiController::class, $exp]);
+        Route::get("{$prPrefix}/export/pdf", [PaymentReceivedReportApiController::class, $pdf]);
+        Route::get("{$prPrefix}/export/excel", [PaymentReceivedReportApiController::class, $excel]);
+        Route::match(['get', 'post'], $prPrefix, [PaymentReceivedReportApiController::class, $run]);
+    }
 
     // Reports -> Sales (/api/accounts/reports/sales-*)
     Route::get('reports/sales/form-options', [SalesReportApiController::class, 'formOptions']);
@@ -2043,6 +2049,20 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
     Route::get('accounts/reports/renewal-failures/export/excel', [RetentionReportApiController::class, 'exportRenewalFailuresExcel']);
     Route::match(['get', 'post'], 'accounts/reports/renewal-failures', [RetentionReportApiController::class, 'renewalFailures']);
     Route::patch('accounts/reports/renewal-failures/{id}/resolve', [RetentionReportApiController::class, 'resolveFailure']);
+
+    // Accounts -> Payments Received Reports (/api/employee/accounts/reports/*)
+    Route::get('accounts/reports/payments-received/form-options', [PaymentReceivedReportApiController::class, 'formOptions']);
+    foreach ([
+        'accounts/reports/payments-received'   => ['index', 'export', 'exportPdf', 'exportExcel'],
+        'accounts/reports/time-to-get-paid'    => ['timeToGetPaid', 'exportTimeToGetPaid', 'exportTimeToGetPaidPdf', 'exportTimeToGetPaidExcel'],
+        'accounts/reports/credit-note-details' => ['creditNoteDetails', 'exportCreditNoteDetails', 'exportCreditNoteDetailsPdf', 'exportCreditNoteDetailsExcel'],
+        'accounts/reports/refund-history'      => ['refundHistory', 'exportRefundHistory', 'exportRefundHistoryPdf', 'exportRefundHistoryExcel'],
+    ] as $prPrefix => [$run, $exp, $pdf, $excel]) {
+        Route::get("{$prPrefix}/export", [PaymentReceivedReportApiController::class, $exp]);
+        Route::get("{$prPrefix}/export/pdf", [PaymentReceivedReportApiController::class, $pdf]);
+        Route::get("{$prPrefix}/export/excel", [PaymentReceivedReportApiController::class, $excel]);
+        Route::match(['get', 'post'], $prPrefix, [PaymentReceivedReportApiController::class, $run]);
+    }
 
     // Profile Settings
     Route::post('change-password', [ProfileApiController::class, 'changePassword']);
