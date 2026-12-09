@@ -1198,11 +1198,14 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         // Business Overview -> Additional Financial Reports (/api/admin/accounts/reports/*)
         foreach ([
             'profit-and-loss-schedule-iii' => 'ProfitAndLossScheduleIii',
+            'horizontal-profit-and-loss'   => 'HorizontalProfitAndLoss',
             'cash-flow-statement'          => 'CashFlowStatement',
             'balance-sheet'                => 'BalanceSheet',
             'horizontal-balance-sheet'     => 'HorizontalBalanceSheet',
             'balance-sheet-schedule-iii'   => 'BalanceSheetScheduleIii',
+            'business-performance-ratios'  => 'BusinessPerformanceRatios',
             'cash-flow-forecasting'        => 'CashFlowForecasting',
+            'movement-of-equity'           => 'MovementOfEquity',
         ] as $slug => $actionBase) {
             $optionsMethod = lcfirst($actionBase) . 'Options';
             $runMethod     = lcfirst($actionBase);
@@ -1629,11 +1632,14 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     // Business Overview -> Additional Financial Reports (/api/accounts/reports/*)
     foreach ([
         'profit-and-loss-schedule-iii' => 'ProfitAndLossScheduleIii',
+        'horizontal-profit-and-loss'   => 'HorizontalProfitAndLoss',
         'cash-flow-statement'          => 'CashFlowStatement',
         'balance-sheet'                => 'BalanceSheet',
         'horizontal-balance-sheet'     => 'HorizontalBalanceSheet',
         'balance-sheet-schedule-iii'   => 'BalanceSheetScheduleIii',
+        'business-performance-ratios'  => 'BusinessPerformanceRatios',
         'cash-flow-forecasting'        => 'CashFlowForecasting',
+        'movement-of-equity'           => 'MovementOfEquity',
     ] as $slug => $actionBase) {
         $optionsMethod = lcfirst($actionBase) . 'Options';
         $runMethod     = lcfirst($actionBase);
@@ -1869,11 +1875,14 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
     // Accounts -> Business Overview -> Additional Financial Reports (/api/employee/accounts/reports/*)
     foreach ([
         'profit-and-loss-schedule-iii' => 'ProfitAndLossScheduleIii',
+        'horizontal-profit-and-loss'   => 'HorizontalProfitAndLoss',
         'cash-flow-statement'          => 'CashFlowStatement',
         'balance-sheet'                => 'BalanceSheet',
         'horizontal-balance-sheet'     => 'HorizontalBalanceSheet',
         'balance-sheet-schedule-iii'   => 'BalanceSheetScheduleIii',
+        'business-performance-ratios'  => 'BusinessPerformanceRatios',
         'cash-flow-forecasting'        => 'CashFlowForecasting',
+        'movement-of-equity'           => 'MovementOfEquity',
     ] as $slug => $actionBase) {
         $optionsMethod = lcfirst($actionBase) . 'Options';
         $runMethod     = lcfirst($actionBase);
