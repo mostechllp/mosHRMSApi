@@ -29,6 +29,7 @@ use App\Http\Controllers\Api\Admin\Accounts\InvoiceApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ItemApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ManualJournalApiController;
 use App\Http\Controllers\Api\Admin\Accounts\PaymentReceivedReportApiController;
+use App\Http\Controllers\Api\Admin\Accounts\SalesReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ProjectApiController as AccountsProjectApiController;
 use App\Http\Controllers\Api\Admin\Accounts\PurchaseOrderApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringBillApiController;
@@ -937,6 +938,21 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::get('reports/refund-history/export', [PaymentReceivedReportApiController::class, 'exportRefundHistory']);
         Route::get('reports/refund-history', [PaymentReceivedReportApiController::class, 'refundHistory']);
 
+        // Reports -> Sales (/api/admin/accounts/reports/sales-*)
+        Route::get('reports/sales/form-options', [SalesReportApiController::class, 'formOptions']);
+        foreach ([
+            'reports/sales-by-customer'                        => ['salesByCustomer', 'exportSalesByCustomer', 'exportSalesByCustomerPdf', 'exportSalesByCustomerExcel'],
+            'reports/sales-by-item'                            => ['salesByItem', 'exportSalesByItem', 'exportSalesByItemPdf', 'exportSalesByItemExcel'],
+            'reports/sales-by-salesperson'                     => ['salesBySalesperson', 'exportSalesBySalesperson', 'exportSalesBySalespersonPdf', 'exportSalesBySalespersonExcel'],
+            'reports/sales-summary'                            => ['salesSummary', 'exportSalesSummary', 'exportSalesSummaryPdf', 'exportSalesSummaryExcel'],
+            'reports/sales-channel-integrations-sync-summary'  => ['salesChannelSyncSummary', 'exportSalesChannelSyncSummary', 'exportSalesChannelSyncSummaryPdf', 'exportSalesChannelSyncSummaryExcel'],
+        ] as $salesPrefix => [$run, $exp, $pdf, $excel]) {
+            Route::get("{$salesPrefix}/export", [SalesReportApiController::class, $exp]);
+            Route::get("{$salesPrefix}/export/pdf", [SalesReportApiController::class, $pdf]);
+            Route::get("{$salesPrefix}/export/excel", [SalesReportApiController::class, $excel]);
+            Route::match(['get', 'post'], $salesPrefix, [SalesReportApiController::class, $run]);
+        }
+
         // Delivery Challans
         Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
         Route::get('delivery-challans/export', [DeliveryChallanApiController::class, 'export']);
@@ -1198,11 +1214,14 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         // Business Overview -> Additional Financial Reports (/api/admin/accounts/reports/*)
         foreach ([
             'profit-and-loss-schedule-iii' => 'ProfitAndLossScheduleIii',
+            'horizontal-profit-and-loss'   => 'HorizontalProfitAndLoss',
             'cash-flow-statement'          => 'CashFlowStatement',
             'balance-sheet'                => 'BalanceSheet',
             'horizontal-balance-sheet'     => 'HorizontalBalanceSheet',
             'balance-sheet-schedule-iii'   => 'BalanceSheetScheduleIii',
+            'business-performance-ratios'  => 'BusinessPerformanceRatios',
             'cash-flow-forecasting'        => 'CashFlowForecasting',
+            'movement-of-equity'           => 'MovementOfEquity',
         ] as $slug => $actionBase) {
             $optionsMethod = lcfirst($actionBase) . 'Options';
             $runMethod     = lcfirst($actionBase);
@@ -1366,6 +1385,21 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::get('reports/credit-note-details', [PaymentReceivedReportApiController::class, 'creditNoteDetails']);
     Route::get('reports/refund-history/export', [PaymentReceivedReportApiController::class, 'exportRefundHistory']);
     Route::get('reports/refund-history', [PaymentReceivedReportApiController::class, 'refundHistory']);
+
+    // Reports -> Sales (/api/accounts/reports/sales-*)
+    Route::get('reports/sales/form-options', [SalesReportApiController::class, 'formOptions']);
+    foreach ([
+        'reports/sales-by-customer'                        => ['salesByCustomer', 'exportSalesByCustomer', 'exportSalesByCustomerPdf', 'exportSalesByCustomerExcel'],
+        'reports/sales-by-item'                            => ['salesByItem', 'exportSalesByItem', 'exportSalesByItemPdf', 'exportSalesByItemExcel'],
+        'reports/sales-by-salesperson'                     => ['salesBySalesperson', 'exportSalesBySalesperson', 'exportSalesBySalespersonPdf', 'exportSalesBySalespersonExcel'],
+        'reports/sales-summary'                            => ['salesSummary', 'exportSalesSummary', 'exportSalesSummaryPdf', 'exportSalesSummaryExcel'],
+        'reports/sales-channel-integrations-sync-summary'  => ['salesChannelSyncSummary', 'exportSalesChannelSyncSummary', 'exportSalesChannelSyncSummaryPdf', 'exportSalesChannelSyncSummaryExcel'],
+    ] as $salesPrefix => [$run, $exp, $pdf, $excel]) {
+        Route::get("{$salesPrefix}/export", [SalesReportApiController::class, $exp]);
+        Route::get("{$salesPrefix}/export/pdf", [SalesReportApiController::class, $pdf]);
+        Route::get("{$salesPrefix}/export/excel", [SalesReportApiController::class, $excel]);
+        Route::match(['get', 'post'], $salesPrefix, [SalesReportApiController::class, $run]);
+    }
 
 
     // Delivery Challans (/api/accounts/delivery-challans)
@@ -1629,11 +1663,14 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     // Business Overview -> Additional Financial Reports (/api/accounts/reports/*)
     foreach ([
         'profit-and-loss-schedule-iii' => 'ProfitAndLossScheduleIii',
+        'horizontal-profit-and-loss'   => 'HorizontalProfitAndLoss',
         'cash-flow-statement'          => 'CashFlowStatement',
         'balance-sheet'                => 'BalanceSheet',
         'horizontal-balance-sheet'     => 'HorizontalBalanceSheet',
         'balance-sheet-schedule-iii'   => 'BalanceSheetScheduleIii',
+        'business-performance-ratios'  => 'BusinessPerformanceRatios',
         'cash-flow-forecasting'        => 'CashFlowForecasting',
+        'movement-of-equity'           => 'MovementOfEquity',
     ] as $slug => $actionBase) {
         $optionsMethod = lcfirst($actionBase) . 'Options';
         $runMethod     = lcfirst($actionBase);
@@ -1869,11 +1906,14 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
     // Accounts -> Business Overview -> Additional Financial Reports (/api/employee/accounts/reports/*)
     foreach ([
         'profit-and-loss-schedule-iii' => 'ProfitAndLossScheduleIii',
+        'horizontal-profit-and-loss'   => 'HorizontalProfitAndLoss',
         'cash-flow-statement'          => 'CashFlowStatement',
         'balance-sheet'                => 'BalanceSheet',
         'horizontal-balance-sheet'     => 'HorizontalBalanceSheet',
         'balance-sheet-schedule-iii'   => 'BalanceSheetScheduleIii',
+        'business-performance-ratios'  => 'BusinessPerformanceRatios',
         'cash-flow-forecasting'        => 'CashFlowForecasting',
+        'movement-of-equity'           => 'MovementOfEquity',
     ] as $slug => $actionBase) {
         $optionsMethod = lcfirst($actionBase) . 'Options';
         $runMethod     = lcfirst($actionBase);
@@ -1931,6 +1971,21 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
         Route::get("{$repPrefix}/export/pdf", [AccountantReportApiController::class, $actions['pdf']]);
         Route::get("{$repPrefix}/export/excel", [AccountantReportApiController::class, $actions['excel']]);
         Route::match(['get', 'post'], $repPrefix, [AccountantReportApiController::class, $actions['run']]);
+    }
+
+    // Accounts -> Sales Reports (/api/employee/accounts/reports/sales-*)
+    Route::get('accounts/reports/sales/form-options', [SalesReportApiController::class, 'formOptions']);
+    foreach ([
+        'accounts/reports/sales-by-customer'                        => ['salesByCustomer', 'exportSalesByCustomer', 'exportSalesByCustomerPdf', 'exportSalesByCustomerExcel'],
+        'accounts/reports/sales-by-item'                            => ['salesByItem', 'exportSalesByItem', 'exportSalesByItemPdf', 'exportSalesByItemExcel'],
+        'accounts/reports/sales-by-salesperson'                     => ['salesBySalesperson', 'exportSalesBySalesperson', 'exportSalesBySalespersonPdf', 'exportSalesBySalespersonExcel'],
+        'accounts/reports/sales-summary'                            => ['salesSummary', 'exportSalesSummary', 'exportSalesSummaryPdf', 'exportSalesSummaryExcel'],
+        'accounts/reports/sales-channel-integrations-sync-summary'  => ['salesChannelSyncSummary', 'exportSalesChannelSyncSummary', 'exportSalesChannelSyncSummaryPdf', 'exportSalesChannelSyncSummaryExcel'],
+    ] as $salesPrefix => [$run, $exp, $pdf, $excel]) {
+        Route::get("{$salesPrefix}/export", [SalesReportApiController::class, $exp]);
+        Route::get("{$salesPrefix}/export/pdf", [SalesReportApiController::class, $pdf]);
+        Route::get("{$salesPrefix}/export/excel", [SalesReportApiController::class, $excel]);
+        Route::match(['get', 'post'], $salesPrefix, [SalesReportApiController::class, $run]);
     }
 
     // Profile Settings

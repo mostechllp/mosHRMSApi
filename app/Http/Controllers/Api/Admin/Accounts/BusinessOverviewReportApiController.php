@@ -18,7 +18,11 @@ use App\Models\AccountsVendorCredit;
 use App\Models\Company;
 use App\Models\PaymentReceipt;
 use App\Services\Accounts\Reports\BalanceSheetReportService;
+use App\Services\Accounts\Reports\BusinessOverviewDataHelper;
+use App\Services\Accounts\Reports\BusinessPerformanceRatiosService;
 use App\Services\Accounts\Reports\CashFlowReportService;
+use App\Services\Accounts\Reports\HorizontalProfitAndLossService;
+use App\Services\Accounts\Reports\MovementOfEquityService;
 use App\Services\Accounts\Reports\ProfitAndLossScheduleIiiService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -1261,6 +1265,212 @@ class BusinessOverviewReportApiController extends ApiController
         return $this->downloadExcelResponse($rows, $headings, 'cash_flow_forecasting', 'Cash Flow Forecast', $request);
     }
 
+    // ── Horizontal Profit and Loss [r3] ────────────────────────────────────────
+
+    public function horizontalProfitAndLossOptions(Request $request): JsonResponse
+    {
+        return $this->profitAndLossOptions($request);
+    }
+
+    public function horizontalProfitAndLoss(Request $request): JsonResponse
+    {
+        return $this->success($this->buildHorizontalProfitAndLossReport($request));
+    }
+
+    public function exportHorizontalProfitAndLoss(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        if (strtolower((string) $request->input('format', 'pdf')) === 'pdf') {
+            return $this->exportHorizontalProfitAndLossPdf($request);
+        }
+
+        return $this->exportHorizontalProfitAndLossExcel($request);
+    }
+
+    public function exportHorizontalProfitAndLossPdf(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildHorizontalProfitAndLossReport($request);
+
+        return $this->renderPdfResponse('pdf.horizontal_profit_and_loss', $report, 'horizontal_profit_and_loss', 'landscape', $request);
+    }
+
+    public function exportHorizontalProfitAndLossExcel(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildHorizontalProfitAndLossReport($request);
+        $max = max(count($report['leftRows']), count($report['rightRows']));
+        $rows = [];
+        for ($i = 0; $i < $max; $i++) {
+            $l = $report['leftRows'][$i] ?? null;
+            $r = $report['rightRows'][$i] ?? null;
+            $rows[] = [
+                $l['label'] ?? '',
+                isset($l['amount']) && $l['amount'] !== null ? number_format((float) $l['amount'], 2, '.', '') : '',
+                $r['label'] ?? '',
+                isset($r['amount']) && $r['amount'] !== null ? number_format((float) $r['amount'], 2, '.', '') : '',
+            ];
+        }
+        $rows[] = [
+            'Total',
+            number_format((float) $report['leftTotal'], 2, '.', ''),
+            'Total',
+            number_format((float) $report['rightTotal'], 2, '.', ''),
+        ];
+
+        return $this->downloadExcelResponse(
+            $rows,
+            ['EXPENSE', 'AMOUNT', 'INCOME', 'AMOUNT'],
+            'horizontal_profit_and_loss',
+            'Horizontal P&L',
+            $request
+        );
+    }
+
+    // ── Business Performance Ratios [r8] ───────────────────────────────────────
+
+    public function businessPerformanceRatiosOptions(Request $request): JsonResponse
+    {
+        return $this->success([
+            'ratio_types' => BusinessPerformanceRatiosService::availableRatios(),
+            'month_ranges' => [
+                ['value' => 'this_year', 'label' => 'This Year'],
+                ['value' => 'previous_year', 'label' => 'Previous Year'],
+                ['value' => 'last_12_months', 'label' => 'Last 12 Months'],
+                ['value' => 'last_6_months', 'label' => 'Last 6 Months'],
+                ['value' => 'custom', 'label' => 'Custom'],
+            ],
+            'report_basis_options' => [
+                ['value' => 'accrual', 'label' => 'Accrual'],
+                ['value' => 'cash', 'label' => 'Cash'],
+            ],
+            'fiscal_year_start_month' => 4,
+            'base_currency'           => 'INR',
+        ]);
+    }
+
+    public function businessPerformanceRatios(Request $request): JsonResponse
+    {
+        return $this->success($this->buildBusinessPerformanceRatiosReport($request));
+    }
+
+    public function exportBusinessPerformanceRatios(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        if (strtolower((string) $request->input('format', 'pdf')) === 'pdf') {
+            return $this->exportBusinessPerformanceRatiosPdf($request);
+        }
+
+        return $this->exportBusinessPerformanceRatiosExcel($request);
+    }
+
+    public function exportBusinessPerformanceRatiosPdf(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildBusinessPerformanceRatiosReport($request);
+
+        return $this->renderPdfResponse('pdf.business_performance_ratios', $report, 'business_performance_ratios', 'portrait', $request);
+    }
+
+    public function exportBusinessPerformanceRatiosExcel(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildBusinessPerformanceRatiosReport($request);
+        $headings = array_map(fn ($c) => $c['label'], $report['columns']);
+        $rows = [];
+
+        foreach ($report['rows'] as $row) {
+            $line = [];
+            foreach ($report['columns'] as $col) {
+                $val = $row[$col['key']] ?? '';
+                if (($col['format'] ?? '') === 'currency') {
+                    $line[] = number_format((float) $val, 2, '.', '');
+                } elseif (($col['format'] ?? '') === 'percent') {
+                    $line[] = number_format((float) $val, 2, '.', '') . '%';
+                } elseif (($col['format'] ?? '') === 'number') {
+                    $line[] = number_format((float) $val, 2, '.', '');
+                } else {
+                    $line[] = $val;
+                }
+            }
+            $rows[] = $line;
+        }
+
+        return $this->downloadExcelResponse($rows, $headings, 'business_performance_ratios', 'Performance Ratios', $request);
+    }
+
+    // ── Movement of Equity [r10] ───────────────────────────────────────────────
+
+    public function movementOfEquityOptions(Request $request): JsonResponse
+    {
+        $base = $this->profitAndLossOptions($request)->getData(true)['data'] ?? [];
+        $base['compare_with_options'] = [
+            ['value' => 'none', 'label' => 'None'],
+            ['value' => 'previous_period', 'label' => 'Previous Period'],
+            ['value' => 'previous_year', 'label' => 'Previous Year'],
+            ['value' => 'monthly', 'label' => 'Monthly Trailing'],
+            ['value' => 'quarterly', 'label' => 'Quarterly Trailing'],
+        ];
+        $base['fiscal_year_start_month'] = 4;
+
+        return $this->success($base);
+    }
+
+    public function movementOfEquity(Request $request): JsonResponse
+    {
+        return $this->success($this->buildMovementOfEquityReport($request));
+    }
+
+    public function exportMovementOfEquity(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        if (strtolower((string) $request->input('format', 'pdf')) === 'pdf') {
+            return $this->exportMovementOfEquityPdf($request);
+        }
+
+        return $this->exportMovementOfEquityExcel($request);
+    }
+
+    public function exportMovementOfEquityPdf(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildMovementOfEquityReport($request);
+        $orientation = count($report['periods'] ?? []) > 1 ? 'landscape' : 'portrait';
+
+        return $this->renderPdfResponse('pdf.movement_of_equity', $report, 'movement_of_equity', $orientation, $request);
+    }
+
+    public function exportMovementOfEquityExcel(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildMovementOfEquityReport($request);
+        $headings = ['ACCOUNT'];
+        foreach ($report['periods'] as $p) {
+            $headings[] = $p['label'] . ' - TOTAL';
+            $headings[] = $p['label'] . ' - % OF COLUMN';
+        }
+        $headings[] = 'ACCOUNT DESCRIPTION';
+
+        $rows = [];
+        foreach ($report['matrix_rows'] as $row) {
+            $line = [str_repeat('    ', (int) ($row['indent'] ?? 0)) . $row['label']];
+            foreach ($report['periods'] as $p) {
+                if ($row['values'] === null) {
+                    $line[] = '';
+                    $line[] = '';
+                } else {
+                    $cell = $row['values'][$p['key']] ?? ['total' => 0.0, 'percent_of_column' => 0.0];
+                    $line[] = number_format((float) $cell['total'], 2, '.', '');
+                    $line[] = number_format((float) $cell['percent_of_column'], 2, '.', '') . '%';
+                }
+            }
+            $line[] = $row['account_description'] ?? '';
+            $rows[] = $line;
+        }
+
+        return $this->downloadExcelResponse($rows, $headings, 'movement_of_equity', 'Movement of Equity', $request);
+    }
+
     // ── Shared Report Context & Builders ───────────────────────────────────────
 
     private function resolveReportContext(Request $request): array
@@ -1476,6 +1686,101 @@ class BusinessOverviewReportApiController extends ApiController
             $ctx['companyName'],
             $ctx['baseCurrency'],
             $ctx['currencySymbol']
+        );
+    }
+
+    private function buildHorizontalProfitAndLossReport(Request $request): array
+    {
+        $ctx = $this->resolveReportContext($request);
+        $filters = [
+            'customer_id' => $request->input('customer_id'),
+            'vendor_id'   => $request->input('vendor_id'),
+            'project'     => $request->input('project'),
+        ];
+
+        return app(HorizontalProfitAndLossService::class)->build(
+            $ctx['companyId'],
+            $ctx['startDate'],
+            $ctx['endDate'],
+            $ctx['companyName'],
+            $ctx['baseCurrency'],
+            $ctx['currencySymbol'],
+            $ctx['basis'],
+            $ctx['dateRangeKey'],
+            $filters,
+            $ctx['showZeroRows']
+        );
+    }
+
+    private function buildBusinessPerformanceRatiosReport(Request $request): array
+    {
+        $user = auth('api')->user();
+        $companyId = $user?->company_id;
+        $companyName = $companyId ? (Company::find($companyId)?->company_name ?? config('app.name', 'Company')) : config('app.name', 'Company');
+
+        $fyStartMonth = max(1, min(12, (int) $request->input('fiscal_year_start_month', 4)));
+        $dateRangeKey = strtolower((string) ($request->input('month_range') ?? $request->input('date_range', 'previous_year')));
+        [$startDate, $endDate] = app(BusinessOverviewDataHelper::class)->resolveFiscalDateRange(
+            $dateRangeKey,
+            $request->input('start_date') ?? $request->input('date_from'),
+            $request->input('end_date') ?? $request->input('date_to'),
+            $fyStartMonth
+        );
+
+        $ratioType = strtolower((string) $request->input('ratio_type', 'current_ratio'));
+        $basisInput = strtolower((string) ($request->input('report_basis') ?? $request->input('basis', 'accrual')));
+        $basis = $basisInput === 'cash' ? 'Cash' : 'Accrual';
+        $baseCurrency = strtoupper((string) ($request->input('currency') ?: 'INR'));
+
+        return app(BusinessPerformanceRatiosService::class)->build(
+            $companyId,
+            $ratioType,
+            $startDate,
+            $endDate,
+            $companyName,
+            $baseCurrency,
+            $this->getCurrencySymbol($baseCurrency),
+            $basis,
+            $dateRangeKey,
+            $fyStartMonth
+        );
+    }
+
+    private function buildMovementOfEquityReport(Request $request): array
+    {
+        $user = auth('api')->user();
+        $companyId = $user?->company_id;
+        $companyName = $companyId ? (Company::find($companyId)?->company_name ?? config('app.name', 'Company')) : config('app.name', 'Company');
+
+        $fyStartMonth = max(1, min(12, (int) $request->input('fiscal_year_start_month', 4)));
+        $dateRangeKey = strtolower((string) $request->input('date_range', 'this_month'));
+        [$startDate, $endDate] = app(BusinessOverviewDataHelper::class)->resolveFiscalDateRange(
+            $dateRangeKey,
+            $request->input('start_date') ?? $request->input('date_from'),
+            $request->input('end_date') ?? $request->input('date_to'),
+            $fyStartMonth
+        );
+
+        $basisInput = strtolower((string) ($request->input('report_basis') ?? $request->input('basis', 'accrual')));
+        $basis = $basisInput === 'cash' ? 'Cash' : 'Accrual';
+        $compareWith = strtolower((string) $request->input('compare_with', 'none'));
+        $comparePeriods = max(0, (int) $request->input('compare_periods', 0));
+        $showZeroRows = filter_var($request->input('show_zero_rows', $request->input('include_zero_balance', false)), FILTER_VALIDATE_BOOLEAN);
+        $baseCurrency = strtoupper((string) ($request->input('currency') ?: 'INR'));
+
+        return app(MovementOfEquityService::class)->build(
+            $companyId,
+            $startDate,
+            $endDate,
+            $companyName,
+            $baseCurrency,
+            $this->getCurrencySymbol($baseCurrency),
+            $basis,
+            $dateRangeKey,
+            $compareWith,
+            $comparePeriods,
+            $showZeroRows,
+            $fyStartMonth
         );
     }
 
