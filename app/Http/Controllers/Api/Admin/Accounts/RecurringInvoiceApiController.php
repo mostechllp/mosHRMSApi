@@ -11,6 +11,7 @@ use App\Models\AccountsItem;
 use App\Models\AccountsRecurringInvoice;
 use App\Models\AccountsTransactionNumberSetting;
 use App\Models\Employee;
+use App\Services\Accounts\Reports\RetentionReportService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -472,7 +473,8 @@ class RecurringInvoiceApiController extends ApiController
             return $this->error('Only Active recurring profiles can generate invoices.', 422);
         }
 
-        $invoice = DB::transaction(function () use ($profile, $user) {
+        try {
+            $invoice = DB::transaction(function () use ($profile, $user) {
             $companyId = $profile->company_id;
             $numberSetting = AccountsTransactionNumberSetting::forModule($companyId, 'invoice', 'INV-');
             $invoiceNumber = $numberSetting->formatNextNumber();
@@ -546,6 +548,15 @@ class RecurringInvoiceApiController extends ApiController
 
             return $invoice->load(['items', 'customer']);
         });
+        } catch (\Throwable $e) {
+            app(RetentionReportService::class)->recordFailure(
+                $profile->loadMissing('customer'),
+                $e->getMessage() ?: 'Failed to generate recurring invoice',
+                'GENERATION_FAILED'
+            );
+
+            return $this->error('Failed to generate child invoice: ' . $e->getMessage(), 422);
+        }
 
         return $this->success($invoice, 'Child invoice generated successfully', 201);
     }
