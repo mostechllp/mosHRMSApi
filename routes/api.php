@@ -40,6 +40,7 @@ use App\Http\Controllers\Api\Admin\Accounts\RecurringBillApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringExpenseApiController;
 use App\Http\Controllers\Api\Admin\Accounts\AccountantReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\AccountsDashboardApiController;
+use App\Http\Controllers\Api\Admin\Accounts\BankingReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\BusinessOverviewReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\TimesheetApiController;
 use App\Http\Controllers\Api\Admin\Accounts\VendorApiController;
@@ -1007,6 +1008,13 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
             Route::match(['get', 'post'], $taxPrefix, [TaxReportApiController::class, $run]);
         }
 
+        // Reports -> Banking (/api/admin/accounts/reports/*)
+        Route::get('reports/banking/form-options', [BankingReportApiController::class, 'formOptions']);
+        Route::get('reports/reconciliation-status/export', [BankingReportApiController::class, 'exportReconciliationStatus']);
+        Route::get('reports/reconciliation-status/export/pdf', [BankingReportApiController::class, 'exportReconciliationStatusPdf']);
+        Route::get('reports/reconciliation-status/export/excel', [BankingReportApiController::class, 'exportReconciliationStatusExcel']);
+        Route::match(['get', 'post'], 'reports/reconciliation-status', [BankingReportApiController::class, 'reconciliationStatus']);
+
         // Delivery Challans
         Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
         Route::get('delivery-challans/export', [DeliveryChallanApiController::class, 'export']);
@@ -1504,6 +1512,13 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
         Route::get("{$taxPrefix}/export/excel", [TaxReportApiController::class, $excel]);
         Route::match(['get', 'post'], $taxPrefix, [TaxReportApiController::class, $run]);
     }
+
+    // Reports -> Banking (/api/accounts/reports/*)
+    Route::get('reports/banking/form-options', [BankingReportApiController::class, 'formOptions']);
+    Route::get('reports/reconciliation-status/export', [BankingReportApiController::class, 'exportReconciliationStatus']);
+    Route::get('reports/reconciliation-status/export/pdf', [BankingReportApiController::class, 'exportReconciliationStatusPdf']);
+    Route::get('reports/reconciliation-status/export/excel', [BankingReportApiController::class, 'exportReconciliationStatusExcel']);
+    Route::match(['get', 'post'], 'reports/reconciliation-status', [BankingReportApiController::class, 'reconciliationStatus']);
 
 
     // Delivery Challans (/api/accounts/delivery-challans)
@@ -2141,6 +2156,13 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
         Route::get("{$taxPrefix}/export/excel", [TaxReportApiController::class, $excel]);
         Route::match(['get', 'post'], $taxPrefix, [TaxReportApiController::class, $run]);
     }
+
+    // Accounts -> Banking Reports (/api/employee/accounts/reports/*)
+    Route::get('accounts/reports/banking/form-options', [BankingReportApiController::class, 'formOptions']);
+    Route::get('accounts/reports/reconciliation-status/export', [BankingReportApiController::class, 'exportReconciliationStatus']);
+    Route::get('accounts/reports/reconciliation-status/export/pdf', [BankingReportApiController::class, 'exportReconciliationStatusPdf']);
+    Route::get('accounts/reports/reconciliation-status/export/excel', [BankingReportApiController::class, 'exportReconciliationStatusExcel']);
+    Route::match(['get', 'post'], 'accounts/reports/reconciliation-status', [BankingReportApiController::class, 'reconciliationStatus']);
 
     // Profile Settings
     Route::post('change-password', [ProfileApiController::class, 'changePassword']);
