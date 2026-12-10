@@ -17,9 +17,25 @@ class ProfitAndLossExport implements FromArray, WithHeadings, WithStyles, Should
 
     public function __construct(array $rows, array $headings = ['Account', 'Total'], string $sheetTitle = 'Profit and Loss')
     {
-        $this->rows = $rows;
-        $this->headings = $headings;
+        $this->rows = array_map(fn (array $row) => array_map([$this, 'sanitizeCell'], $row), $rows);
+        $this->headings = array_map([$this, 'sanitizeCell'], $headings);
         $this->sheetTitle = substr($sheetTitle, 0, 31);
+    }
+
+    private function sanitizeCell(mixed $value): mixed
+    {
+        if (!is_string($value) || $value === '') {
+            return $value;
+        }
+        // Allow plain signed numbers (e.g. -23002.00) while neutralizing formula injection payloads.
+        if (is_numeric($value)) {
+            return $value;
+        }
+        if (preg_match('/^[=+\-@]/', $value)) {
+            return "'" . $value;
+        }
+
+        return $value;
     }
 
     public function array(): array
