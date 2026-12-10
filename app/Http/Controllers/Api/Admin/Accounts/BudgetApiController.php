@@ -17,10 +17,10 @@ class BudgetApiController extends ApiController
     private const BASE_CURRENCY = 'INR';
 
     private const PERIOD_MAP = [
-        'monthly'     => 'Monthly',
-        'quarterly'   => 'Quarterly',
+        'monthly' => 'Monthly',
+        'quarterly' => 'Quarterly',
         'half_yearly' => 'Half-Yearly',
-        'yearly'      => 'Yearly',
+        'yearly' => 'Yearly',
     ];
 
     private const PNL_INCOME_SECTIONS = ['income', 'otherIncome'];
@@ -32,12 +32,12 @@ class BudgetApiController extends ApiController
     public function index(Request $request): JsonResponse
     {
         $request->validate([
-            'period'      => 'nullable|string|max:30',
+            'period' => 'nullable|string|max:30',
             'fiscal_year' => 'nullable|string|max:50',
-            'search'      => 'nullable|string|max:150',
-            'sort_by'     => 'nullable|in:name,fiscal_year,budget_period,total_income,total_expense,net_profit_loss,created_at',
-            'sort_dir'    => 'nullable|in:asc,desc',
-            'per_page'    => 'nullable|integer|min:1|max:200',
+            'search' => 'nullable|string|max:150',
+            'sort_by' => 'nullable|in:name,fiscal_year,budget_period,total_income,total_expense,net_profit_loss,created_at',
+            'sort_dir' => 'nullable|in:asc,desc',
+            'per_page' => 'nullable|integer|min:1|max:200',
         ]);
 
         $companyId = auth('api')->user()?->company_id;
@@ -82,22 +82,22 @@ class BudgetApiController extends ApiController
         $perPage = max(1, (int) $request->input('per_page', 50));
         $paginated = $query->paginate($perPage);
 
-        $paginated->getCollection()->transform(fn (AccountsBudget $budget) => $this->formatBudget($budget));
+        $paginated->getCollection()->transform(fn(AccountsBudget $budget) => $this->formatBudget($budget));
 
         return $this->success([
             'budgets' => $paginated->items(),
             'summary' => [
-                'total_budgets'     => (int) ($summaryRow->total_budgets ?? 0),
-                'monthly_count'     => (int) ($summaryRow->monthly_count ?? 0),
-                'quarterly_count'   => (int) ($summaryRow->quarterly_count ?? 0),
+                'total_budgets' => (int) ($summaryRow->total_budgets ?? 0),
+                'monthly_count' => (int) ($summaryRow->monthly_count ?? 0),
+                'quarterly_count' => (int) ($summaryRow->quarterly_count ?? 0),
                 'half_yearly_count' => (int) ($summaryRow->half_yearly_count ?? 0),
-                'yearly_count'      => (int) ($summaryRow->yearly_count ?? 0),
+                'yearly_count' => (int) ($summaryRow->yearly_count ?? 0),
             ],
             'pagination' => [
                 'current_page' => $paginated->currentPage(),
-                'last_page'    => $paginated->lastPage(),
-                'per_page'     => $paginated->perPage(),
-                'total'        => $paginated->total(),
+                'last_page' => $paginated->lastPage(),
+                'per_page' => $paginated->perPage(),
+                'total' => $paginated->total(),
             ],
         ]);
     }
@@ -117,14 +117,14 @@ class BudgetApiController extends ApiController
             ->orderBy('account_name')
             ->get(['id', 'account_name', 'account_code', 'account_type', 'account_category']);
 
-        $formatAccount = fn (AccountsChartOfAccount $a) => [
-            'id'               => $a->id,
-            'name'             => $a->account_name,
-            'account_name'     => $a->account_name,
-            'account_code'     => $a->account_code,
-            'account_type'     => $a->account_type,
+        $formatAccount = fn(AccountsChartOfAccount $a) => [
+            'id' => $a->id,
+            'name' => $a->account_name,
+            'account_name' => $a->account_name,
+            'account_code' => $a->account_code,
+            'account_type' => $a->account_type,
             'account_category' => $a->account_category,
-            'section_key'      => $this->resolveSectionKey($a->account_type, $a->account_category),
+            'section_key' => $this->resolveSectionKey($a->account_type, $a->account_category),
         ];
 
         $now = Carbon::now();
@@ -134,23 +134,23 @@ class BudgetApiController extends ApiController
             $startYear = $currentFyStartYear + $offset;
             $endYear = $startYear + 1;
             $fiscalYears[] = [
-                'label'      => "Apr {$startYear} - Mar {$endYear}",
+                'label' => "Apr {$startYear} - Mar {$endYear}",
                 'start_date' => "{$startYear}-04-01",
-                'end_date'   => "{$endYear}-03-31",
+                'end_date' => "{$endYear}-03-31",
             ];
         }
 
         return $this->success([
             'base_currency' => self::BASE_CURRENCY,
-            'fiscal_years'  => $fiscalYears,
-            'periods'       => array_values(self::PERIOD_MAP),
-            'accounts'      => [
-                'income'    => $accounts->where('account_category', 'income')->map($formatAccount)->values(),
-                'expense'   => $accounts->where('account_category', 'expense')->map($formatAccount)->values(),
-                'asset'     => $accounts->where('account_category', 'asset')->map($formatAccount)->values(),
+            'fiscal_years' => $fiscalYears,
+            'periods' => array_values(self::PERIOD_MAP),
+            'accounts' => [
+                'income' => $accounts->where('account_category', 'income')->map($formatAccount)->values(),
+                'expense' => $accounts->where('account_category', 'expense')->map($formatAccount)->values(),
+                'asset' => $accounts->where('account_category', 'asset')->map($formatAccount)->values(),
                 'liability' => $accounts->where('account_category', 'liability')->map($formatAccount)->values(),
-                'equity'    => $accounts->where('account_category', 'equity')->map($formatAccount)->values(),
-                'all'       => $accounts->map($formatAccount)->values(),
+                'equity' => $accounts->where('account_category', 'equity')->map($formatAccount)->values(),
+                'all' => $accounts->map($formatAccount)->values(),
             ],
         ]);
     }
@@ -170,19 +170,19 @@ class BudgetApiController extends ApiController
 
         $budget = DB::transaction(function () use ($payload, $user, $companyId) {
             $budget = AccountsBudget::create([
-                'company_id'            => $companyId,
-                'name'                  => $payload['name'],
-                'fiscal_year'           => $payload['fiscal_year'],
-                'start_date'            => $payload['start_date'],
-                'end_date'              => $payload['end_date'],
-                'budget_period'         => $payload['budget_period'],
+                'company_id' => $companyId,
+                'name' => $payload['name'],
+                'fiscal_year' => $payload['fiscal_year'],
+                'start_date' => $payload['start_date'],
+                'end_date' => $payload['end_date'],
+                'budget_period' => $payload['budget_period'],
                 'include_balance_sheet' => $payload['include_balance_sheet'],
-                'currency_code'         => $payload['currency_code'],
-                'total_income'          => $payload['total_income'],
-                'total_expense'         => $payload['total_expense'],
-                'net_profit_loss'       => $payload['net_profit_loss'],
-                'created_by'            => $user?->id,
-                'updated_by'            => $user?->id,
+                'currency_code' => $payload['currency_code'],
+                'total_income' => $payload['total_income'],
+                'total_expense' => $payload['total_expense'],
+                'net_profit_loss' => $payload['net_profit_loss'],
+                'created_by' => $user?->id,
+                'updated_by' => $user?->id,
             ]);
 
             $this->syncBudgetLines($budget, $payload['lines']);
@@ -230,17 +230,17 @@ class BudgetApiController extends ApiController
 
         $updated = DB::transaction(function () use ($budget, $payload, $user) {
             $budget->update([
-                'name'                  => $payload['name'],
-                'fiscal_year'           => $payload['fiscal_year'],
-                'start_date'            => $payload['start_date'],
-                'end_date'              => $payload['end_date'],
-                'budget_period'         => $payload['budget_period'],
+                'name' => $payload['name'],
+                'fiscal_year' => $payload['fiscal_year'],
+                'start_date' => $payload['start_date'],
+                'end_date' => $payload['end_date'],
+                'budget_period' => $payload['budget_period'],
                 'include_balance_sheet' => $payload['include_balance_sheet'],
-                'currency_code'         => $payload['currency_code'],
-                'total_income'          => $payload['total_income'],
-                'total_expense'         => $payload['total_expense'],
-                'net_profit_loss'       => $payload['net_profit_loss'],
-                'updated_by'            => $user?->id,
+                'currency_code' => $payload['currency_code'],
+                'total_income' => $payload['total_income'],
+                'total_expense' => $payload['total_expense'],
+                'net_profit_loss' => $payload['net_profit_loss'],
+                'updated_by' => $user?->id,
             ]);
 
             $this->syncBudgetLines($budget, $payload['lines']);
@@ -270,13 +270,13 @@ class BudgetApiController extends ApiController
         }
 
         $validated = $request->validate([
-            'mode'             => 'required|in:fixed_amount,adjust_by_amount,adjust_by_percentage,previous_budget',
-            'account_id'       => 'nullable|integer',
-            'account_name'     => 'nullable|string|max:255',
-            'amount'           => 'required_if:mode,fixed_amount,adjust_by_amount,adjust_by_percentage|nullable|numeric',
+            'mode' => 'required|in:fixed_amount,adjust_by_amount,adjust_by_percentage,previous_budget',
+            'account_id' => 'nullable|integer',
+            'account_name' => 'nullable|string|max:255',
+            'amount' => 'required_if:mode,fixed_amount,adjust_by_amount,adjust_by_percentage|nullable|numeric',
             'adjustment_value' => 'required_if:mode,adjust_by_amount,adjust_by_percentage|nullable|numeric',
             'source_budget_id' => 'required_if:mode,previous_budget|nullable|integer',
-            'adjustment_type'  => 'nullable|in:none,amount,percentage',
+            'adjustment_type' => 'nullable|in:none,amount,percentage',
         ]);
 
         $budget->load('lines');
@@ -360,7 +360,7 @@ class BudgetApiController extends ApiController
 
                 $line->update([
                     'period_amounts' => $newAmounts,
-                    'total_amount'   => round(array_sum($newAmounts), 2),
+                    'total_amount' => round(array_sum($newAmounts), 2),
                 ]);
             }
 
@@ -385,7 +385,7 @@ class BudgetApiController extends ApiController
         }
 
         $validated = $request->validate([
-            'name'        => 'nullable|string|max:150',
+            'name' => 'nullable|string|max:150',
             'fiscal_year' => 'nullable|string|max:50',
         ]);
 
@@ -407,19 +407,19 @@ class BudgetApiController extends ApiController
             $budget->load('lines');
 
             $copy = AccountsBudget::create([
-                'company_id'            => $companyId,
-                'name'                  => $newName,
-                'fiscal_year'           => $fiscalYear,
-                'start_date'            => $startDate->toDateString(),
-                'end_date'              => $endDate->toDateString(),
-                'budget_period'         => $budget->budget_period,
+                'company_id' => $companyId,
+                'name' => $newName,
+                'fiscal_year' => $fiscalYear,
+                'start_date' => $startDate->toDateString(),
+                'end_date' => $endDate->toDateString(),
+                'budget_period' => $budget->budget_period,
                 'include_balance_sheet' => $budget->include_balance_sheet,
-                'currency_code'         => $budget->currency_code,
-                'total_income'          => $budget->total_income,
-                'total_expense'         => $budget->total_expense,
-                'net_profit_loss'       => $budget->net_profit_loss,
-                'created_by'            => $user?->id,
-                'updated_by'            => $user?->id,
+                'currency_code' => $budget->currency_code,
+                'total_income' => $budget->total_income,
+                'total_expense' => $budget->total_expense,
+                'net_profit_loss' => $budget->net_profit_loss,
+                'created_by' => $user?->id,
+                'updated_by' => $user?->id,
             ]);
 
             foreach ($budget->lines as $line) {
@@ -430,14 +430,14 @@ class BudgetApiController extends ApiController
                 }
 
                 AccountsBudgetLine::create([
-                    'budget_id'        => $copy->id,
-                    'account_id'       => $line->account_id,
-                    'account_name'     => $line->account_name,
-                    'account_type'     => $line->account_type,
+                    'budget_id' => $copy->id,
+                    'account_id' => $line->account_id,
+                    'account_name' => $line->account_name,
+                    'account_type' => $line->account_type,
                     'account_category' => $line->account_category,
-                    'section_key'      => $line->section_key,
-                    'period_amounts'   => $mappedAmounts,
-                    'total_amount'     => round(array_sum($mappedAmounts), 2),
+                    'section_key' => $line->section_key,
+                    'period_amounts' => $mappedAmounts,
+                    'total_amount' => round(array_sum($mappedAmounts), 2),
                 ]);
             }
 
@@ -524,22 +524,22 @@ class BudgetApiController extends ApiController
         ));
 
         $normalized = [
-            'name'                  => trim((string) $request->input('name', $existing?->name ?? '')),
-            'fiscal_year'           => $fiscalYear,
-            'budget_period'         => $budgetPeriod,
+            'name' => trim((string) $request->input('name', $existing?->name ?? '')),
+            'fiscal_year' => $fiscalYear,
+            'budget_period' => $budgetPeriod,
             'include_balance_sheet' => filter_var(
                 $request->input('include_balance_sheet', $request->input('includeBalanceSheet', $existing?->include_balance_sheet ?? false)),
                 FILTER_VALIDATE_BOOLEAN
             ),
-            'currency_code'         => strtoupper(trim((string) $request->input('currency_code', $request->input('currency', $existing?->currency_code ?? self::BASE_CURRENCY)))),
+            'currency_code' => strtoupper(trim((string) $request->input('currency_code', $request->input('currency', $existing?->currency_code ?? self::BASE_CURRENCY)))),
         ];
 
         $validated = validator($normalized, [
-            'name'                  => 'required|string|max:150',
-            'fiscal_year'           => 'required|string|max:50',
-            'budget_period'         => 'required|in:monthly,quarterly,half_yearly,yearly',
+            'name' => 'required|string|max:150',
+            'fiscal_year' => 'required|string|max:50',
+            'budget_period' => 'required|in:monthly,quarterly,half_yearly,yearly',
             'include_balance_sheet' => 'boolean',
-            'currency_code'         => 'required|string|max:10',
+            'currency_code' => 'required|string|max:10',
         ])->validate();
 
         // Unique budget name per company.
@@ -583,17 +583,17 @@ class BudgetApiController extends ApiController
         }
 
         return [
-            'name'                  => $validated['name'],
-            'fiscal_year'           => $validated['fiscal_year'],
-            'start_date'            => $startDate->toDateString(),
-            'end_date'              => $endDate->toDateString(),
-            'budget_period'         => $validated['budget_period'],
+            'name' => $validated['name'],
+            'fiscal_year' => $validated['fiscal_year'],
+            'start_date' => $startDate->toDateString(),
+            'end_date' => $endDate->toDateString(),
+            'budget_period' => $validated['budget_period'],
             'include_balance_sheet' => (bool) $validated['include_balance_sheet'],
-            'currency_code'         => $validated['currency_code'],
-            'lines'                 => $preparedLines,
-            'total_income'          => round($totalIncome, 2),
-            'total_expense'         => round($totalExpense, 2),
-            'net_profit_loss'       => round($totalIncome - $totalExpense, 2),
+            'currency_code' => $validated['currency_code'],
+            'lines' => $preparedLines,
+            'total_income' => round($totalIncome, 2),
+            'total_expense' => round($totalExpense, 2),
+            'net_profit_loss' => round($totalIncome - $totalExpense, 2),
         ];
     }
 
@@ -614,7 +614,7 @@ class BudgetApiController extends ApiController
         $allAccounts = $accountsQuery->get();
 
         $byId = $allAccounts->keyBy('id');
-        $byName = $allAccounts->keyBy(fn ($a) => strtolower($a->account_name));
+        $byName = $allAccounts->keyBy(fn($a) => strtolower($a->account_name));
 
         $linesByKey = [];
 
@@ -642,13 +642,13 @@ class BudgetApiController extends ApiController
 
             $dedupeKey = $account ? "id:{$account->id}" : 'name:' . strtolower($accountName);
             $linesByKey[$dedupeKey] = [
-                'account_id'       => $account?->id,
-                'account_name'     => $accountName,
-                'account_type'     => $accountType,
+                'account_id' => $account?->id,
+                'account_name' => $accountName,
+                'account_type' => $accountType,
                 'account_category' => $category,
-                'section_key'      => $sectionKey,
-                'period_amounts'   => $periodAmounts,
-                'total_amount'     => round(array_sum($periodAmounts), 2),
+                'section_key' => $sectionKey,
+                'period_amounts' => $periodAmounts,
+                'total_amount' => round(array_sum($periodAmounts), 2),
             ];
         };
 
@@ -686,16 +686,16 @@ class BudgetApiController extends ApiController
             }
 
             $listMappings = [
-                'incomeAccounts'    => 'income',
-                'income_accounts'   => 'income',
-                'expenseAccounts'   => 'expense',
-                'expense_accounts'  => 'expense',
-                'assetAccounts'     => 'asset',
-                'asset_accounts'    => 'asset',
+                'incomeAccounts' => 'income',
+                'income_accounts' => 'income',
+                'expenseAccounts' => 'expense',
+                'expense_accounts' => 'expense',
+                'assetAccounts' => 'asset',
+                'asset_accounts' => 'asset',
                 'liabilityAccounts' => 'liability',
                 'liability_accounts' => 'liability',
-                'equityAccounts'    => 'equity',
-                'equity_accounts'   => 'equity',
+                'equityAccounts' => 'equity',
+                'equity_accounts' => 'equity',
             ];
 
             foreach ($listMappings as $inputKey => $fallbackSection) {
@@ -753,10 +753,10 @@ class BudgetApiController extends ApiController
         }
 
         $budget->update([
-            'total_income'    => round($totalIncome, 2),
-            'total_expense'   => round($totalExpense, 2),
+            'total_income' => round($totalIncome, 2),
+            'total_expense' => round($totalExpense, 2),
             'net_profit_loss' => round($totalIncome - $totalExpense, 2),
-            'updated_by'      => $userId,
+            'updated_by' => $userId,
         ]);
     }
 
@@ -841,43 +841,43 @@ class BudgetApiController extends ApiController
     private function resolveSectionKey(string $accountType, string $accountCategory): string
     {
         return match ($accountType) {
-            'Other Income'       => 'otherIncome',
+            'Other Income' => 'otherIncome',
             'Cost Of Goods Sold' => 'cogs',
-            'Other Expense'      => 'otherExpense',
-            default              => match ($accountCategory) {
-                'income'    => 'income',
-                'expense'   => 'expense',
-                'asset'     => 'asset',
-                'liability' => 'liability',
-                'equity'    => 'equity',
-                default     => 'expense',
-            },
+            'Other Expense' => 'otherExpense',
+            default => match ($accountCategory) {
+                    'income' => 'income',
+                    'expense' => 'expense',
+                    'asset' => 'asset',
+                    'liability' => 'liability',
+                    'equity' => 'equity',
+                    default => 'expense',
+                },
         };
     }
 
     private function categoryFromSection(string $sectionKey): string
     {
         return match ($sectionKey) {
-            'income', 'otherIncome'        => 'income',
+            'income', 'otherIncome' => 'income',
             'cogs', 'expense', 'otherExpense' => 'expense',
-            'asset'                        => 'asset',
-            'liability'                    => 'liability',
-            'equity'                       => 'equity',
-            default                        => 'expense',
+            'asset' => 'asset',
+            'liability' => 'liability',
+            'equity' => 'equity',
+            default => 'expense',
         };
     }
 
     private function defaultTypeFromSection(string $sectionKey): string
     {
         return match ($sectionKey) {
-            'income'       => 'Income',
-            'otherIncome'  => 'Other Income',
-            'cogs'         => 'Cost Of Goods Sold',
+            'income' => 'Income',
+            'otherIncome' => 'Other Income',
+            'cogs' => 'Cost Of Goods Sold',
             'otherExpense' => 'Other Expense',
-            'asset'        => 'Other Asset',
-            'liability'    => 'Other Liability',
-            'equity'       => 'Equity',
-            default        => 'Expense',
+            'asset' => 'Other Asset',
+            'liability' => 'Other Liability',
+            'equity' => 'Equity',
+            default => 'Expense',
         };
     }
 
@@ -908,10 +908,10 @@ class BudgetApiController extends ApiController
         $periods = $this->generatePeriodLabels($budget->start_date, $budget->end_date, $budget->budget_period);
 
         $budgetData = [
-            'income'       => [],
-            'otherIncome'  => [],
-            'cogs'         => [],
-            'expense'      => [],
+            'income' => [],
+            'otherIncome' => [],
+            'cogs' => [],
+            'expense' => [],
             'otherExpense' => [],
         ];
 
@@ -942,48 +942,48 @@ class BudgetApiController extends ApiController
             $budgetData[$section][$line->account_name] = $amounts;
 
             match ($line->account_category) {
-                'income'    => $incomeAccounts[] = $line->account_name,
-                'expense'   => $expenseAccounts[] = $line->account_name,
-                'asset'     => $assetAccounts[] = $line->account_name,
+                'income' => $incomeAccounts[] = $line->account_name,
+                'expense' => $expenseAccounts[] = $line->account_name,
+                'asset' => $assetAccounts[] = $line->account_name,
                 'liability' => $liabilityAccounts[] = $line->account_name,
-                'equity'    => $equityAccounts[] = $line->account_name,
-                default     => null,
+                'equity' => $equityAccounts[] = $line->account_name,
+                default => null,
             };
         }
 
         $data = [
-            'id'                    => $budget->id,
-            'name'                  => $budget->name,
-            'fiscalYear'            => $budget->fiscal_year,
-            'fiscal_year'           => $budget->fiscal_year,
-            'start_date'            => $budget->start_date?->toDateString(),
-            'end_date'              => $budget->end_date?->toDateString(),
-            'period'                => self::PERIOD_MAP[$budget->budget_period] ?? 'Monthly',
-            'budget_period'         => $budget->budget_period,
-            'includeBalanceSheet'   => (bool) $budget->include_balance_sheet,
+            'id' => $budget->id,
+            'name' => $budget->name,
+            'fiscalYear' => $budget->fiscal_year,
+            'fiscal_year' => $budget->fiscal_year,
+            'start_date' => $budget->start_date?->toDateString(),
+            'end_date' => $budget->end_date?->toDateString(),
+            'period' => self::PERIOD_MAP[$budget->budget_period] ?? 'Monthly',
+            'budget_period' => $budget->budget_period,
+            'includeBalanceSheet' => (bool) $budget->include_balance_sheet,
             'include_balance_sheet' => (bool) $budget->include_balance_sheet,
-            'currency_code'         => $budget->currency_code,
-            'periods'               => $periods,
-            'incomeAccounts'        => array_values(array_unique($incomeAccounts)),
-            'expenseAccounts'       => array_values(array_unique($expenseAccounts)),
-            'assetAccounts'         => array_values(array_unique($assetAccounts)),
-            'liabilityAccounts'     => array_values(array_unique($liabilityAccounts)),
-            'equityAccounts'        => array_values(array_unique($equityAccounts)),
-            'budgetData'            => $budgetData,
-            'total_income'          => (float) $budget->total_income,
-            'total_expense'         => (float) $budget->total_expense,
-            'net_profit_loss'       => (float) $budget->net_profit_loss,
-            'created_at'            => $budget->created_at?->toISOString(),
-            'updated_at'            => $budget->updated_at?->toISOString(),
-            'lines'                 => $lines->map(fn (AccountsBudgetLine $l) => [
-                'id'               => $l->id,
-                'account_id'       => $l->account_id,
-                'account_name'     => $l->account_name,
-                'account_type'     => $l->account_type,
+            'currency_code' => $budget->currency_code,
+            'periods' => $periods,
+            'incomeAccounts' => array_values(array_unique($incomeAccounts)),
+            'expenseAccounts' => array_values(array_unique($expenseAccounts)),
+            'assetAccounts' => array_values(array_unique($assetAccounts)),
+            'liabilityAccounts' => array_values(array_unique($liabilityAccounts)),
+            'equityAccounts' => array_values(array_unique($equityAccounts)),
+            'budgetData' => $budgetData,
+            'total_income' => (float) $budget->total_income,
+            'total_expense' => (float) $budget->total_expense,
+            'net_profit_loss' => (float) $budget->net_profit_loss,
+            'created_at' => $budget->created_at?->toISOString(),
+            'updated_at' => $budget->updated_at?->toISOString(),
+            'lines' => $lines->map(fn(AccountsBudgetLine $l) => [
+                'id' => $l->id,
+                'account_id' => $l->account_id,
+                'account_name' => $l->account_name,
+                'account_type' => $l->account_type,
                 'account_category' => $l->account_category,
-                'section_key'      => $l->section_key,
-                'period_amounts'   => $l->period_amounts ?? [],
-                'total_amount'     => (float) $l->total_amount,
+                'section_key' => $l->section_key,
+                'period_amounts' => $l->period_amounts ?? [],
+                'total_amount' => (float) $l->total_amount,
             ])->values(),
         ];
 
@@ -1008,8 +1008,8 @@ class BudgetApiController extends ApiController
             }
 
             $data['period_totals'] = [
-                'income'          => $periodIncome,
-                'expense'         => $periodExpense,
+                'income' => $periodIncome,
+                'expense' => $periodExpense,
                 'net_profit_loss' => $periodNet,
             ];
         }
