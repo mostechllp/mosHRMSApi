@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\Admin\Accounts\PaymentReceivedReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\PurchasesExpensesReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringInvoiceReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\SalesReportApiController;
+use App\Http\Controllers\Api\Admin\Accounts\TaxReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ProjectApiController as AccountsProjectApiController;
 use App\Http\Controllers\Api\Admin\Accounts\PurchaseOrderApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringBillApiController;
@@ -993,6 +994,19 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
             Route::match(['get', 'post'], $pePrefix, [PurchasesExpensesReportApiController::class, $run]);
         }
 
+        // Reports -> Taxes (/api/admin/accounts/reports/*)
+        Route::get('reports/taxes/form-options', [TaxReportApiController::class, 'formOptions']);
+        foreach ([
+            'reports/tds-summary'             => ['tdsSummary', 'exportTdsSummary', 'exportTdsSummaryPdf', 'exportTdsSummaryExcel'],
+            'reports/tds-receivable-summary'  => ['tdsReceivableSummary', 'exportTdsReceivableSummary', 'exportTdsReceivableSummaryPdf', 'exportTdsReceivableSummaryExcel'],
+            'reports/tcs-payable-summary'     => ['tcsPayableSummary', 'exportTcsPayableSummary', 'exportTcsPayableSummaryPdf', 'exportTcsPayableSummaryExcel'],
+        ] as $taxPrefix => [$run, $exp, $pdf, $excel]) {
+            Route::get("{$taxPrefix}/export", [TaxReportApiController::class, $exp]);
+            Route::get("{$taxPrefix}/export/pdf", [TaxReportApiController::class, $pdf]);
+            Route::get("{$taxPrefix}/export/excel", [TaxReportApiController::class, $excel]);
+            Route::match(['get', 'post'], $taxPrefix, [TaxReportApiController::class, $run]);
+        }
+
         // Delivery Challans
         Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
         Route::get('delivery-challans/export', [DeliveryChallanApiController::class, 'export']);
@@ -1476,6 +1490,19 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
         Route::get("{$pePrefix}/export/pdf", [PurchasesExpensesReportApiController::class, $pdf]);
         Route::get("{$pePrefix}/export/excel", [PurchasesExpensesReportApiController::class, $excel]);
         Route::match(['get', 'post'], $pePrefix, [PurchasesExpensesReportApiController::class, $run]);
+    }
+
+    // Reports -> Taxes (/api/accounts/reports/*)
+    Route::get('reports/taxes/form-options', [TaxReportApiController::class, 'formOptions']);
+    foreach ([
+        'reports/tds-summary'             => ['tdsSummary', 'exportTdsSummary', 'exportTdsSummaryPdf', 'exportTdsSummaryExcel'],
+        'reports/tds-receivable-summary'  => ['tdsReceivableSummary', 'exportTdsReceivableSummary', 'exportTdsReceivableSummaryPdf', 'exportTdsReceivableSummaryExcel'],
+        'reports/tcs-payable-summary'     => ['tcsPayableSummary', 'exportTcsPayableSummary', 'exportTcsPayableSummaryPdf', 'exportTcsPayableSummaryExcel'],
+    ] as $taxPrefix => [$run, $exp, $pdf, $excel]) {
+        Route::get("{$taxPrefix}/export", [TaxReportApiController::class, $exp]);
+        Route::get("{$taxPrefix}/export/pdf", [TaxReportApiController::class, $pdf]);
+        Route::get("{$taxPrefix}/export/excel", [TaxReportApiController::class, $excel]);
+        Route::match(['get', 'post'], $taxPrefix, [TaxReportApiController::class, $run]);
     }
 
 
@@ -2100,6 +2127,19 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
         Route::get("{$pePrefix}/export/pdf", [PurchasesExpensesReportApiController::class, $pdf]);
         Route::get("{$pePrefix}/export/excel", [PurchasesExpensesReportApiController::class, $excel]);
         Route::match(['get', 'post'], $pePrefix, [PurchasesExpensesReportApiController::class, $run]);
+    }
+
+    // Accounts -> Taxes Reports (/api/employee/accounts/reports/*)
+    Route::get('accounts/reports/taxes/form-options', [TaxReportApiController::class, 'formOptions']);
+    foreach ([
+        'accounts/reports/tds-summary'             => ['tdsSummary', 'exportTdsSummary', 'exportTdsSummaryPdf', 'exportTdsSummaryExcel'],
+        'accounts/reports/tds-receivable-summary'  => ['tdsReceivableSummary', 'exportTdsReceivableSummary', 'exportTdsReceivableSummaryPdf', 'exportTdsReceivableSummaryExcel'],
+        'accounts/reports/tcs-payable-summary'     => ['tcsPayableSummary', 'exportTcsPayableSummary', 'exportTcsPayableSummaryPdf', 'exportTcsPayableSummaryExcel'],
+    ] as $taxPrefix => [$run, $exp, $pdf, $excel]) {
+        Route::get("{$taxPrefix}/export", [TaxReportApiController::class, $exp]);
+        Route::get("{$taxPrefix}/export/pdf", [TaxReportApiController::class, $pdf]);
+        Route::get("{$taxPrefix}/export/excel", [TaxReportApiController::class, $excel]);
+        Route::match(['get', 'post'], $taxPrefix, [TaxReportApiController::class, $run]);
     }
 
     // Profile Settings
