@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\Admin\Accounts\ItemApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ManualJournalApiController;
 use App\Http\Controllers\Api\Admin\Accounts\PayablesReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\PaymentReceivedReportApiController;
+use App\Http\Controllers\Api\Admin\Accounts\PurchasesExpensesReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringInvoiceReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\SalesReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ProjectApiController as AccountsProjectApiController;
@@ -978,6 +979,20 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
             Route::match(['get', 'post'], $payPrefix, [PayablesReportApiController::class, $run]);
         }
 
+        // Reports -> Purchases and Expenses (/api/admin/accounts/reports/*)
+        Route::get('reports/purchases-and-expenses/form-options', [PurchasesExpensesReportApiController::class, 'formOptions']);
+        foreach ([
+            'reports/purchases-by-vendor'  => ['purchasesByVendor', 'exportPurchasesByVendor', 'exportPurchasesByVendorPdf', 'exportPurchasesByVendorExcel'],
+            'reports/purchases-by-item'    => ['purchasesByItem', 'exportPurchasesByItem', 'exportPurchasesByItemPdf', 'exportPurchasesByItemExcel'],
+            'reports/expense-details'      => ['expenseDetails', 'exportExpenseDetails', 'exportExpenseDetailsPdf', 'exportExpenseDetailsExcel'],
+            'reports/expenses-by-category' => ['expensesByCategory', 'exportExpensesByCategory', 'exportExpensesByCategoryPdf', 'exportExpensesByCategoryExcel'],
+        ] as $pePrefix => [$run, $exp, $pdf, $excel]) {
+            Route::get("{$pePrefix}/export", [PurchasesExpensesReportApiController::class, $exp]);
+            Route::get("{$pePrefix}/export/pdf", [PurchasesExpensesReportApiController::class, $pdf]);
+            Route::get("{$pePrefix}/export/excel", [PurchasesExpensesReportApiController::class, $excel]);
+            Route::match(['get', 'post'], $pePrefix, [PurchasesExpensesReportApiController::class, $run]);
+        }
+
         // Delivery Challans
         Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
         Route::get('delivery-challans/export', [DeliveryChallanApiController::class, 'export']);
@@ -1447,6 +1462,20 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
         Route::get("{$payPrefix}/export/pdf", [PayablesReportApiController::class, $pdf]);
         Route::get("{$payPrefix}/export/excel", [PayablesReportApiController::class, $excel]);
         Route::match(['get', 'post'], $payPrefix, [PayablesReportApiController::class, $run]);
+    }
+
+    // Reports -> Purchases and Expenses (/api/accounts/reports/*)
+    Route::get('reports/purchases-and-expenses/form-options', [PurchasesExpensesReportApiController::class, 'formOptions']);
+    foreach ([
+        'reports/purchases-by-vendor'  => ['purchasesByVendor', 'exportPurchasesByVendor', 'exportPurchasesByVendorPdf', 'exportPurchasesByVendorExcel'],
+        'reports/purchases-by-item'    => ['purchasesByItem', 'exportPurchasesByItem', 'exportPurchasesByItemPdf', 'exportPurchasesByItemExcel'],
+        'reports/expense-details'      => ['expenseDetails', 'exportExpenseDetails', 'exportExpenseDetailsPdf', 'exportExpenseDetailsExcel'],
+        'reports/expenses-by-category' => ['expensesByCategory', 'exportExpensesByCategory', 'exportExpensesByCategoryPdf', 'exportExpensesByCategoryExcel'],
+    ] as $pePrefix => [$run, $exp, $pdf, $excel]) {
+        Route::get("{$pePrefix}/export", [PurchasesExpensesReportApiController::class, $exp]);
+        Route::get("{$pePrefix}/export/pdf", [PurchasesExpensesReportApiController::class, $pdf]);
+        Route::get("{$pePrefix}/export/excel", [PurchasesExpensesReportApiController::class, $excel]);
+        Route::match(['get', 'post'], $pePrefix, [PurchasesExpensesReportApiController::class, $run]);
     }
 
 
@@ -2057,6 +2086,20 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
         Route::get("{$payPrefix}/export/pdf", [PayablesReportApiController::class, $pdf]);
         Route::get("{$payPrefix}/export/excel", [PayablesReportApiController::class, $excel]);
         Route::match(['get', 'post'], $payPrefix, [PayablesReportApiController::class, $run]);
+    }
+
+    // Accounts -> Purchases and Expenses Reports (/api/employee/accounts/reports/*)
+    Route::get('accounts/reports/purchases-and-expenses/form-options', [PurchasesExpensesReportApiController::class, 'formOptions']);
+    foreach ([
+        'accounts/reports/purchases-by-vendor'  => ['purchasesByVendor', 'exportPurchasesByVendor', 'exportPurchasesByVendorPdf', 'exportPurchasesByVendorExcel'],
+        'accounts/reports/purchases-by-item'    => ['purchasesByItem', 'exportPurchasesByItem', 'exportPurchasesByItemPdf', 'exportPurchasesByItemExcel'],
+        'accounts/reports/expense-details'      => ['expenseDetails', 'exportExpenseDetails', 'exportExpenseDetailsPdf', 'exportExpenseDetailsExcel'],
+        'accounts/reports/expenses-by-category' => ['expensesByCategory', 'exportExpensesByCategory', 'exportExpensesByCategoryPdf', 'exportExpensesByCategoryExcel'],
+    ] as $pePrefix => [$run, $exp, $pdf, $excel]) {
+        Route::get("{$pePrefix}/export", [PurchasesExpensesReportApiController::class, $exp]);
+        Route::get("{$pePrefix}/export/pdf", [PurchasesExpensesReportApiController::class, $pdf]);
+        Route::get("{$pePrefix}/export/excel", [PurchasesExpensesReportApiController::class, $excel]);
+        Route::match(['get', 'post'], $pePrefix, [PurchasesExpensesReportApiController::class, $run]);
     }
 
     // Profile Settings
