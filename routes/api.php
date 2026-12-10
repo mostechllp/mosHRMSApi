@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\Admin\Accounts\DocumentFolderApiController as Accou
 use App\Http\Controllers\Api\Admin\Accounts\InvoiceApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ItemApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ManualJournalApiController;
+use App\Http\Controllers\Api\Admin\Accounts\PayablesReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\PaymentReceivedReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringInvoiceReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\SalesReportApiController;
@@ -961,6 +962,22 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::get('reports/recurring-invoice-details/export/excel', [RecurringInvoiceReportApiController::class, 'exportRecurringInvoiceDetailsExcel']);
         Route::match(['get', 'post'], 'reports/recurring-invoice-details', [RecurringInvoiceReportApiController::class, 'recurringInvoiceDetails']);
 
+        // Reports -> Payables (/api/admin/accounts/reports/*)
+        Route::get('reports/payables/form-options', [PayablesReportApiController::class, 'formOptions']);
+        foreach ([
+            'reports/vendor-balance-summary' => ['vendorBalanceSummary', 'exportVendorBalanceSummary', 'exportVendorBalanceSummaryPdf', 'exportVendorBalanceSummaryExcel'],
+            'reports/ap-aging-summary'       => ['apAgingSummary', 'exportApAgingSummary', 'exportApAgingSummaryPdf', 'exportApAgingSummaryExcel'],
+            'reports/ap-aging-details'       => ['apAgingDetails', 'exportApAgingDetails', 'exportApAgingDetailsPdf', 'exportApAgingDetailsExcel'],
+            'reports/bill-details'           => ['billDetails', 'exportBillDetails', 'exportBillDetailsPdf', 'exportBillDetailsExcel'],
+            'reports/vendor-credit-details'  => ['vendorCreditDetails', 'exportVendorCreditDetails', 'exportVendorCreditDetailsPdf', 'exportVendorCreditDetailsExcel'],
+            'reports/payments-made'          => ['paymentsMade', 'exportPaymentsMade', 'exportPaymentsMadePdf', 'exportPaymentsMadeExcel'],
+        ] as $payPrefix => [$run, $exp, $pdf, $excel]) {
+            Route::get("{$payPrefix}/export", [PayablesReportApiController::class, $exp]);
+            Route::get("{$payPrefix}/export/pdf", [PayablesReportApiController::class, $pdf]);
+            Route::get("{$payPrefix}/export/excel", [PayablesReportApiController::class, $excel]);
+            Route::match(['get', 'post'], $payPrefix, [PayablesReportApiController::class, $run]);
+        }
+
         // Delivery Challans
         Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
         Route::get('delivery-challans/export', [DeliveryChallanApiController::class, 'export']);
@@ -1415,6 +1432,22 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::get('reports/recurring-invoice-details/export/pdf', [RecurringInvoiceReportApiController::class, 'exportRecurringInvoiceDetailsPdf']);
     Route::get('reports/recurring-invoice-details/export/excel', [RecurringInvoiceReportApiController::class, 'exportRecurringInvoiceDetailsExcel']);
     Route::match(['get', 'post'], 'reports/recurring-invoice-details', [RecurringInvoiceReportApiController::class, 'recurringInvoiceDetails']);
+
+    // Reports -> Payables (/api/accounts/reports/*)
+    Route::get('reports/payables/form-options', [PayablesReportApiController::class, 'formOptions']);
+    foreach ([
+        'reports/vendor-balance-summary' => ['vendorBalanceSummary', 'exportVendorBalanceSummary', 'exportVendorBalanceSummaryPdf', 'exportVendorBalanceSummaryExcel'],
+        'reports/ap-aging-summary'       => ['apAgingSummary', 'exportApAgingSummary', 'exportApAgingSummaryPdf', 'exportApAgingSummaryExcel'],
+        'reports/ap-aging-details'       => ['apAgingDetails', 'exportApAgingDetails', 'exportApAgingDetailsPdf', 'exportApAgingDetailsExcel'],
+        'reports/bill-details'           => ['billDetails', 'exportBillDetails', 'exportBillDetailsPdf', 'exportBillDetailsExcel'],
+        'reports/vendor-credit-details'  => ['vendorCreditDetails', 'exportVendorCreditDetails', 'exportVendorCreditDetailsPdf', 'exportVendorCreditDetailsExcel'],
+        'reports/payments-made'          => ['paymentsMade', 'exportPaymentsMade', 'exportPaymentsMadePdf', 'exportPaymentsMadeExcel'],
+    ] as $payPrefix => [$run, $exp, $pdf, $excel]) {
+        Route::get("{$payPrefix}/export", [PayablesReportApiController::class, $exp]);
+        Route::get("{$payPrefix}/export/pdf", [PayablesReportApiController::class, $pdf]);
+        Route::get("{$payPrefix}/export/excel", [PayablesReportApiController::class, $excel]);
+        Route::match(['get', 'post'], $payPrefix, [PayablesReportApiController::class, $run]);
+    }
 
 
     // Delivery Challans (/api/accounts/delivery-challans)
@@ -2009,6 +2042,22 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
     Route::get('accounts/reports/recurring-invoice-details/export/pdf', [RecurringInvoiceReportApiController::class, 'exportRecurringInvoiceDetailsPdf']);
     Route::get('accounts/reports/recurring-invoice-details/export/excel', [RecurringInvoiceReportApiController::class, 'exportRecurringInvoiceDetailsExcel']);
     Route::match(['get', 'post'], 'accounts/reports/recurring-invoice-details', [RecurringInvoiceReportApiController::class, 'recurringInvoiceDetails']);
+
+    // Accounts -> Payables Reports (/api/employee/accounts/reports/*)
+    Route::get('accounts/reports/payables/form-options', [PayablesReportApiController::class, 'formOptions']);
+    foreach ([
+        'accounts/reports/vendor-balance-summary' => ['vendorBalanceSummary', 'exportVendorBalanceSummary', 'exportVendorBalanceSummaryPdf', 'exportVendorBalanceSummaryExcel'],
+        'accounts/reports/ap-aging-summary'       => ['apAgingSummary', 'exportApAgingSummary', 'exportApAgingSummaryPdf', 'exportApAgingSummaryExcel'],
+        'accounts/reports/ap-aging-details'       => ['apAgingDetails', 'exportApAgingDetails', 'exportApAgingDetailsPdf', 'exportApAgingDetailsExcel'],
+        'accounts/reports/bill-details'           => ['billDetails', 'exportBillDetails', 'exportBillDetailsPdf', 'exportBillDetailsExcel'],
+        'accounts/reports/vendor-credit-details'  => ['vendorCreditDetails', 'exportVendorCreditDetails', 'exportVendorCreditDetailsPdf', 'exportVendorCreditDetailsExcel'],
+        'accounts/reports/payments-made'          => ['paymentsMade', 'exportPaymentsMade', 'exportPaymentsMadePdf', 'exportPaymentsMadeExcel'],
+    ] as $payPrefix => [$run, $exp, $pdf, $excel]) {
+        Route::get("{$payPrefix}/export", [PayablesReportApiController::class, $exp]);
+        Route::get("{$payPrefix}/export/pdf", [PayablesReportApiController::class, $pdf]);
+        Route::get("{$payPrefix}/export/excel", [PayablesReportApiController::class, $excel]);
+        Route::match(['get', 'post'], $payPrefix, [PayablesReportApiController::class, $run]);
+    }
 
     // Profile Settings
     Route::post('change-password', [ProfileApiController::class, 'changePassword']);
