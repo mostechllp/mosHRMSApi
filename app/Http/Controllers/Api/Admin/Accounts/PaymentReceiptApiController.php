@@ -134,10 +134,10 @@ class PaymentReceiptApiController extends ApiController
 
         return $this->success([
             'next_payment_number' => $nextNumber,
-            'payment_modes'       => $paymentModes,
-            'deposit_accounts'    => $depositAccounts,
-            'customers'           => $customers,
-            'currencies'          => ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SAR'],
+            'payment_modes' => $paymentModes,
+            'deposit_accounts' => $depositAccounts,
+            'customers' => $customers,
+            'currencies' => ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SAR'],
         ]);
     }
 
@@ -147,31 +147,31 @@ class PaymentReceiptApiController extends ApiController
     public function store(Request $request): JsonResponse
     {
         $request->validate([
-            'customer_id'       => 'required_without:customerId|numeric',
-            'customerId'        => 'nullable|numeric',
-            'payment_number'    => 'required_without:paymentNumber|string|max:100',
-            'paymentNumber'     => 'nullable|string|max:100',
-            'payment_date'      => 'required_without:paymentDate|date',
-            'paymentDate'       => 'nullable|date',
-            'amount_received'   => 'required_without:amountReceived|numeric|min:0',
-            'amountReceived'    => 'nullable|numeric|min:0',
-            'currency'          => 'nullable|string|max:20',
-            'bank_charges'      => 'nullable|numeric|min:0',
-            'bankCharges'       => 'nullable|numeric|min:0',
-            'payment_mode'      => 'nullable|string|max:100',
-            'paymentMode'       => 'nullable|string|max:100',
-            'deposit_to'        => 'nullable|string|max:150',
-            'depositTo'         => 'nullable|string|max:150',
-            'reference_number'  => 'nullable|string|max:150',
-            'referenceNumber'   => 'nullable|string|max:150',
-            'is_tds_deducted'   => 'nullable|boolean',
-            'isTdsDeducted'     => 'nullable|boolean',
-            'tds_amount'        => 'nullable|numeric|min:0',
-            'tdsAmount'         => 'nullable|numeric|min:0',
-            'invoices'          => 'nullable|array',
-            'internal_notes'    => 'nullable|string',
-            'internalNotes'     => 'nullable|string',
-            'attachments'       => 'nullable|array',
+            'customer_id' => 'required_without:customerId|numeric',
+            'customerId' => 'nullable|numeric',
+            'payment_number' => 'required_without:paymentNumber|string|max:100',
+            'paymentNumber' => 'nullable|string|max:100',
+            'payment_date' => 'required_without:paymentDate|date',
+            'paymentDate' => 'nullable|date',
+            'amount_received' => 'required_without:amountReceived|numeric|min:0',
+            'amountReceived' => 'nullable|numeric|min:0',
+            'currency' => 'nullable|string|max:20',
+            'bank_charges' => 'nullable|numeric|min:0',
+            'bankCharges' => 'nullable|numeric|min:0',
+            'payment_mode' => 'nullable|string|max:100',
+            'paymentMode' => 'nullable|string|max:100',
+            'deposit_to' => 'nullable|string|max:150',
+            'depositTo' => 'nullable|string|max:150',
+            'reference_number' => 'nullable|string|max:150',
+            'referenceNumber' => 'nullable|string|max:150',
+            'is_tds_deducted' => 'nullable|boolean',
+            'isTdsDeducted' => 'nullable|boolean',
+            'tds_amount' => 'nullable|numeric|min:0',
+            'tdsAmount' => 'nullable|numeric|min:0',
+            'invoices' => 'nullable|array',
+            'internal_notes' => 'nullable|string',
+            'internalNotes' => 'nullable|string',
+            'attachments' => 'nullable|array',
         ]);
 
         $user = auth('api')->user();
@@ -206,27 +206,27 @@ class PaymentReceiptApiController extends ApiController
         DB::beginTransaction();
         try {
             $receipt = PaymentReceipt::create([
-                'company_id'       => $user?->company_id,
-                'customer_id'      => $customerId,
-                'customer_name'    => $customer?->display_name ?? $request->input('customer_name'),
-                'payment_number'   => $paymentNumber,
-                'payment_date'     => $paymentDate,
-                'amount_received'  => $amountReceived,
-                'currency'         => $currency,
-                'bank_charges'     => $bankCharges,
-                'payment_mode'     => $paymentMode,
-                'deposit_to'       => $depositTo,
+                'company_id' => $user?->company_id,
+                'customer_id' => $customerId,
+                'customer_name' => $customer?->display_name ?? $request->input('customer_name'),
+                'payment_number' => $paymentNumber,
+                'payment_date' => $paymentDate,
+                'amount_received' => $amountReceived,
+                'currency' => $currency,
+                'bank_charges' => $bankCharges,
+                'payment_mode' => $paymentMode,
+                'deposit_to' => $depositTo,
                 'reference_number' => $refNumber,
-                'is_tds_deducted'  => $isTds,
-                'tds_amount'       => $tdsAmount,
-                'applied_amount'   => $totalApplied,
-                'refunded_amount'  => $refundedAmount,
-                'excess_amount'    => $excessAmount,
-                'internal_notes'   => $request->input('internalNotes') ?? $request->input('internal_notes'),
-                'attachments'      => $request->input('attachments', []),
-                'status'           => 'received',
-                'source'           => 'user',
-                'created_by'       => $user?->id,
+                'is_tds_deducted' => $isTds,
+                'tds_amount' => $tdsAmount,
+                'applied_amount' => $totalApplied,
+                'refunded_amount' => $refundedAmount,
+                'excess_amount' => $excessAmount,
+                'internal_notes' => $request->input('internalNotes') ?? $request->input('internal_notes'),
+                'attachments' => $request->input('attachments', []),
+                'status' => 'received',
+                'source' => 'user',
+                'created_by' => $user?->id,
             ]);
 
             foreach ($invoices as $inv) {
@@ -238,11 +238,11 @@ class PaymentReceiptApiController extends ApiController
 
                 PaymentReceiptInvoice::create([
                     'payment_receipt_id' => $receipt->id,
-                    'invoice_number'     => $invNumber,
-                    'invoice_date'       => $invDate,
-                    'invoice_amount'     => $invAmount,
-                    'amount_due'         => $amountDue,
-                    'applied_amount'     => $applied,
+                    'invoice_number' => $invNumber,
+                    'invoice_date' => $invDate,
+                    'invoice_amount' => $invAmount,
+                    'amount_due' => $amountDue,
+                    'applied_amount' => $applied,
                 ]);
             }
 
@@ -311,11 +311,11 @@ class PaymentReceiptApiController extends ApiController
 
                     PaymentReceiptInvoice::create([
                         'payment_receipt_id' => $receipt->id,
-                        'invoice_number'     => $invNumber,
-                        'invoice_date'       => $invDate,
-                        'invoice_amount'     => $invAmount,
-                        'amount_due'         => $amountDue,
-                        'applied_amount'     => $applied,
+                        'invoice_number' => $invNumber,
+                        'invoice_date' => $invDate,
+                        'invoice_amount' => $invAmount,
+                        'amount_due' => $amountDue,
+                        'applied_amount' => $applied,
                     ]);
                 }
             }
@@ -324,27 +324,27 @@ class PaymentReceiptApiController extends ApiController
             $excessAmount = max(0.00, $amountReceived - ($totalApplied + $refundedAmount));
 
             $receipt->update([
-                'customer_id'      => $customerId,
-                'customer_name'    => $customer?->display_name ?? ($request->input('customer_name', $receipt->customer_name)),
-                'payment_number'   => $request->input('paymentNumber') ?? $request->input('payment_number', $receipt->payment_number),
-                'payment_date'     => $request->input('paymentDate') ?? $request->input('payment_date', $receipt->payment_date),
-                'amount_received'  => $amountReceived,
-                'currency'         => $request->input('currency', $receipt->currency),
-                'bank_charges'     => (float) ($request->input('bankCharges') ?? $request->input('bank_charges', $receipt->bank_charges)),
-                'payment_mode'     => $request->input('paymentMode') ?? $request->input('payment_mode', $receipt->payment_mode),
-                'deposit_to'       => $request->input('depositTo') ?? $request->input('deposit_to', $receipt->deposit_to),
+                'customer_id' => $customerId,
+                'customer_name' => $customer?->display_name ?? ($request->input('customer_name', $receipt->customer_name)),
+                'payment_number' => $request->input('paymentNumber') ?? $request->input('payment_number', $receipt->payment_number),
+                'payment_date' => $request->input('paymentDate') ?? $request->input('payment_date', $receipt->payment_date),
+                'amount_received' => $amountReceived,
+                'currency' => $request->input('currency', $receipt->currency),
+                'bank_charges' => (float) ($request->input('bankCharges') ?? $request->input('bank_charges', $receipt->bank_charges)),
+                'payment_mode' => $request->input('paymentMode') ?? $request->input('payment_mode', $receipt->payment_mode),
+                'deposit_to' => $request->input('depositTo') ?? $request->input('deposit_to', $receipt->deposit_to),
                 'reference_number' => $request->input('referenceNumber') ?? $request->input('reference_number', $receipt->reference_number),
-                'is_tds_deducted'  => $request->has('is_tds_deducted') || $request->has('isTdsDeducted')
+                'is_tds_deducted' => $request->has('is_tds_deducted') || $request->has('isTdsDeducted')
                     ? (bool) ($request->input('isTdsDeducted') ?? $request->input('is_tds_deducted'))
                     : $receipt->is_tds_deducted,
-                'tds_amount'       => (float) ($request->input('tdsAmount') ?? $request->input('tds_amount', $receipt->tds_amount)),
-                'applied_amount'   => $totalApplied,
-                'refunded_amount'  => $refundedAmount,
-                'excess_amount'    => $excessAmount,
-                'internal_notes'   => $request->input('internalNotes') ?? $request->input('internal_notes', $receipt->internal_notes),
-                'attachments'      => $request->input('attachments', $receipt->attachments),
-                'status'           => strtolower($request->input('status', $receipt->status)),
-                'updated_by'       => $user?->id,
+                'tds_amount' => (float) ($request->input('tdsAmount') ?? $request->input('tds_amount', $receipt->tds_amount)),
+                'applied_amount' => $totalApplied,
+                'refunded_amount' => $refundedAmount,
+                'excess_amount' => $excessAmount,
+                'internal_notes' => $request->input('internalNotes') ?? $request->input('internal_notes', $receipt->internal_notes),
+                'attachments' => $request->input('attachments', $receipt->attachments),
+                'status' => strtolower($request->input('status', $receipt->status)),
+                'updated_by' => $user?->id,
             ]);
 
             DB::commit();
@@ -429,9 +429,9 @@ class PaymentReceiptApiController extends ApiController
         $filename = 'payment_receipts_' . now()->format('YmdHis') . '.pdf';
 
         $pdf = Pdf::loadView('reports.generic_pdf', [
-            'data'     => $rows,
+            'data' => $rows,
             'headings' => $headings,
-            'title'    => 'Payment Receipts Report',
+            'title' => 'Payment Receipts Report',
         ])->setPaper('a4', 'landscape');
 
         return $pdf->download($filename);
@@ -457,8 +457,8 @@ class PaymentReceiptApiController extends ApiController
 
             return $this->success([
                 'imported_count' => $importer->getImportedCount(),
-                'skipped_count'  => $importer->getSkippedCount(),
-                'errors'         => $importer->getErrors(),
+                'skipped_count' => $importer->getSkippedCount(),
+                'errors' => $importer->getErrors(),
             ], 'Payment receipts imported successfully.');
         } catch (\Throwable $e) {
             return $this->error('Failed to import payment receipts: ' . $e->getMessage(), 422);
@@ -537,7 +537,8 @@ class PaymentReceiptApiController extends ApiController
 
         foreach ($requestedColumns as $col) {
             $colName = trim((string) $col);
-            if ($colName === '') continue;
+            if ($colName === '')
+                continue;
             $headings[] = $colName;
             $columnKeys[] = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $colName));
         }
@@ -603,7 +604,8 @@ class PaymentReceiptApiController extends ApiController
                 if ($user) {
                     auth('api')->setUser($user);
                 }
-            } catch (\Throwable $e) {}
+            } catch (\Throwable $e) {
+            }
         }
 
         if (!auth('api')->check()) {
