@@ -1109,7 +1109,6 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::get('reports/payable-details/export', [PayableReportApiController::class, 'exportPayableDetails']);
         Route::get('reports/payable-details', [PayableReportApiController::class, 'payableDetails']);
 
-
         // Delivery Challans
         Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
         Route::get('delivery-challans/export', [DeliveryChallanApiController::class, 'export']);
