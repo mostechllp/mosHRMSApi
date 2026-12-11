@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\Admin\Accounts\InvoiceApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ItemApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ManualJournalApiController;
 use App\Http\Controllers\Api\Admin\Accounts\PaymentReceivedReportApiController;
+use App\Http\Controllers\Api\Admin\Accounts\RecurringInvoiceReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\SalesReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ReceivablesReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RetentionReportApiController;
@@ -960,6 +961,13 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
             Route::match(['get', 'post'], $salesPrefix, [SalesReportApiController::class, $run]);
         }
 
+        // Reports -> Recurring Invoices (/api/admin/accounts/reports/recurring-*)
+        Route::get('reports/recurring-invoices/form-options', [RecurringInvoiceReportApiController::class, 'formOptions']);
+        Route::get('reports/recurring-invoice-details/export', [RecurringInvoiceReportApiController::class, 'exportRecurringInvoiceDetails']);
+        Route::get('reports/recurring-invoice-details/export/pdf', [RecurringInvoiceReportApiController::class, 'exportRecurringInvoiceDetailsPdf']);
+        Route::get('reports/recurring-invoice-details/export/excel', [RecurringInvoiceReportApiController::class, 'exportRecurringInvoiceDetailsExcel']);
+        Route::match(['get', 'post'], 'reports/recurring-invoice-details', [RecurringInvoiceReportApiController::class, 'recurringInvoiceDetails']);
+
         // Reports -> Receivables & Order Details (/api/admin/accounts/reports/*)
         Route::get('reports/receivables/form-options', [ReceivablesReportApiController::class, 'formOptions']);
         foreach ([
@@ -1032,7 +1040,6 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::get('reports/payable-summary', [PayableReportApiController::class, 'payableSummary']);
         Route::get('reports/payable-details/export', [PayableReportApiController::class, 'exportPayableDetails']);
         Route::get('reports/payable-details', [PayableReportApiController::class, 'payableDetails']);
-
 
         // Delivery Challans
         Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
@@ -1484,6 +1491,13 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
         Route::get("{$salesPrefix}/export/excel", [SalesReportApiController::class, $excel]);
         Route::match(['get', 'post'], $salesPrefix, [SalesReportApiController::class, $run]);
     }
+
+    // Reports -> Recurring Invoices (/api/accounts/reports/recurring-*)
+    Route::get('reports/recurring-invoices/form-options', [RecurringInvoiceReportApiController::class, 'formOptions']);
+    Route::get('reports/recurring-invoice-details/export', [RecurringInvoiceReportApiController::class, 'exportRecurringInvoiceDetails']);
+    Route::get('reports/recurring-invoice-details/export/pdf', [RecurringInvoiceReportApiController::class, 'exportRecurringInvoiceDetailsPdf']);
+    Route::get('reports/recurring-invoice-details/export/excel', [RecurringInvoiceReportApiController::class, 'exportRecurringInvoiceDetailsExcel']);
+    Route::match(['get', 'post'], 'reports/recurring-invoice-details', [RecurringInvoiceReportApiController::class, 'recurringInvoiceDetails']);
 
     // Reports -> Receivables & Order Details (/api/accounts/reports/*)
     Route::get('reports/receivables/form-options', [ReceivablesReportApiController::class, 'formOptions']);
@@ -2144,6 +2158,13 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
         Route::get("{$salesPrefix}/export/excel", [SalesReportApiController::class, $excel]);
         Route::match(['get', 'post'], $salesPrefix, [SalesReportApiController::class, $run]);
     }
+
+    // Accounts -> Recurring Invoices Reports (/api/employee/accounts/reports/recurring-*)
+    Route::get('accounts/reports/recurring-invoices/form-options', [RecurringInvoiceReportApiController::class, 'formOptions']);
+    Route::get('accounts/reports/recurring-invoice-details/export', [RecurringInvoiceReportApiController::class, 'exportRecurringInvoiceDetails']);
+    Route::get('accounts/reports/recurring-invoice-details/export/pdf', [RecurringInvoiceReportApiController::class, 'exportRecurringInvoiceDetailsPdf']);
+    Route::get('accounts/reports/recurring-invoice-details/export/excel', [RecurringInvoiceReportApiController::class, 'exportRecurringInvoiceDetailsExcel']);
+    Route::match(['get', 'post'], 'accounts/reports/recurring-invoice-details', [RecurringInvoiceReportApiController::class, 'recurringInvoiceDetails']);
 
     // Accounts -> Retention Reports (/api/employee/accounts/reports/*)
     Route::get('accounts/reports/retention/form-options', [RetentionReportApiController::class, 'formOptions']);
