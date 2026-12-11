@@ -244,6 +244,134 @@ class AccountantReportApiController extends ApiController
         return $this->downloadExcel($request, $report, 'trial_balance');
     }
 
+    /**
+     * 5. Account Transactions (r63)
+     */
+    public function accountTransactions(Request $request): JsonResponse
+    {
+        return $this->success($this->buildAccountTransactionsReport($request));
+    }
+
+    public function exportAccountTransactions(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildAccountTransactionsReport($request);
+
+        return $this->dispatchExport($request, $report, 'account_transactions');
+    }
+
+    public function exportAccountTransactionsPdf(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildAccountTransactionsReport($request);
+
+        return $this->downloadPdf($request, $report, 'account_transactions');
+    }
+
+    public function exportAccountTransactionsExcel(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildAccountTransactionsReport($request);
+
+        return $this->downloadExcel($request, $report, 'account_transactions');
+    }
+
+    /**
+     * 6. Account Type Transactions (r65)
+     */
+    public function accountTypeTransactions(Request $request): JsonResponse
+    {
+        return $this->success($this->buildAccountTypeTransactionsReport($request));
+    }
+
+    public function exportAccountTypeTransactions(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildAccountTypeTransactionsReport($request);
+
+        return $this->dispatchExport($request, $report, 'account_type_transactions');
+    }
+
+    public function exportAccountTypeTransactionsPdf(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildAccountTypeTransactionsReport($request);
+
+        return $this->downloadPdf($request, $report, 'account_type_transactions');
+    }
+
+    public function exportAccountTypeTransactionsExcel(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildAccountTypeTransactionsReport($request);
+
+        return $this->downloadExcel($request, $report, 'account_type_transactions');
+    }
+
+    /**
+     * 7. Day Book (r66)
+     */
+    public function dayBook(Request $request): JsonResponse
+    {
+        return $this->success($this->buildDayBookReport($request));
+    }
+
+    public function exportDayBook(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildDayBookReport($request);
+
+        return $this->dispatchExport($request, $report, 'day_book');
+    }
+
+    public function exportDayBookPdf(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildDayBookReport($request);
+
+        return $this->downloadPdf($request, $report, 'day_book');
+    }
+
+    public function exportDayBookExcel(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildDayBookReport($request);
+
+        return $this->downloadExcel($request, $report, 'day_book');
+    }
+
+    /**
+     * 8. Journal Report (r69)
+     */
+    public function journalReport(Request $request): JsonResponse
+    {
+        return $this->success($this->buildJournalReport($request));
+    }
+
+    public function exportJournalReport(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildJournalReport($request);
+
+        return $this->dispatchExport($request, $report, 'journal_report');
+    }
+
+    public function exportJournalReportPdf(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildJournalReport($request);
+
+        return $this->downloadPdf($request, $report, 'journal_report');
+    }
+
+    public function exportJournalReportExcel(Request $request)
+    {
+        $this->authenticateFromToken($request);
+        $report = $this->buildJournalReport($request);
+
+        return $this->downloadExcel($request, $report, 'journal_report');
+    }
+
     private function buildAccountTypeSummaryReport(Request $request): array
     {
         [$companyId, $companyName, $dateRangeKey, $startDate, $endDate, $basis, $baseCurrency] = $this->extractPeriodContext($request);
@@ -661,13 +789,407 @@ class AccountantReportApiController extends ApiController
         ];
     }
 
-    private function extractPeriodContext(Request $request): array
+    private function buildAccountTransactionsReport(Request $request): array
+    {
+        [$companyId, $companyName, $dateRangeKey, $startDate, $endDate, $basis, $baseCurrency] = $this->extractPeriodContext($request);
+
+        $chartIndex = $this->ledgerService->loadChartOfAccounts($companyId);
+        $postings = $this->ledgerService->collectPostings($companyId, $startDate, $endDate, $basis, $chartIndex);
+        $filtered = $this->filterPostings($request, $postings);
+
+        $totalDebit = 0.0;
+        $totalCredit = 0.0;
+        $rows = [];
+
+        foreach ($filtered as $row) {
+            $debit = round((float) $row['debit'], 2);
+            $credit = round((float) $row['credit'], 2);
+            $totalDebit += $debit;
+            $totalCredit += $credit;
+
+            $rows[] = [
+                'date'               => $row['date'],
+                'account_id'         => $row['account_id'],
+                'account'            => $row['account'],
+                'accountType'        => $row['account_type'],
+                'transactionDetails' => $row['transactionDetails'],
+                'transactionType'    => $row['transactionType'],
+                'transactionNo'      => $row['transactionNo'],
+                'referenceNo'        => $row['referenceNo'],
+                'entity_id'          => $row['entity_id'],
+                'debit'              => $debit,
+                'credit'             => $credit,
+                'amount'             => round($debit - $credit, 2),
+            ];
+        }
+
+        return [
+            'report_id'       => 'r63',
+            'report_name'     => 'Account Transactions',
+            'module'          => 'ACCOUNTANT',
+            'company_name'    => $companyName,
+            'basis'           => $basis,
+            'date_range'      => $dateRangeKey,
+            'start_date'      => $startDate->format('Y-m-d'),
+            'end_date'        => $endDate->format('Y-m-d'),
+            'display_period'  => 'From ' . $startDate->format('d/m/Y') . ' To ' . $endDate->format('d/m/Y'),
+            'base_currency'   => $baseCurrency,
+            'currency_symbol' => $this->getCurrencySymbol($baseCurrency),
+            'columns'         => [
+                ['key' => 'date', 'label' => 'DATE'],
+                ['key' => 'account', 'label' => 'ACCOUNT'],
+                ['key' => 'transactionDetails', 'label' => 'TRANSACTION DETAILS'],
+                ['key' => 'transactionType', 'label' => 'TRANSACTION TYPE'],
+                ['key' => 'transactionNo', 'label' => 'TRANSACTION#', 'format' => 'link'],
+                ['key' => 'referenceNo', 'label' => 'REFERENCE#'],
+                ['key' => 'debit', 'label' => 'DEBIT', 'align' => 'right', 'format' => 'currency'],
+                ['key' => 'credit', 'label' => 'CREDIT', 'align' => 'right', 'format' => 'currency'],
+                ['key' => 'amount', 'label' => 'AMOUNT', 'align' => 'right', 'format' => 'currency'],
+            ],
+            'rows'            => $rows,
+            'summary'         => [
+                'total_debit'  => round($totalDebit, 2),
+                'total_credit' => round($totalCredit, 2),
+                'net_amount'   => round($totalDebit - $totalCredit, 2),
+                'count'        => count($rows),
+            ],
+            'footer_note'     => "**Amount is displayed in your base currency {$baseCurrency}",
+        ];
+    }
+
+    private function buildAccountTypeTransactionsReport(Request $request): array
+    {
+        [$companyId, $companyName, $dateRangeKey, $startDate, $endDate, $basis, $baseCurrency] = $this->extractPeriodContext($request);
+
+        $chartIndex = $this->ledgerService->loadChartOfAccounts($companyId);
+        $postings = $this->ledgerService->collectPostings($companyId, $startDate, $endDate, $basis, $chartIndex);
+        $filtered = $this->filterPostings($request, $postings);
+
+        $grouped = $filtered->groupBy(fn (array $row) => $row['account_type'] ?: 'Other');
+        $orderedTypes = [];
+        foreach (self::ACCOUNT_TYPE_SUMMARY_GROUPS as $types) {
+            foreach ($types as $t) {
+                $orderedTypes[] = $t;
+            }
+        }
+        foreach ($grouped->keys() as $extraType) {
+            if (!in_array($extraType, $orderedTypes, true)) {
+                $orderedTypes[] = $extraType;
+            }
+        }
+
+        $rows = [];
+        $grandDebit = 0.0;
+        $grandCredit = 0.0;
+        $txnCount = 0;
+        $typeCount = 0;
+
+        foreach ($orderedTypes as $typeName) {
+            $group = $grouped->get($typeName);
+            if (!$group || $group->isEmpty()) {
+                continue;
+            }
+
+            $typeCount++;
+            $rows[] = [
+                'date'               => $typeName,
+                'account'            => null,
+                'transactionDetails' => null,
+                'transactionType'    => null,
+                'transactionNo'      => null,
+                'referenceNo'        => null,
+                'debit'              => null,
+                'credit'             => null,
+                'isHeading'          => true,
+            ];
+
+            $typeDebit = 0.0;
+            $typeCredit = 0.0;
+            foreach ($group as $row) {
+                $debit = round((float) $row['debit'], 2);
+                $credit = round((float) $row['credit'], 2);
+                $typeDebit += $debit;
+                $typeCredit += $credit;
+                $grandDebit += $debit;
+                $grandCredit += $credit;
+                $txnCount++;
+
+                $rows[] = [
+                    'date'               => $row['date'],
+                    'account_id'         => $row['account_id'],
+                    'account'            => $row['account'],
+                    'accountType'        => $typeName,
+                    'transactionDetails' => $row['transactionDetails'],
+                    'transactionType'    => $row['transactionType'],
+                    'transactionNo'      => $row['transactionNo'],
+                    'referenceNo'        => $row['referenceNo'],
+                    'entity_id'          => $row['entity_id'],
+                    'debit'              => $debit,
+                    'credit'             => $credit,
+                    'indent'             => true,
+                ];
+            }
+
+            $rows[] = [
+                'date'               => 'Total for ' . $typeName,
+                'account'            => null,
+                'transactionDetails' => null,
+                'transactionType'    => null,
+                'transactionNo'      => null,
+                'referenceNo'        => null,
+                'debit'              => round($typeDebit, 2),
+                'credit'             => round($typeCredit, 2),
+                'isTotal'            => true,
+            ];
+        }
+
+        return [
+            'report_id'       => 'r65',
+            'report_name'     => 'Account Type Transactions',
+            'module'          => 'ACCOUNTANT',
+            'company_name'    => $companyName,
+            'basis'           => $basis,
+            'date_range'      => $dateRangeKey,
+            'start_date'      => $startDate->format('Y-m-d'),
+            'end_date'        => $endDate->format('Y-m-d'),
+            'display_period'  => 'From ' . $startDate->format('d/m/Y') . ' To ' . $endDate->format('d/m/Y'),
+            'base_currency'   => $baseCurrency,
+            'currency_symbol' => $this->getCurrencySymbol($baseCurrency),
+            'columns'         => [
+                ['key' => 'date', 'label' => 'DATE'],
+                ['key' => 'account', 'label' => 'ACCOUNT'],
+                ['key' => 'transactionDetails', 'label' => 'TRANSACTION DETAILS'],
+                ['key' => 'transactionType', 'label' => 'TRANSACTION TYPE'],
+                ['key' => 'transactionNo', 'label' => 'TRANSACTION#', 'format' => 'link'],
+                ['key' => 'referenceNo', 'label' => 'REFERENCE#'],
+                ['key' => 'debit', 'label' => 'DEBIT', 'align' => 'right', 'format' => 'currency'],
+                ['key' => 'credit', 'label' => 'CREDIT', 'align' => 'right', 'format' => 'currency'],
+            ],
+            'rows'            => $rows,
+            'summary'         => [
+                'type_count'   => $typeCount,
+                'count'        => $txnCount,
+                'total_debit'  => round($grandDebit, 2),
+                'total_credit' => round($grandCredit, 2),
+            ],
+            'footer_note'     => "**Amount is displayed in your base currency {$baseCurrency}",
+        ];
+    }
+
+    private function buildDayBookReport(Request $request): array
+    {
+        $defaultRange = ($request->filled('start_date') || $request->filled('date_from')) ? 'custom' : 'today';
+        [$companyId, $companyName, $dateRangeKey, $startDate, $endDate, $basis, $baseCurrency] = $this->extractPeriodContext($request, $defaultRange);
+
+        $chartIndex = $this->ledgerService->loadChartOfAccounts($companyId);
+        $postings = $this->ledgerService->collectPostings($companyId, $startDate, $endDate, $basis, $chartIndex);
+        $filtered = $this->filterPostings($request, $postings);
+
+        $totalDebit = 0.0;
+        $totalCredit = 0.0;
+        $rows = [];
+
+        foreach ($filtered as $row) {
+            $debit = round((float) $row['debit'], 2);
+            $credit = round((float) $row['credit'], 2);
+            $totalDebit += $debit;
+            $totalCredit += $credit;
+
+            $rows[] = [
+                'date'               => $row['date'],
+                'account_id'         => $row['account_id'],
+                'account'            => $row['account'],
+                'transactionDetails' => $row['transactionDetails'],
+                'transactionType'    => $row['transactionType'],
+                'transactionNo'      => $row['transactionNo'],
+                'referenceNo'        => $row['referenceNo'],
+                'entity_id'          => $row['entity_id'],
+                'debit'              => $debit,
+                'credit'             => $credit,
+            ];
+        }
+
+        return [
+            'report_id'       => 'r66',
+            'report_name'     => 'Day Book',
+            'module'          => 'ACCOUNTANT',
+            'company_name'    => $companyName,
+            'basis'           => $basis,
+            'date_range'      => $dateRangeKey,
+            'start_date'      => $startDate->format('Y-m-d'),
+            'end_date'        => $endDate->format('Y-m-d'),
+            'display_period'  => $startDate->isSameDay($endDate)
+                ? 'On ' . $startDate->format('d/m/Y')
+                : 'From ' . $startDate->format('d/m/Y') . ' To ' . $endDate->format('d/m/Y'),
+            'base_currency'   => $baseCurrency,
+            'currency_symbol' => $this->getCurrencySymbol($baseCurrency),
+            'columns'         => [
+                ['key' => 'date', 'label' => 'DATE'],
+                ['key' => 'account', 'label' => 'ACCOUNT'],
+                ['key' => 'transactionDetails', 'label' => 'TRANSACTION DETAILS'],
+                ['key' => 'transactionType', 'label' => 'TRANSACTION TYPE'],
+                ['key' => 'transactionNo', 'label' => 'TRANSACTION#', 'format' => 'link'],
+                ['key' => 'referenceNo', 'label' => 'REFERENCE#'],
+                ['key' => 'debit', 'label' => 'DEBIT', 'align' => 'right', 'format' => 'currency'],
+                ['key' => 'credit', 'label' => 'CREDIT', 'align' => 'right', 'format' => 'currency'],
+            ],
+            'rows'            => $rows,
+            'summary'         => [
+                'total_debit'  => round($totalDebit, 2),
+                'total_credit' => round($totalCredit, 2),
+                'count'        => count($rows),
+            ],
+            'footer_note'     => "**Amount is displayed in your base currency {$baseCurrency}",
+        ];
+    }
+
+    private function buildJournalReport(Request $request): array
+    {
+        [$companyId, $companyName, $dateRangeKey, $startDate, $endDate, $basis, $baseCurrency] = $this->extractPeriodContext($request);
+
+        $chartIndex = $this->ledgerService->loadChartOfAccounts($companyId);
+        $postings = $this->ledgerService->collectPostings($companyId, $startDate, $endDate, $basis, $chartIndex);
+        $filtered = $this->filterPostings($request, $postings);
+
+        // Group into balanced journal entries (Date + Transaction Type + Transaction #)
+        $entries = $filtered->groupBy(function (array $row) {
+            $txnNo = trim((string) ($row['transactionNo'] ?? '')) ?: ('row_' . ($row['_sort_seq'] ?? 0));
+            return $row['date'] . '|' . $row['transactionType'] . '|' . $txnNo;
+        });
+
+        $rows = [];
+        $grandDebit = 0.0;
+        $grandCredit = 0.0;
+        $lineCount = 0;
+
+        foreach ($entries as $group) {
+            $first = $group->first();
+            $txnType = $first['transactionType'] ?: 'Journal';
+            $txnNo = $first['transactionNo'] ?: '';
+            $ref = $first['referenceNo'] ?: '';
+            $headerLabel = trim($first['date'] . ' — ' . $txnType . ($txnNo !== '' ? " #{$txnNo}" : ''));
+
+            $rows[] = [
+                'account'            => $headerLabel,
+                'transactionDetails' => $ref !== '' ? "Ref: {$ref}" : '',
+                'debit'              => null,
+                'credit'             => null,
+                'isHeading'          => true,
+            ];
+
+            $entryDebit = 0.0;
+            $entryCredit = 0.0;
+
+            foreach ($group as $line) {
+                $debit = round((float) $line['debit'], 2);
+                $credit = round((float) $line['credit'], 2);
+                $entryDebit += $debit;
+                $entryCredit += $credit;
+                $grandDebit += $debit;
+                $grandCredit += $credit;
+                $lineCount++;
+
+                $rows[] = [
+                    'date'               => $line['date'],
+                    'account_id'         => $line['account_id'],
+                    'account'            => $line['account'],
+                    'transactionDetails' => $line['transactionDetails'],
+                    'transactionType'    => $txnType,
+                    'transactionNo'      => $txnNo,
+                    'referenceNo'        => $ref,
+                    'debit'              => $debit,
+                    'credit'             => $credit,
+                    'indent'             => true,
+                ];
+            }
+
+            $rows[] = [
+                'account'            => 'Total',
+                'transactionDetails' => null,
+                'debit'              => round($entryDebit, 2),
+                'credit'             => round($entryCredit, 2),
+                'isTotal'            => true,
+            ];
+        }
+
+        return [
+            'report_id'       => 'r69',
+            'report_name'     => 'Journal Report',
+            'module'          => 'ACCOUNTANT',
+            'company_name'    => $companyName,
+            'basis'           => $basis,
+            'date_range'      => $dateRangeKey,
+            'start_date'      => $startDate->format('Y-m-d'),
+            'end_date'        => $endDate->format('Y-m-d'),
+            'display_period'  => 'From ' . $startDate->format('d/m/Y') . ' To ' . $endDate->format('d/m/Y'),
+            'base_currency'   => $baseCurrency,
+            'currency_symbol' => $this->getCurrencySymbol($baseCurrency),
+            'columns'         => [
+                ['key' => 'account', 'label' => 'ACCOUNT'],
+                ['key' => 'transactionDetails', 'label' => 'TRANSACTION DETAILS'],
+                ['key' => 'debit', 'label' => 'DEBIT', 'align' => 'right', 'format' => 'currency'],
+                ['key' => 'credit', 'label' => 'CREDIT', 'align' => 'right', 'format' => 'currency'],
+            ],
+            'rows'            => $rows,
+            'summary'         => [
+                'total_journals' => $entries->count(),
+                'total_lines'    => $lineCount,
+                'total_debit'    => round($grandDebit, 2),
+                'total_credit'   => round($grandCredit, 2),
+            ],
+            'footer_note'     => "**Amount is displayed in your base currency {$baseCurrency}",
+        ];
+    }
+
+    private function filterPostings(Request $request, \Illuminate\Support\Collection $postings): \Illuminate\Support\Collection
+    {
+        $accountIdFilter = $request->input('account_id');
+        $accountNameFilter = strtolower(trim((string) $request->input('account_name', '')));
+        $accountTypeFilter = strtolower(trim((string) $request->input('account_type', '')));
+        $categoryFilter = strtolower(trim((string) $request->input('account_category', '')));
+        $txnTypeFilter = strtolower(trim((string) $request->input('transaction_type', '')));
+        $search = strtolower(trim((string) $request->input('search', '')));
+
+        return $postings->filter(function (array $row) use ($accountIdFilter, $accountNameFilter, $accountTypeFilter, $categoryFilter, $txnTypeFilter, $search) {
+            if ($accountIdFilter && (int) ($row['account_id'] ?? 0) !== (int) $accountIdFilter) {
+                return false;
+            }
+            if ($accountNameFilter !== '' && strtolower((string) $row['account']) !== $accountNameFilter) {
+                return false;
+            }
+            if ($accountTypeFilter !== '' && strtolower((string) ($row['account_type'] ?? '')) !== $accountTypeFilter) {
+                return false;
+            }
+            if ($categoryFilter !== '' && strtolower((string) ($row['account_category'] ?? '')) !== $categoryFilter) {
+                return false;
+            }
+            if ($txnTypeFilter !== '' && $txnTypeFilter !== 'all' && strtolower((string) $row['transactionType']) !== $txnTypeFilter) {
+                return false;
+            }
+            if ($search !== '') {
+                $haystack = strtolower(implode(' ', [
+                    $row['account'] ?? '',
+                    $row['account_type'] ?? '',
+                    $row['transactionDetails'] ?? '',
+                    $row['transactionType'] ?? '',
+                    $row['transactionNo'] ?? '',
+                    $row['referenceNo'] ?? '',
+                ]));
+                if (!str_contains($haystack, $search)) {
+                    return false;
+                }
+            }
+            return true;
+        });
+    }
+
+    private function extractPeriodContext(Request $request, string $defaultRange = 'this_month'): array
     {
         $user = auth('api')->user();
         $companyId = $user?->company_id;
         $companyName = $companyId ? (Company::find($companyId)?->company_name ?? config('app.name', 'Company')) : config('app.name', 'Company');
 
-        $dateRangeKey = strtolower((string) $request->input('date_range', 'this_month'));
+        $dateRangeKey = strtolower((string) $request->input('date_range', $defaultRange));
         [$startDate, $endDate] = $this->resolveDateRange(
             $dateRangeKey,
             $request->input('start_date') ?? $request->input('date_from'),
