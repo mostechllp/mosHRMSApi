@@ -39,6 +39,7 @@ use App\Http\Controllers\Api\Admin\Accounts\TaxReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ReceivablesReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RetentionReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\ProjectApiController as AccountsProjectApiController;
+use App\Http\Controllers\Api\Admin\Accounts\ProjectsTimesheetReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\PurchaseOrderApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringBillApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringExpenseApiController;
@@ -1022,6 +1023,19 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::get('reports/reconciliation-status/export/excel', [BankingReportApiController::class, 'exportReconciliationStatusExcel']);
         Route::match(['get', 'post'], 'reports/reconciliation-status', [BankingReportApiController::class, 'reconciliationStatus']);
 
+        // Reports -> Projects and Timesheet (/api/admin/accounts/reports/*)
+        Route::get('reports/projects-timesheet/form-options', [ProjectsTimesheetReportApiController::class, 'formOptions']);
+        foreach ([
+            'reports/timesheet-details'              => ['timesheetDetails', 'exportTimesheetDetails', 'exportTimesheetDetailsPdf', 'exportTimesheetDetailsExcel'],
+            'reports/timesheet-profitability-summary'=> ['timesheetProfitabilitySummary', 'exportTimesheetProfitabilitySummary', 'exportTimesheetProfitabilitySummaryPdf', 'exportTimesheetProfitabilitySummaryExcel'],
+            'reports/project-summary'                => ['projectSummary', 'exportProjectSummary', 'exportProjectSummaryPdf', 'exportProjectSummaryExcel'],
+        ] as $ptPrefix => [$run, $exp, $pdf, $excel]) {
+            Route::get("{$ptPrefix}/export", [ProjectsTimesheetReportApiController::class, $exp]);
+            Route::get("{$ptPrefix}/export/pdf", [ProjectsTimesheetReportApiController::class, $pdf]);
+            Route::get("{$ptPrefix}/export/excel", [ProjectsTimesheetReportApiController::class, $excel]);
+            Route::match(['get', 'post'], $ptPrefix, [ProjectsTimesheetReportApiController::class, $run]);
+        }
+
         // Reports -> Receivables & Order Details (/api/admin/accounts/reports/*)
         Route::get('reports/receivables/form-options', [ReceivablesReportApiController::class, 'formOptions']);
         foreach ([
@@ -1094,7 +1108,6 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::get('reports/payable-summary', [PayableReportApiController::class, 'payableSummary']);
         Route::get('reports/payable-details/export', [PayableReportApiController::class, 'exportPayableDetails']);
         Route::get('reports/payable-details', [PayableReportApiController::class, 'payableDetails']);
-
 
         // Delivery Challans
         Route::get('delivery-challans/customers', [DeliveryChallanApiController::class, 'customers']);
@@ -1603,6 +1616,19 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::get('reports/reconciliation-status/export/pdf', [BankingReportApiController::class, 'exportReconciliationStatusPdf']);
     Route::get('reports/reconciliation-status/export/excel', [BankingReportApiController::class, 'exportReconciliationStatusExcel']);
     Route::match(['get', 'post'], 'reports/reconciliation-status', [BankingReportApiController::class, 'reconciliationStatus']);
+
+    // Reports -> Projects and Timesheet (/api/accounts/reports/*)
+    Route::get('reports/projects-timesheet/form-options', [ProjectsTimesheetReportApiController::class, 'formOptions']);
+    foreach ([
+        'reports/timesheet-details'              => ['timesheetDetails', 'exportTimesheetDetails', 'exportTimesheetDetailsPdf', 'exportTimesheetDetailsExcel'],
+        'reports/timesheet-profitability-summary'=> ['timesheetProfitabilitySummary', 'exportTimesheetProfitabilitySummary', 'exportTimesheetProfitabilitySummaryPdf', 'exportTimesheetProfitabilitySummaryExcel'],
+        'reports/project-summary'                => ['projectSummary', 'exportProjectSummary', 'exportProjectSummaryPdf', 'exportProjectSummaryExcel'],
+    ] as $ptPrefix => [$run, $exp, $pdf, $excel]) {
+        Route::get("{$ptPrefix}/export", [ProjectsTimesheetReportApiController::class, $exp]);
+        Route::get("{$ptPrefix}/export/pdf", [ProjectsTimesheetReportApiController::class, $pdf]);
+        Route::get("{$ptPrefix}/export/excel", [ProjectsTimesheetReportApiController::class, $excel]);
+        Route::match(['get', 'post'], $ptPrefix, [ProjectsTimesheetReportApiController::class, $run]);
+    }
 
     // Reports -> Receivables & Order Details (/api/accounts/reports/*)
     Route::get('reports/receivables/form-options', [ReceivablesReportApiController::class, 'formOptions']);
@@ -2320,6 +2346,19 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
     Route::get('accounts/reports/reconciliation-status/export/pdf', [BankingReportApiController::class, 'exportReconciliationStatusPdf']);
     Route::get('accounts/reports/reconciliation-status/export/excel', [BankingReportApiController::class, 'exportReconciliationStatusExcel']);
     Route::match(['get', 'post'], 'accounts/reports/reconciliation-status', [BankingReportApiController::class, 'reconciliationStatus']);
+
+    // Accounts -> Projects and Timesheet Reports (/api/employee/accounts/reports/*)
+    Route::get('accounts/reports/projects-timesheet/form-options', [ProjectsTimesheetReportApiController::class, 'formOptions']);
+    foreach ([
+        'accounts/reports/timesheet-details'              => ['timesheetDetails', 'exportTimesheetDetails', 'exportTimesheetDetailsPdf', 'exportTimesheetDetailsExcel'],
+        'accounts/reports/timesheet-profitability-summary'=> ['timesheetProfitabilitySummary', 'exportTimesheetProfitabilitySummary', 'exportTimesheetProfitabilitySummaryPdf', 'exportTimesheetProfitabilitySummaryExcel'],
+        'accounts/reports/project-summary'                => ['projectSummary', 'exportProjectSummary', 'exportProjectSummaryPdf', 'exportProjectSummaryExcel'],
+    ] as $ptPrefix => [$run, $exp, $pdf, $excel]) {
+        Route::get("{$ptPrefix}/export", [ProjectsTimesheetReportApiController::class, $exp]);
+        Route::get("{$ptPrefix}/export/pdf", [ProjectsTimesheetReportApiController::class, $pdf]);
+        Route::get("{$ptPrefix}/export/excel", [ProjectsTimesheetReportApiController::class, $excel]);
+        Route::match(['get', 'post'], $ptPrefix, [ProjectsTimesheetReportApiController::class, $run]);
+    }
 
     // Accounts -> Retention Reports (/api/employee/accounts/reports/*)
     Route::get('accounts/reports/retention/form-options', [RetentionReportApiController::class, 'formOptions']);
