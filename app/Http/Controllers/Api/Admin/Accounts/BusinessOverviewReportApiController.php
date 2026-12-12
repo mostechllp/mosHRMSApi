@@ -69,13 +69,13 @@ class BusinessOverviewReportApiController extends ApiController
         $companyId = $user?->company_id;
 
         $customers = AccountsCustomer::query()
-            ->when($companyId, fn($q) => $q->where(fn($sub) => $sub->where('company_id', $companyId)->orWhereNull('company_id')))
+            ->when($companyId !== null, fn($q) => $q->where('company_id', $companyId), fn($q) => $q->whereNull('company_id'))
             ->select('id', 'display_name', 'company_name')
             ->orderBy('display_name')
             ->get();
 
         $vendors = AccountsVendor::query()
-            ->when($companyId, fn($q) => $q->where(fn($sub) => $sub->where('company_id', $companyId)->orWhereNull('company_id')))
+            ->when($companyId !== null, fn($q) => $q->where('company_id', $companyId), fn($q) => $q->whereNull('company_id'))
             ->select('id', 'name', 'display_name', 'company_name')
             ->orderBy('name')
             ->get();

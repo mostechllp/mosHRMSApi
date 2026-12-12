@@ -243,12 +243,12 @@ class SalesReportApiController extends ApiController
 
         return response()->streamDownload(function () use ($payload, $headings, $keys) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, $headings);
+            fputcsv($out, array_map([$this, 'sanitizeCsvCell'], $headings));
 
             foreach ($payload['rows'] as $row) {
                 $line = [];
                 foreach ($keys as $k) {
-                    $line[] = $row[$k] ?? '';
+                    $line[] = $this->sanitizeCsvCell($row[$k] ?? '');
                 }
                 fputcsv($out, $line);
             }
@@ -257,6 +257,18 @@ class SalesReportApiController extends ApiController
         }, $fileName, [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
+    }
+
+    private function sanitizeCsvCell(mixed $value): mixed
+    {
+        if (!is_string($value) || $value === '' || is_numeric($value)) {
+            return $value;
+        }
+        if (preg_match('/^[=+\-@]/', $value)) {
+            return "'" . $value;
+        }
+
+        return $value;
     }
 
     private function downloadExcel(array $payload, string $slug): BinaryFileResponse

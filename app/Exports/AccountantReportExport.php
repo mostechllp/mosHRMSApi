@@ -17,9 +17,24 @@ class AccountantReportExport implements FromArray, WithHeadings, WithStyles, Sho
 
     public function __construct(array $rows, array $headings, string $sheetTitle = 'Report')
     {
-        $this->rows = $rows;
-        $this->headings = $headings;
+        $this->rows = array_map(
+            fn (array $row) => array_map([$this, 'sanitizeCell'], $row),
+            $rows
+        );
+        $this->headings = array_map([$this, 'sanitizeCell'], $headings);
         $this->sheetTitle = substr($sheetTitle, 0, 31);
+    }
+
+    private function sanitizeCell(mixed $value): mixed
+    {
+        if (!is_string($value) || $value === '' || is_numeric($value)) {
+            return $value;
+        }
+        if (preg_match('/^[=+\-@]/', $value)) {
+            return "'" . $value;
+        }
+
+        return $value;
     }
 
     public function array(): array

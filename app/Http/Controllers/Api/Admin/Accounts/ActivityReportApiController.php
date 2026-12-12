@@ -50,7 +50,7 @@ class ActivityReportApiController extends ApiController
         $companyId = auth('api')->user()?->company_id;
 
         $users = User::query()
-            ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+            ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
             ->orderBy('username')
             ->get(['id', 'username', 'email'])
             ->map(fn (User $u) => [
@@ -395,7 +395,7 @@ class ActivityReportApiController extends ApiController
         if ($moduleFilter === 'all' || $moduleFilter === 'transaction locking') {
             $tlLogs = AccountsTransactionLockLog::query()
                 ->with('actor:id,username,email')
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
                 ->when($userIdFilter, fn ($q) => $q->where('performed_by', $userIdFilter))
                 ->when($dateFrom, fn ($q) => $q->whereDate('created_at', '>=', $dateFrom))
                 ->when($dateTo, fn ($q) => $q->whereDate('created_at', '<=', $dateTo))
@@ -419,7 +419,7 @@ class ActivityReportApiController extends ApiController
         if ($moduleFilter === 'all' || $moduleFilter === 'bulk update') {
             $buLogs = AccountsBulkUpdateLog::query()
                 ->with('actor:id,username,email')
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
                 ->when($userIdFilter, fn ($q) => $q->where('performed_by', $userIdFilter))
                 ->when($dateFrom, fn ($q) => $q->whereDate('created_at', '>=', $dateFrom))
                 ->when($dateTo, fn ($q) => $q->whereDate('created_at', '<=', $dateTo))
@@ -459,7 +459,7 @@ class ActivityReportApiController extends ApiController
 
             $q = $modelClass::query()
                 ->with('creator:id,username,email')
-                ->when($companyId, fn ($qr) => $qr->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                ->when($companyId !== null, fn ($qr) => $qr->where('company_id', $companyId), fn ($qr) => $qr->whereNull('company_id'))
                 ->when($userIdFilter, fn ($qr) => $qr->where('created_by', $userIdFilter))
                 ->when($dateFrom, fn ($qr) => $qr->whereDate('created_at', '>=', $dateFrom))
                 ->when($dateTo, fn ($qr) => $qr->whereDate('created_at', '<=', $dateTo));
@@ -578,7 +578,7 @@ class ActivityReportApiController extends ApiController
 
         // 1. Overdue Unpaid Invoices
         $overdueInvoices = AccountsInvoice::query()
-            ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+            ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
             ->where('balance_due', '>', 0)
             ->whereNotIn('status', ['void', 'draft'])
             ->whereDate('due_date', '<', $today)
@@ -603,7 +603,7 @@ class ActivityReportApiController extends ApiController
 
         // 2. Overdue Unpaid Bills
         $overdueBills = AccountsBill::query()
-            ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+            ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
             ->where('balance_due', '>', 0)
             ->whereNotIn('status', ['void', 'draft', 'Void', 'Draft'])
             ->whereDate('due_date', '<', $today)
@@ -628,7 +628,7 @@ class ActivityReportApiController extends ApiController
 
         // 3. Unbalanced or Draft Manual Journals
         $journals = AccountsManualJournal::query()
-            ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+            ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
             ->when($dateFrom, fn ($q) => $q->whereDate('journal_date', '>=', $dateFrom))
             ->when($dateTo, fn ($q) => $q->whereDate('journal_date', '<=', $dateTo))
             ->where(function ($q) {
@@ -655,7 +655,7 @@ class ActivityReportApiController extends ApiController
 
         // 4. Excess Unapplied Customer Receipts
         $excessReceipts = PaymentReceipt::query()
-            ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+            ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
             ->where('excess_amount', '>', 0)
             ->whereNotIn('status', ['void', 'draft'])
             ->when($dateFrom, fn ($q) => $q->whereDate('payment_date', '>=', $dateFrom))
@@ -678,7 +678,7 @@ class ActivityReportApiController extends ApiController
 
         // 5. Voided Invoices & Credit Notes
         $voidInvoices = AccountsInvoice::query()
-            ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+            ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
             ->whereRaw('LOWER(status) = ?', ['void'])
             ->when($dateFrom, fn ($q) => $q->whereDate('invoice_date', '>=', $dateFrom))
             ->when($dateTo, fn ($q) => $q->whereDate('invoice_date', '<=', $dateTo))
@@ -788,7 +788,7 @@ class ActivityReportApiController extends ApiController
 
         // 1. Customers with Portal Access enabled
         $portalCustomers = AccountsCustomer::query()
-            ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+            ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
             ->where('portal_access', true)
             ->when($dateFrom, fn ($q) => $q->whereDate('updated_at', '>=', $dateFrom))
             ->when($dateTo, fn ($q) => $q->whereDate('updated_at', '<=', $dateTo))
@@ -809,7 +809,7 @@ class ActivityReportApiController extends ApiController
 
         // 2. Shared Purchase Order Portal Links (share_token)
         $sharedPOs = AccountsPurchaseOrder::query()
-            ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+            ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
             ->whereNotNull('share_token')
             ->when($dateFrom, fn ($q) => $q->whereDate('updated_at', '>=', $dateFrom))
             ->when($dateTo, fn ($q) => $q->whereDate('updated_at', '<=', $dateTo))
@@ -835,8 +835,8 @@ class ActivityReportApiController extends ApiController
             ['Payment Receipt', PaymentReceipt::class, 'payment_number', 'customer_name'],
         ] as [$label, $modelClass, $numCol, $partyCol]) {
             $portalDocs = $modelClass::query()
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
-                ->whereRaw('LOWER(COALESCE(source, "")) = ?', ['portal'])
+                ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
+                ->whereRaw("LOWER(COALESCE(source, '')) = ?", ['portal'])
                 ->when($dateFrom, fn ($q) => $q->whereDate('created_at', '>=', $dateFrom))
                 ->when($dateTo, fn ($q) => $q->whereDate('created_at', '<=', $dateTo))
                 ->get();
@@ -1047,8 +1047,8 @@ class ActivityReportApiController extends ApiController
                 continue;
             }
             $count = $modelClass::query()
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
-                ->whereRaw('LOWER(COALESCE(source, "")) = ?', ['api'])
+                ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
+                ->whereRaw("LOWER(COALESCE(source, '')) = ?", ['api'])
                 ->when($dateFrom, fn ($q) => $q->whereDate('created_at', '>=', $dateFrom))
                 ->when($dateTo, fn ($q) => $q->whereDate('created_at', '<=', $dateTo))
                 ->count();

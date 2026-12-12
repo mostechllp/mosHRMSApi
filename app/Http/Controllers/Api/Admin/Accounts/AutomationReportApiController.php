@@ -141,7 +141,7 @@ class AutomationReportApiController extends ApiController
         // 0. Custom workflow_rules table if present
         if (Schema::hasTable('accounts_workflow_rules')) {
             $wrQuery = DB::table('accounts_workflow_rules')
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
                 ->where('rule_type', 'date_based');
             foreach ($wrQuery->get() as $wr) {
                 $rows->push([
@@ -163,7 +163,7 @@ class AutomationReportApiController extends ApiController
         // 1. Recurring Invoices (accounts_recurring_invoices)
         if ($moduleFilter === 'all' || $moduleFilter === 'recurring invoices') {
             $riQuery = AccountsRecurringInvoice::query()
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
                 ->when($dateFrom, fn ($q) => $q->whereDate('next_invoice_date', '>=', $dateFrom))
                 ->when($dateTo, fn ($q) => $q->whereDate('next_invoice_date', '<=', $dateTo));
 
@@ -187,7 +187,7 @@ class AutomationReportApiController extends ApiController
         // 2. Recurring Bills (accounts_recurring_bills)
         if ($moduleFilter === 'all' || $moduleFilter === 'recurring bills') {
             $rbQuery = AccountsRecurringBill::query()
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
                 ->when($dateFrom, fn ($q) => $q->whereDate('next_bill_date', '>=', $dateFrom))
                 ->when($dateTo, fn ($q) => $q->whereDate('next_bill_date', '<=', $dateTo));
 
@@ -211,7 +211,7 @@ class AutomationReportApiController extends ApiController
         // 3. Recurring Expenses (accounts_recurring_expenses)
         if ($moduleFilter === 'all' || $moduleFilter === 'recurring expenses') {
             $reQuery = AccountsRecurringExpense::query()
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
                 ->when($dateFrom, fn ($q) => $q->whereDate('next_expense_date', '>=', $dateFrom))
                 ->when($dateTo, fn ($q) => $q->whereDate('next_expense_date', '<=', $dateTo));
 
@@ -235,7 +235,7 @@ class AutomationReportApiController extends ApiController
         // 4. Auto-Reversing Manual Journals (reverse_date set)
         if ($moduleFilter === 'all' || $moduleFilter === 'manual journals') {
             $mjQuery = AccountsManualJournal::query()
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
                 ->whereNotNull('reverse_date')
                 ->when($dateFrom, fn ($q) => $q->whereDate('reverse_date', '>=', $dateFrom))
                 ->when($dateTo, fn ($q) => $q->whereDate('reverse_date', '<=', $dateTo));
@@ -340,7 +340,7 @@ class AutomationReportApiController extends ApiController
 
         if (Schema::hasTable('accounts_workflow_actions')) {
             $waQuery = DB::table('accounts_workflow_actions')
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
                 ->when($dateFrom, fn ($q) => $q->whereDate('scheduled_at', '>=', $dateFrom))
                 ->when($dateTo, fn ($q) => $q->whereDate('scheduled_at', '<=', $dateTo));
             foreach ($waQuery->get() as $wa) {
@@ -361,9 +361,9 @@ class AutomationReportApiController extends ApiController
         // 1. Scheduled Next Recurring Invoice Actions
         if ($moduleFilter === 'all' || $moduleFilter === 'recurring invoices') {
             $riQuery = AccountsRecurringInvoice::query()
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
                 ->whereNotNull('next_invoice_date')
-                ->whereRaw('LOWER(COALESCE(status, "active")) = ?', ['active'])
+                ->whereRaw("LOWER(COALESCE(status, 'active')) = ?", ['active'])
                 ->when($dateFrom, fn ($q) => $q->whereDate('next_invoice_date', '>=', $dateFrom))
                 ->when($dateTo, fn ($q) => $q->whereDate('next_invoice_date', '<=', $dateTo));
 
@@ -386,9 +386,9 @@ class AutomationReportApiController extends ApiController
         // 2. Scheduled Next Recurring Bill Actions
         if ($moduleFilter === 'all' || $moduleFilter === 'recurring bills') {
             $rbQuery = AccountsRecurringBill::query()
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
                 ->whereNotNull('next_bill_date')
-                ->whereRaw('LOWER(COALESCE(status, "active")) = ?', ['active'])
+                ->whereRaw("LOWER(COALESCE(status, 'active')) = ?", ['active'])
                 ->when($dateFrom, fn ($q) => $q->whereDate('next_bill_date', '>=', $dateFrom))
                 ->when($dateTo, fn ($q) => $q->whereDate('next_bill_date', '<=', $dateTo));
 
@@ -411,9 +411,9 @@ class AutomationReportApiController extends ApiController
         // 3. Scheduled Next Recurring Expense Actions
         if ($moduleFilter === 'all' || $moduleFilter === 'recurring expenses') {
             $reQuery = AccountsRecurringExpense::query()
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
                 ->whereNotNull('next_expense_date')
-                ->whereRaw('LOWER(COALESCE(status, "active")) = ?', ['active'])
+                ->whereRaw("LOWER(COALESCE(status, 'active')) = ?", ['active'])
                 ->when($dateFrom, fn ($q) => $q->whereDate('next_expense_date', '>=', $dateFrom))
                 ->when($dateTo, fn ($q) => $q->whereDate('next_expense_date', '<=', $dateTo));
 
@@ -436,7 +436,7 @@ class AutomationReportApiController extends ApiController
         // 4. Pending Auto-Reversing Journal Actions
         if ($moduleFilter === 'all' || $moduleFilter === 'manual journals') {
             $mjQuery = AccountsManualJournal::query()
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
                 ->whereNotNull('reverse_date')
                 ->whereNull('reverse_journal_id')
                 ->when($dateFrom, fn ($q) => $q->whereDate('reverse_date', '>=', $dateFrom))
@@ -461,7 +461,7 @@ class AutomationReportApiController extends ApiController
         // 5. Scheduled Partial Lock Re-Lock Actions
         if ($moduleFilter === 'all' || $moduleFilter === 'transaction locking') {
             $tlQuery = AccountsTransactionLock::query()
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
                 ->where('is_locked', true)
                 ->whereNotNull('partial_unlock_to')
                 ->when($dateFrom, fn ($q) => $q->whereDate('partial_unlock_to', '>=', $dateFrom))
@@ -571,7 +571,7 @@ class AutomationReportApiController extends ApiController
 
         if (Schema::hasTable('accounts_workflow_execution_logs')) {
             $weQuery = DB::table('accounts_workflow_execution_logs')
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
                 ->when($dateFrom, fn ($q) => $q->whereDate('executed_at', '>=', $dateFrom))
                 ->when($dateTo, fn ($q) => $q->whereDate('executed_at', '<=', $dateTo));
             foreach ($weQuery->get() as $we) {
@@ -594,7 +594,7 @@ class AutomationReportApiController extends ApiController
             $invQuery = AccountsInvoice::query()
                 ->with(['recurringInvoice:id,profile_name', 'creator:id,username'])
                 ->whereNotNull('recurring_invoice_id')
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
                 ->when($dateFrom, fn ($q) => $q->whereDate('created_at', '>=', $dateFrom))
                 ->when($dateTo, fn ($q) => $q->whereDate('created_at', '<=', $dateTo));
 
@@ -618,7 +618,7 @@ class AutomationReportApiController extends ApiController
             $billQuery = AccountsBill::query()
                 ->with(['recurringBill:id,profile_name', 'creator:id,username'])
                 ->whereNotNull('recurring_bill_id')
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
                 ->when($dateFrom, fn ($q) => $q->whereDate('created_at', '>=', $dateFrom))
                 ->when($dateTo, fn ($q) => $q->whereDate('created_at', '<=', $dateTo));
 
@@ -642,7 +642,7 @@ class AutomationReportApiController extends ApiController
             $expQuery = AccountsExpense::query()
                 ->with(['recurringExpense:id,profile_name', 'creator:id,username'])
                 ->whereNotNull('recurring_expense_id')
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
                 ->when($dateFrom, fn ($q) => $q->whereDate('created_at', '>=', $dateFrom))
                 ->when($dateTo, fn ($q) => $q->whereDate('created_at', '<=', $dateTo));
 
@@ -666,7 +666,7 @@ class AutomationReportApiController extends ApiController
             $mjQuery = AccountsManualJournal::query()
                 ->with(['reversedFrom:id,journal_number', 'creator:id,username'])
                 ->whereNotNull('reversed_from_id')
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
                 ->when($dateFrom, fn ($q) => $q->whereDate('created_at', '>=', $dateFrom))
                 ->when($dateTo, fn ($q) => $q->whereDate('created_at', '<=', $dateTo));
 
@@ -689,7 +689,7 @@ class AutomationReportApiController extends ApiController
         if ($moduleFilter === 'all' || $moduleFilter === 'bulk update') {
             $buQuery = AccountsBulkUpdateLog::query()
                 ->with('actor:id,username')
-                ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+                ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
                 ->when($dateFrom, fn ($q) => $q->whereDate('created_at', '>=', $dateFrom))
                 ->when($dateTo, fn ($q) => $q->whereDate('created_at', '<=', $dateTo));
 

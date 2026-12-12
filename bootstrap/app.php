@@ -5,6 +5,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use App\Http\Middleware\PermissionMiddleware;
 use App\Http\Middleware\EnsureEmployeeAuthenticated;
+use App\Http\Middleware\TrackAccountsReportVisit;
 use Carbon\CarbonInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -18,7 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'employee.auth' => EnsureEmployeeAuthenticated::class,
             'permission' => PermissionMiddleware::class,
+            'accounts.track_visit' => TrackAccountsReportVisit::class,
         ]);
+        $middleware->appendToGroup('api', TrackAccountsReportVisit::class);
     })
     ->withSchedule(function (\Illuminate\Console\Scheduling\Schedule $schedule) {
         // $schedule->command('documents:check-expiry')->weeklyOn(CarbonInterface::MONDAY, '00:05');
@@ -52,6 +55,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Remind employees who haven't punched in once 1 hour has passed
         // since their scheduled working-hour start time.
         // $schedule->command('attendance:send-punchin-reminders')->dailyAt('09:00');
+
+        $schedule->command('accounts:run-scheduled-reports')
+            ->everyMinute()
+            ->withoutOverlapping(10);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(function (\Illuminate\Validation\ValidationException $e, $request) {
