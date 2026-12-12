@@ -53,6 +53,11 @@ use App\Http\Controllers\Api\Admin\Accounts\AccountantReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\AccountsDashboardApiController;
 use App\Http\Controllers\Api\Admin\Accounts\BankingReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\BusinessOverviewReportApiController;
+use App\Http\Controllers\Api\Admin\Accounts\ReportsHub\CustomReportApiController;
+use App\Http\Controllers\Api\Admin\Accounts\ReportsHub\ReportFavoriteApiController;
+use App\Http\Controllers\Api\Admin\Accounts\ReportsHub\ReportHubApiController;
+use App\Http\Controllers\Api\Admin\Accounts\ReportsHub\ReportShareApiController;
+use App\Http\Controllers\Api\Admin\Accounts\ReportsHub\ScheduledReportApiController;
 use App\Http\Controllers\Api\Admin\Accounts\TimesheetApiController;
 use App\Http\Controllers\Api\Admin\Accounts\VendorApiController;
 use App\Http\Controllers\Api\Admin\Accounts\VendorCreditApiController;
@@ -154,6 +159,41 @@ Route::group(['prefix' => 'crm'], function () {
     Route::post('leads/webhook', [LeadWebhookApiController::class, 'ingestLead']);
     Route::post('leads/ingest', [LeadWebhookApiController::class, 'ingestLead']);
 });
+
+$registerAccountsReportsHubRoutes = static function (): void {
+    Route::prefix('reports/hub')->group(function () {
+        Route::get('home', [ReportHubApiController::class, 'home']);
+        Route::get('categories', [ReportHubApiController::class, 'categories']);
+        Route::post('visit', [ReportHubApiController::class, 'recordVisit']);
+
+        Route::get('favorites', [ReportFavoriteApiController::class, 'index']);
+        Route::post('favorites/toggle', [ReportFavoriteApiController::class, 'toggle']);
+
+        Route::get('shared', [ReportShareApiController::class, 'sharedWithMe']);
+
+        Route::get('my-reports', [CustomReportApiController::class, 'index']);
+        Route::get('custom/create-options', [CustomReportApiController::class, 'createOptions']);
+        Route::post('custom', [CustomReportApiController::class, 'store']);
+        Route::get('custom/{id}', [CustomReportApiController::class, 'show'])->whereNumber('id');
+        Route::put('custom/{id}', [CustomReportApiController::class, 'update'])->whereNumber('id');
+        Route::delete('custom/{id}', [CustomReportApiController::class, 'destroy'])->whereNumber('id');
+        Route::post('custom/{id}/clone', [CustomReportApiController::class, 'cloneReport'])->whereNumber('id');
+        Route::match(['get', 'post'], 'custom/{id}/run', [CustomReportApiController::class, 'run'])->whereNumber('id');
+        Route::get('custom/{id}/export', [CustomReportApiController::class, 'export'])->whereNumber('id');
+        Route::get('custom/{id}/shares', [ReportShareApiController::class, 'showShares'])->whereNumber('id');
+        Route::put('custom/{id}/shares', [ReportShareApiController::class, 'updateShares'])->whereNumber('id');
+
+        Route::get('schedules', [ScheduledReportApiController::class, 'index']);
+        Route::get('schedules/form-options', [ScheduledReportApiController::class, 'formOptions']);
+        Route::post('schedules', [ScheduledReportApiController::class, 'store']);
+        Route::get('schedules/{id}', [ScheduledReportApiController::class, 'show'])->whereNumber('id');
+        Route::put('schedules/{id}', [ScheduledReportApiController::class, 'update'])->whereNumber('id');
+        Route::patch('schedules/{id}/status', [ScheduledReportApiController::class, 'toggleStatus'])->whereNumber('id');
+        Route::post('schedules/{id}/run-now', [ScheduledReportApiController::class, 'runNow'])->whereNumber('id');
+        Route::delete('schedules/{id}', [ScheduledReportApiController::class, 'destroy'])->whereNumber('id');
+        Route::get('schedules/{id}/logs', [ScheduledReportApiController::class, 'logs'])->whereNumber('id');
+    });
+};
 
 // RBAC Management Routes
 Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
@@ -1065,8 +1105,8 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::match(['get', 'post'], 'reports/renewal-failures', [RetentionReportApiController::class, 'renewalFailures']);
         Route::patch('reports/renewal-failures/{id}/resolve', [RetentionReportApiController::class, 'resolveFailure']);
 
-        // Reports -> Receivables
-        Route::get('reports/receivables/form-options', [ReceivableReportApiController::class, 'formOptions']);
+        // Reports -> Receivables (Extended)
+        Route::get('reports/receivables-extended/form-options', [ReceivableReportApiController::class, 'formOptions']);
         Route::get('reports/quote-details/export', [ReceivableReportApiController::class, 'exportQuoteDetails']);
         Route::get('reports/quote-details', [ReceivableReportApiController::class, 'quoteDetails']);
         Route::get('reports/quote-item-details/export', [ReceivableReportApiController::class, 'exportQuoteItemDetails']);
@@ -1078,8 +1118,8 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::get('reports/receivable-details/export', [ReceivableReportApiController::class, 'exportReceivableDetails']);
         Route::get('reports/receivable-details', [ReceivableReportApiController::class, 'receivableDetails']);
 
-        // Reports -> Payables
-        Route::get('reports/payables/form-options', [PayableReportApiController::class, 'formOptions']);
+        // Reports -> Payables (Extended)
+        Route::get('reports/payables-extended/form-options', [PayableReportApiController::class, 'formOptions']);
         Route::get('reports/payables/refund-history/export', [PayableReportApiController::class, 'exportRefundHistory']);
         Route::get('reports/payables/refund-history', [PayableReportApiController::class, 'refundHistory']);
         Route::get('reports/purchase-order-details/export', [PayableReportApiController::class, 'exportPurchaseOrderDetails']);
@@ -1104,8 +1144,8 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::get('reports/billable-expense-details/export', [PurchaseExpenseReportApiController::class, 'exportBillableExpenseDetails']);
         Route::get('reports/billable-expense-details', [PurchaseExpenseReportApiController::class, 'billableExpenseDetails']);
 
-        // Reports -> Projects and Timesheet
-        Route::get('reports/projects-timesheet/form-options', [ProjectTimesheetReportApiController::class, 'formOptions']);
+        // Reports -> Projects and Timesheet (Extended)
+        Route::get('reports/projects-timesheet-extended/form-options', [ProjectTimesheetReportApiController::class, 'formOptions']);
         Route::get('reports/project-details/export', [ProjectTimesheetReportApiController::class, 'exportProjectDetails']);
         Route::get('reports/project-details', [ProjectTimesheetReportApiController::class, 'projectDetails']);
         Route::get('reports/projects-cost-summary/export', [ProjectTimesheetReportApiController::class, 'exportProjectsCostSummary']);
@@ -1469,6 +1509,8 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
         Route::get('reports/journal-report/export/pdf', [AccountantReportApiController::class, 'exportJournalReportPdf']);
         Route::get('reports/journal-report/export/excel', [AccountantReportApiController::class, 'exportJournalReportExcel']);
         Route::match(['get', 'post'], 'reports/journal-report', [AccountantReportApiController::class, 'journalReport']);
+
+        $registerAccountsReportsHubRoutes();
     });
 });
 
@@ -1714,8 +1756,8 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::match(['get', 'post'], 'reports/renewal-failures', [RetentionReportApiController::class, 'renewalFailures']);
     Route::patch('reports/renewal-failures/{id}/resolve', [RetentionReportApiController::class, 'resolveFailure']);
 
-        // Reports -> Receivables (/api/accounts/reports/receivables)
-    Route::get('reports/receivables/form-options', [ReceivableReportApiController::class, 'formOptions']);
+        // Reports -> Receivables (Extended) (/api/accounts/reports/receivables-extended)
+    Route::get('reports/receivables-extended/form-options', [ReceivableReportApiController::class, 'formOptions']);
     Route::get('reports/quote-details/export', [ReceivableReportApiController::class, 'exportQuoteDetails']);
     Route::get('reports/quote-details', [ReceivableReportApiController::class, 'quoteDetails']);
     Route::get('reports/quote-item-details/export', [ReceivableReportApiController::class, 'exportQuoteItemDetails']);
@@ -1727,8 +1769,8 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::get('reports/receivable-details/export', [ReceivableReportApiController::class, 'exportReceivableDetails']);
     Route::get('reports/receivable-details', [ReceivableReportApiController::class, 'receivableDetails']);
 
-    // Reports -> Payables (/api/accounts/reports/payables)
-    Route::get('reports/payables/form-options', [PayableReportApiController::class, 'formOptions']);
+    // Reports -> Payables (Extended) (/api/accounts/reports/payables-extended)
+    Route::get('reports/payables-extended/form-options', [PayableReportApiController::class, 'formOptions']);
     Route::get('reports/payables/refund-history/export', [PayableReportApiController::class, 'exportRefundHistory']);
     Route::get('reports/payables/refund-history', [PayableReportApiController::class, 'refundHistory']);
     Route::get('reports/purchase-order-details/export', [PayableReportApiController::class, 'exportPurchaseOrderDetails']);
@@ -1753,8 +1795,8 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::get('reports/billable-expense-details/export', [PurchaseExpenseReportApiController::class, 'exportBillableExpenseDetails']);
     Route::get('reports/billable-expense-details', [PurchaseExpenseReportApiController::class, 'billableExpenseDetails']);
 
-    // Reports -> Projects and Timesheet (/api/accounts/reports/projects-timesheet)
-    Route::get('reports/projects-timesheet/form-options', [ProjectTimesheetReportApiController::class, 'formOptions']);
+    // Reports -> Projects and Timesheet (Extended) (/api/accounts/reports/projects-timesheet-extended)
+    Route::get('reports/projects-timesheet-extended/form-options', [ProjectTimesheetReportApiController::class, 'formOptions']);
     Route::get('reports/project-details/export', [ProjectTimesheetReportApiController::class, 'exportProjectDetails']);
     Route::get('reports/project-details', [ProjectTimesheetReportApiController::class, 'projectDetails']);
     Route::get('reports/projects-cost-summary/export', [ProjectTimesheetReportApiController::class, 'exportProjectsCostSummary']);
@@ -2119,6 +2161,8 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
     Route::get('reports/journal-report/export/pdf', [AccountantReportApiController::class, 'exportJournalReportPdf']);
     Route::get('reports/journal-report/export/excel', [AccountantReportApiController::class, 'exportJournalReportExcel']);
     Route::match(['get', 'post'], 'reports/journal-report', [AccountantReportApiController::class, 'journalReport']);
+
+    $registerAccountsReportsHubRoutes();
 });
 
 
@@ -2488,6 +2532,9 @@ Route::get('accounts/reports/account-transactions/export', [AccountantReportApiC
     Route::match(['get', 'post'], 'accounts/reports/renewal-failures', [RetentionReportApiController::class, 'renewalFailures']);
     Route::patch('accounts/reports/renewal-failures/{id}/resolve', [RetentionReportApiController::class, 'resolveFailure']);
 
+    Route::prefix('accounts')->group(function () {
+        $registerAccountsReportsHubRoutes();
+    });
 
     // Profile Settings
     Route::post('change-password', [ProfileApiController::class, 'changePassword']);

@@ -46,7 +46,7 @@ class BudgetReportApiController extends ApiController
         $companyId = auth('api')->user()?->company_id;
 
         $budgets = AccountsBudget::query()
-            ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+            ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
             ->orderByDesc('start_date')
             ->orderByDesc('id')
             ->get()
@@ -151,8 +151,10 @@ class BudgetReportApiController extends ApiController
 
         // Resolve budget (explicit budget_id or latest created budget for this company)
         $budgetQuery = AccountsBudget::query()->with('lines');
-        if ($companyId) {
-            $budgetQuery->where(fn ($q) => $q->where('company_id', $companyId)->orWhereNull('company_id'));
+        if ($companyId !== null) {
+            $budgetQuery->where('company_id', $companyId);
+        } else {
+            $budgetQuery->whereNull('company_id');
         }
         if ($request->filled('budget_id')) {
             $budget = $budgetQuery->find((int) $request->input('budget_id'));

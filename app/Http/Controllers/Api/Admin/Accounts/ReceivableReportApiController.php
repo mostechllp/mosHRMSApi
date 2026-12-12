@@ -36,7 +36,7 @@ class ReceivableReportApiController extends ApiController
         $companyId = auth('api')->user()?->company_id;
 
         $customers = AccountsCustomer::query()
-            ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+            ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
             ->orderBy('display_name')
             ->get(['id', 'display_name', 'company_name', 'first_name', 'last_name'])
             ->map(function (AccountsCustomer $c) {
@@ -186,8 +186,10 @@ class ReceivableReportApiController extends ApiController
         $companyId = auth('api')->user()?->company_id;
         $query = AccountsQuote::query();
 
-        if ($companyId) {
-            $query->where(fn ($q) => $q->where('company_id', $companyId)->orWhereNull('company_id'));
+        if ($companyId !== null) {
+            $query->where('company_id', $companyId);
+        } else {
+            $query->whereNull('company_id');
         }
         if ($dateFrom) {
             $query->whereDate('quote_date', '>=', $dateFrom);
@@ -490,14 +492,16 @@ class ReceivableReportApiController extends ApiController
         $search = $request->filled('search') ? strtolower(trim((string) $request->search)) : '';
 
         $customers = AccountsCustomer::query()
-            ->when($companyId, fn ($q) => $q->where(fn ($s) => $s->where('company_id', $companyId)->orWhereNull('company_id')))
+            ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
             ->when($request->filled('customer_id'), fn ($q) => $q->where('id', (int) $request->customer_id))
             ->get();
 
         $invQuery = AccountsInvoice::query()
             ->whereNotIn('status', ['void', 'draft']);
-        if ($companyId) {
-            $invQuery->where(fn ($q) => $q->where('company_id', $companyId)->orWhereNull('company_id'));
+        if ($companyId !== null) {
+            $invQuery->where('company_id', $companyId);
+        } else {
+            $invQuery->whereNull('company_id');
         }
         if ($dateFrom) {
             $invQuery->whereDate('invoice_date', '>=', $dateFrom);
@@ -512,8 +516,10 @@ class ReceivableReportApiController extends ApiController
 
         $cnQuery = AccountsCreditNote::query()
             ->whereNotIn('status', ['void', 'draft']);
-        if ($companyId) {
-            $cnQuery->where(fn ($q) => $q->where('company_id', $companyId)->orWhereNull('company_id'));
+        if ($companyId !== null) {
+            $cnQuery->where('company_id', $companyId);
+        } else {
+            $cnQuery->whereNull('company_id');
         }
         if ($dateFrom) {
             $cnQuery->whereDate('credit_note_date', '>=', $dateFrom);
@@ -668,8 +674,10 @@ class ReceivableReportApiController extends ApiController
 
         // Invoices (+)
         $invQuery = AccountsInvoice::query();
-        if ($companyId) {
-            $invQuery->where(fn ($q) => $q->where('company_id', $companyId)->orWhereNull('company_id'));
+        if ($companyId !== null) {
+            $invQuery->where('company_id', $companyId);
+        } else {
+            $invQuery->whereNull('company_id');
         }
         if ($dateFrom) {
             $invQuery->whereDate('invoice_date', '>=', $dateFrom);
@@ -711,8 +719,10 @@ class ReceivableReportApiController extends ApiController
 
         // Credit Notes (-)
         $cnQuery = AccountsCreditNote::query();
-        if ($companyId) {
-            $cnQuery->where(fn ($q) => $q->where('company_id', $companyId)->orWhereNull('company_id'));
+        if ($companyId !== null) {
+            $cnQuery->where('company_id', $companyId);
+        } else {
+            $cnQuery->whereNull('company_id');
         }
         if ($dateFrom) {
             $cnQuery->whereDate('credit_note_date', '>=', $dateFrom);
@@ -927,8 +937,10 @@ class ReceivableReportApiController extends ApiController
 
         // 2. Credit Note lines (with items loaded)
         $cnQuery = AccountsCreditNote::query()->with('items');
-        if ($companyId) {
-            $cnQuery->where(fn ($q) => $q->where('company_id', $companyId)->orWhereNull('company_id'));
+        if ($companyId !== null) {
+            $cnQuery->where('company_id', $companyId);
+        } else {
+            $cnQuery->whereNull('company_id');
         }
         if ($dateFrom) {
             $cnQuery->whereDate('credit_note_date', '>=', $dateFrom);
@@ -1156,13 +1168,25 @@ class ReceivableReportApiController extends ApiController
 
         return response()->streamDownload(function () use ($rows, $columnDefs, $selectedKeys) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, array_map(fn (string $k) => $columnDefs[$k][0], $selectedKeys));
+            fputcsv($out, array_map(fn (string $k) => $this->sanitizeCsvCell($columnDefs[$k][0]), $selectedKeys));
 
             foreach ($rows as $row) {
-                fputcsv($out, array_map(fn (string $k) => $columnDefs[$k][1]($row), $selectedKeys));
+                fputcsv($out, array_map(fn (string $k) => $this->sanitizeCsvCell($columnDefs[$k][1]($row)), $selectedKeys));
             }
 
             fclose($out);
         }, $fileName, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    private function sanitizeCsvCell(mixed $value): mixed
+    {
+        if (!is_string($value) || $value === '' || is_numeric($value)) {
+            return $value;
+        }
+        if (preg_match('/^[=+\-@]/', $value)) {
+            return "'" . $value;
+        }
+
+        return $value;
     }
 }
