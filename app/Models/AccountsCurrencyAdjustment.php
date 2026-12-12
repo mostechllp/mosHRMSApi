@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class AccountsCurrencyAdjustment extends Model
@@ -29,4 +30,9 @@ class AccountsCurrencyAdjustment extends Model
         'exchange_rate'   => 'decimal:6',
         'gain_loss'       => 'decimal:2',
     ];
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
 }

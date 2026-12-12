@@ -14,15 +14,15 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class ProjectTimesheetReportApiController extends ApiController
 {
     private const DATE_RANGES = [
-        ['key' => 'today',          'label' => 'Today'],
-        ['key' => 'this_week',      'label' => 'This Week'],
-        ['key' => 'this_month',     'label' => 'This Month'],
-        ['key' => 'previous_month', 'label' => 'Previous Month'],
-        ['key' => 'this_quarter',   'label' => 'This Quarter'],
-        ['key' => 'this_year',      'label' => 'This Year'],
-        ['key' => 'previous_year',  'label' => 'Previous Year'],
-        ['key' => 'all',            'label' => 'All Time'],
-        ['key' => 'custom',         'label' => 'Custom'],
+        ['value' => 'this_week',      'label' => 'This Week'],
+        ['value' => 'today',          'label' => 'Today'],
+        ['value' => 'this_month',     'label' => 'This Month'],
+        ['value' => 'previous_month', 'label' => 'Previous Month'],
+        ['value' => 'this_quarter',   'label' => 'This Quarter'],
+        ['value' => 'this_year',      'label' => 'This Year'],
+        ['value' => 'previous_year',  'label' => 'Previous Year'],
+        ['value' => 'all',            'label' => 'All Time'],
+        ['value' => 'custom',         'label' => 'Custom'],
     ];
 
     /**
