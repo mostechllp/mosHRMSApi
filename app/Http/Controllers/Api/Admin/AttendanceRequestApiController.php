@@ -49,6 +49,21 @@ class AttendanceRequestApiController extends ApiController
             }
         }
 
+        // Sync overtime confirmation status to attendance_logs
+        if ($attendanceRequest->type === 'overtime' && in_array($request->status, ['approved', 'rejected'], true)) {
+            $employee = $attendanceRequest->employee;
+            if ($employee && $employee->user_id) {
+                $log = \App\Models\AttendanceLog::where('userid', $employee->user_id)
+                    ->whereDate('log_date', $attendanceRequest->request_date)
+                    ->first();
+                if ($log) {
+                    $log->update([
+                        'is_overtime' => $request->status === 'approved' ? 1 : 0,
+                    ]);
+                }
+            }
+        }
+
         return $this->success($attendanceRequest, 'Request status updated successfully.');
     }
 

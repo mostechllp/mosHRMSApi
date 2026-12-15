@@ -9,6 +9,8 @@ use App\Models\Employee;
 use App\Models\User;
 use App\Models\AttendanceUpload;
 use App\Models\AttendanceBreak;
+use App\Models\AttendanceRequest;
+use App\Services\HrAttendanceAlertService;
 use App\Jobs\ProcessAttendanceJob;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -968,5 +970,144 @@ class AttendanceApiController extends ApiController
             Log::error('Fetch Attendance Breaks Error: ' . $e->getMessage());
             return $this->error('Failed to retrieve attendance breaks: ' . $e->getMessage(), 500);
         }
+    }
+
+    /**
+     * Send email to HR listing employees who have not yet punched in or punched out.
+     */
+    public function notifyHrMissingPunch(Request $request, HrAttendanceAlertService $alertService): JsonResponse
+    {
+        $validated = $request->validate([
+            'date' => 'nullable|date',
+            'type' => 'nullable|in:both,punch_in,punch_out',
+            'company_id' => 'nullable|integer|exists:companies,id',
+            'timezone' => 'nullable|string',
+            'hr_emails' => 'nullable|array',
+            'hr_emails.*' => 'email',
+        ]);
+
+        $timezone = $validated['timezone'] ?? ($request->header('X-Timezone') ?: 'Asia/Dubai');
+        try {
+            $date = !empty($validated['date'])
+                ? Carbon::parse($validated['date'], $timezone)->toDateString()
+                : Carbon::now($timezone)->toDateString();
+        } catch (\Throwable $e) {
+            $timezone = 'Asia/Dubai';
+            $date = !empty($validated['date'])
+                ? Carbon::parse($validated['date'])->toDateString()
+                : Carbon::now($timezone)->toDateString();
+        }
+
+        try {
+            $result = $alertService->sendMissingPunchAlert(
+                $date,
+                $validated['type'] ?? 'both',
+                $validated['company_id'] ?? null,
+                $validated['hr_emails'] ?? null,
+                $timezone
+            );
+
+            $message = $result['email_sent']
+                ? 'HR missing punch notification email sent successfully.'
+                : 'No employees pending punch-in or punch-out; no email sent.';
+
+            return $this->success($result, $message);
+        } catch (\RuntimeException $e) {
+            return $this->error($e->getMessage(), 422);
+        } catch (\Throwable $e) {
+            Log::error('Notify HR Missing Punch Error: ' . $e->getMessage());
+            return $this->error('Failed to send HR missing punch email: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * Send email to HR that a specific employee has taken overtime and the taken time for same-day confirmation.
+     */
+    public function notifyHrOvertime(Request $request, HrAttendanceAlertService $alertService): JsonResponse
+    {
+        $validated = $request->validate([
+            'employee_id' => 'required|integer|exists:employees,id',
+            'date' => 'nullable|date',
+            'overtime_minutes' => 'nullable|integer|min:1|max:1440',
+            'overtime_hours' => 'nullable|numeric|min:0.05|max:24',
+            'reason' => 'nullable|string|max:1000',
+            'timezone' => 'nullable|string',
+            'hr_emails' => 'nullable|array',
+            'hr_emails.*' => 'email',
+        ]);
+
+        $timezone = $validated['timezone'] ?? ($request->header('X-Timezone') ?: 'Asia/Dubai');
+        try {
+            $date = !empty($validated['date'])
+                ? Carbon::parse($validated['date'], $timezone)->toDateString()
+                : Carbon::now($timezone)->toDateString();
+        } catch (\Throwable $e) {
+            $timezone = 'Asia/Dubai';
+            $date = !empty($validated['date'])
+                ? Carbon::parse($validated['date'])->toDateString()
+                : Carbon::now($timezone)->toDateString();
+        }
+
+        $overtimeMinutes = null;
+        if (isset($validated['overtime_minutes'])) {
+            $overtimeMinutes = (int) $validated['overtime_minutes'];
+        } elseif (isset($validated['overtime_hours'])) {
+            $overtimeMinutes = (int) round(((float) $validated['overtime_hours']) * 60);
+        }
+
+        $employee = Employee::findOrFail($validated['employee_id']);
+
+        try {
+            $result = $alertService->sendOvertimeAlert(
+                $employee,
+                $date,
+                $overtimeMinutes,
+                $validated['reason'] ?? null,
+                $validated['hr_emails'] ?? null,
+                $timezone
+            );
+
+            return $this->success($result, 'HR overtime notification email sent successfully.');
+        } catch (\InvalidArgumentException|\RuntimeException $e) {
+            return $this->error($e->getMessage(), 422);
+        } catch (\Throwable $e) {
+            Log::error('Notify HR Overtime Error: ' . $e->getMessage());
+            return $this->error('Failed to send HR overtime email: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * Confirm or reject a pending employee overtime request (for same-day HR confirmation).
+     */
+    public function confirmOvertime(Request $request, AttendanceRequest $attendanceRequest): JsonResponse
+    {
+        if ($attendanceRequest->type !== 'overtime') {
+            return $this->error('This attendance request is not an overtime request.', 422);
+        }
+
+        $validated = $request->validate([
+            'status' => 'required|in:approved,rejected',
+            'reason' => 'nullable|string|max:1000',
+        ]);
+
+        $attendanceRequest->update([
+            'status' => $validated['status'],
+            'reason' => $validated['reason'] ?? $attendanceRequest->reason,
+        ]);
+
+        $employee = $attendanceRequest->employee;
+        if ($employee && $employee->user_id) {
+            $log = AttendanceLog::where('userid', $employee->user_id)
+                ->whereDate('log_date', $attendanceRequest->request_date)
+                ->first();
+
+            if ($log) {
+                $log->update([
+                    'is_overtime' => $validated['status'] === 'approved' ? 1 : 0,
+                ]);
+            }
+        }
+
+        return $this->success($attendanceRequest->fresh('employee'), 'Overtime request ' . $validated['status'] . ' successfully.');
     }
 }

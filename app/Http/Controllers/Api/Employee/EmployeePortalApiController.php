@@ -16,6 +16,7 @@ use App\Models\AttendanceRequest;
 use App\Models\WorkingHour;
 use App\Models\User;
 use App\Notifications\LatePunchInRequestedNotification;
+use App\Services\HrAttendanceAlertService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -701,6 +702,7 @@ class EmployeePortalApiController extends ApiController
         // Strictly 10:00:00 (10:00 AM) cutoff for all locations (India and UAE)
         $lateCutoffTime = '10:00:00';
         $cutoffDateTime = Carbon::createFromFormat('Y-m-d H:i:s', "{$today} {$lateCutoffTime}", $tz);
+        $isBeforeOpenTime = $now->lessThan($cutoffDateTime);
         $isPastCutoff = $now->greaterThan($cutoffDateTime);
 
         // Evaluate session-aware leave status for today
@@ -733,8 +735,8 @@ class EmployeePortalApiController extends ApiController
                 $showTimer = true;
             }
         } else {
-            // Not yet punched in: if blocked by leave for this session, cannot punch in
-            $canPunchIn = !$hasLeaveToday;
+            // Not yet punched in: blocked if on leave for this session or before 10:00 AM
+            $canPunchIn = !$hasLeaveToday && !$isBeforeOpenTime;
             $showTimer = false;
             $approvalStatus = null;
         }
@@ -746,9 +748,11 @@ class EmployeePortalApiController extends ApiController
             'is_punched_out'   => $attendance && !is_null($attendance->punch_out),
             'punch_in_time'    => ($attendance && $attendance->punch_in) ? $this->formatStoredTime($attendance->punch_in, $storedTz, $tz, 'h:i A') : null,
             'raw_punch_in'     => ($attendance && $attendance->punch_in) ? $this->formatStoredTime($attendance->punch_in, $storedTz, $tz, 'Y-m-d H:i:s') : null,
-            'current_time'     => $now->format('h:i A'),
-            'cutoff_time'      => '10:00 AM',
-            'is_late'          => ($hasLeaveToday || $leaveState['exempt_from_late']) ? false : $isPastCutoff,
+            'current_time'          => $now->format('h:i A'),
+            'cutoff_time'           => '10:00 AM',
+            'punch_in_enabled_from' => '10:00 AM',
+            'is_before_open_time'   => $isBeforeOpenTime,
+            'is_late'               => ($hasLeaveToday || $leaveState['exempt_from_late']) ? false : $isPastCutoff,
             'exempt_from_late' => (bool) $leaveState['exempt_from_late'],
             'leave_session'    => $leaveState['leave_session'],
             'has_leave_today'  => $hasLeaveToday,
@@ -821,6 +825,21 @@ class EmployeePortalApiController extends ApiController
         // Strictly 10:00:00 (10:00 AM) cutoff for working morning sessions; exempt when punching in afternoon after morning leave
         $lateCutoffTime = '10:00:00';
         $cutoffDateTime = Carbon::createFromFormat('Y-m-d H:i:s', "{$today} {$lateCutoffTime}", $tz);
+
+        // Disable punch-in before 10:00 AM
+        if ($now->lessThan($cutoffDateTime)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Punch-in is disabled before 10:00 AM. Please try again at or after 10:00 AM.',
+                'data' => [
+                    'can_punch_in' => false,
+                    'is_before_open_time' => true,
+                    'punch_in_enabled_from' => '10:00 AM',
+                    'current_time' => $now->format('h:i A'),
+                ]
+            ], 403);
+        }
+
         $isLate = $leaveState['exempt_from_late'] ? false : $now->greaterThan($cutoffDateTime);
 
         if ($isLate) {
@@ -2371,5 +2390,62 @@ class EmployeePortalApiController extends ApiController
         }
 
         return false;
+    }
+
+    /**
+     * Notify HR via email that the authenticated employee has taken overtime and needs same-day confirmation.
+     */
+    public function notifyHrOvertime(Request $request, HrAttendanceAlertService $alertService): JsonResponse
+    {
+        $validated = $request->validate([
+            'date' => 'nullable|date',
+            'overtime_minutes' => 'nullable|integer|min:1|max:1440',
+            'overtime_hours' => 'nullable|numeric|min:0.05|max:24',
+            'reason' => 'nullable|string|max:1000',
+            'timezone' => 'nullable|string',
+        ]);
+
+        $user = auth('api')->user();
+        $employee = $user ? $user->employee : null;
+        if (!$employee) {
+            return $this->error('Employee profile not found', 404);
+        }
+
+        $timezone = $validated['timezone'] ?? ($request->header('X-Timezone') ?: 'Asia/Dubai');
+        try {
+            $date = !empty($validated['date'])
+                ? Carbon::parse($validated['date'], $timezone)->toDateString()
+                : Carbon::now($timezone)->toDateString();
+        } catch (\Throwable $e) {
+            $timezone = 'Asia/Dubai';
+            $date = !empty($validated['date'])
+                ? Carbon::parse($validated['date'])->toDateString()
+                : Carbon::now($timezone)->toDateString();
+        }
+
+        $overtimeMinutes = null;
+        if (isset($validated['overtime_minutes'])) {
+            $overtimeMinutes = (int) $validated['overtime_minutes'];
+        } elseif (isset($validated['overtime_hours'])) {
+            $overtimeMinutes = (int) round(((float) $validated['overtime_hours']) * 60);
+        }
+
+        try {
+            $result = $alertService->sendOvertimeAlert(
+                $employee,
+                $date,
+                $overtimeMinutes,
+                $validated['reason'] ?? null,
+                null,
+                $timezone
+            );
+
+            return $this->success($result, 'HR overtime notification email sent successfully.');
+        } catch (\InvalidArgumentException|\RuntimeException $e) {
+            return $this->error($e->getMessage(), 422);
+        } catch (\Throwable $e) {
+            Log::error('Employee Notify HR Overtime Error: ' . $e->getMessage());
+            return $this->error('Failed to send HR overtime email: ' . $e->getMessage(), 500);
+        }
     }
 }
