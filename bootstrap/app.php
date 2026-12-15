@@ -59,6 +59,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('accounts:run-scheduled-reports')
             ->everyMinute()
             ->withoutOverlapping(10);
+
+        // End-of-day overtime summary email to HR at 11:59 PM (Asia/Dubai)
+        $schedule->command('attendance:send-daily-overtime-summary')
+            ->dailyAt('23:59')
+            ->timezone('Asia/Dubai');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(function (\Illuminate\Validation\ValidationException $e, $request) {

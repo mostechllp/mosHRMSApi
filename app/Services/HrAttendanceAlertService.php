@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Mail\HrDailyOvertimeSummaryMail;
 use App\Mail\HrMissingPunchMail;
 use App\Mail\HrOvertimeAlertMail;
 use App\Models\AttendanceLog;
@@ -249,6 +250,85 @@ class HrAttendanceAlertService
             return "{$hours} hrs";
         }
         return "{$hours} hrs {$mins} mins";
+    }
+
+    /**
+     * Send end-of-day summary email to HR listing all employees who ticked overtime (is_overtime = 1).
+     */
+    public function sendDailyOvertimeSummary(
+        string $date,
+        ?int $companyId = null,
+        ?array $overrideEmails = null,
+        string $timezone = 'Asia/Dubai'
+    ): array {
+        $logsQuery = AttendanceLog::with(['user.employee', 'user.department'])
+            ->whereDate('log_date', $date)
+            ->where('is_overtime', 1);
+
+        if ($companyId) {
+            $logsQuery->where('company_id', $companyId);
+        }
+
+        $logs = $logsQuery->get();
+
+        if ($logs->isEmpty()) {
+            return [
+                'email_sent' => false,
+                'reason' => 'No employees marked overtime for this date.',
+                'date' => $date,
+                'count' => 0,
+                'employees' => [],
+                'recipients' => [],
+            ];
+        }
+
+        $rows = collect();
+        foreach ($logs as $log) {
+            $user = $log->user;
+            $employee = optional($user)->employee;
+            $name = $employee
+                ? trim(($employee->first_name ?? '') . ' ' . ($employee->last_name ?? ''))
+                : (optional($user)->username ?? 'Unknown');
+
+            $logTz = $log->timezone ?: $timezone;
+            $workedMinutes = (int) ($log->working_hours ?? 0);
+            if ($workedMinutes <= 0 && $log->punch_in && $log->punch_out) {
+                $total = Carbon::parse($log->punch_in, $logTz)->diffInMinutes(Carbon::parse($log->punch_out, $logTz));
+                $breakMinutes = (int) $log->breaks()->sum('duration_minutes');
+                $workedMinutes = max(0, $total - max(0, $breakMinutes - 60));
+            }
+
+            $overtimeMinutes = $this->calculateOvertimeMinutesFromLog($log, $date, $timezone);
+
+            $rows->push([
+                'employee_id' => optional($employee)->id,
+                'user_id' => $log->userid,
+                'employee_code' => optional($employee)->employee_id,
+                'name' => $name,
+                'department' => optional(optional($user)->department)->name,
+                'punch_in' => $log->punch_in ? Carbon::parse($log->punch_in)->setTimezone($logTz)->format('h:i A') : null,
+                'punch_out' => $log->punch_out ? Carbon::parse($log->punch_out)->setTimezone($logTz)->format('h:i A') : null,
+                'worked_minutes' => $workedMinutes,
+                'worked_formatted' => $this->formatMinutesDuration($workedMinutes),
+                'overtime_minutes' => $overtimeMinutes,
+                'overtime_formatted' => $overtimeMinutes > 0 ? $this->formatMinutesDuration($overtimeMinutes) : 'Marked (0 mins over schedule)',
+            ]);
+        }
+
+        $recipients = $this->resolveHrEmails($overrideEmails);
+        if (empty($recipients)) {
+            throw new \RuntimeException('No active HR/Admin email recipients found.');
+        }
+
+        Mail::to($recipients)->send(new HrDailyOvertimeSummaryMail($date, $rows));
+
+        return [
+            'email_sent' => true,
+            'date' => $date,
+            'count' => $rows->count(),
+            'employees' => $rows->values()->all(),
+            'recipients' => $recipients,
+        ];
     }
 
     private function calculateOvertimeMinutesFromLog(?AttendanceLog $log, string $date, string $timezone): int

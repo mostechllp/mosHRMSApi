@@ -1062,7 +1062,7 @@ class AttendanceApiController extends ApiController
                 $date,
                 $overtimeMinutes,
                 $validated['reason'] ?? null,
-                $validated['hr_emails'] ?? null,
+                $validated['hr_emails'] ?? ['shamila@mostech.ae'],
                 $timezone
             );
 
