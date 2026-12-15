@@ -297,7 +297,6 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () use 
     Route::get('attendance/absentees', [AttendanceApiController::class, 'absentees'])->middleware('permission:attendance.read');
     Route::post('attendance/notify-hr-missing-punch', [AttendanceApiController::class, 'notifyHrMissingPunch'])->middleware('permission:attendance.edit');
     Route::post('attendance/notify-hr-overtime', [AttendanceApiController::class, 'notifyHrOvertime'])->middleware('permission:attendance.edit');
-    Route::post('attendance/overtime/{attendanceRequest}/confirm', [AttendanceApiController::class, 'confirmOvertime'])->middleware('permission:attendance.edit');
 
     // Attendance Requests
     Route::get('attendance-requests', [AdminAttendanceRequestApiController::class, 'index'])->middleware('permission:attendance.read');
@@ -2176,7 +2175,6 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () u
     Route::get('punch-status', [EmployeePortalApiController::class, 'punchStatus']);
     Route::post('punch-in', [EmployeePortalApiController::class, 'punchIn']);
     Route::post('punch-out', [EmployeePortalApiController::class, 'punchOut']);
-    Route::post('overtime/notify-hr', [EmployeePortalApiController::class, 'notifyHrOvertime']);
     Route::post('break/start', [EmployeePortalApiController::class, 'startBreak']);
     Route::post('break/end', [EmployeePortalApiController::class, 'endBreak']);
     Route::get('breaks', [EmployeePortalApiController::class, 'getBreaks']);

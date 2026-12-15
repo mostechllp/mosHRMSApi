@@ -9,7 +9,6 @@ use App\Models\Employee;
 use App\Models\User;
 use App\Models\AttendanceUpload;
 use App\Models\AttendanceBreak;
-use App\Models\AttendanceRequest;
 use App\Services\HrAttendanceAlertService;
 use App\Jobs\ProcessAttendanceJob;
 use Illuminate\Http\Request;
@@ -1074,40 +1073,5 @@ class AttendanceApiController extends ApiController
             Log::error('Notify HR Overtime Error: ' . $e->getMessage());
             return $this->error('Failed to send HR overtime email: ' . $e->getMessage(), 500);
         }
-    }
-
-    /**
-     * Confirm or reject a pending employee overtime request (for same-day HR confirmation).
-     */
-    public function confirmOvertime(Request $request, AttendanceRequest $attendanceRequest): JsonResponse
-    {
-        if ($attendanceRequest->type !== 'overtime') {
-            return $this->error('This attendance request is not an overtime request.', 422);
-        }
-
-        $validated = $request->validate([
-            'status' => 'required|in:approved,rejected',
-            'reason' => 'nullable|string|max:1000',
-        ]);
-
-        $attendanceRequest->update([
-            'status' => $validated['status'],
-            'reason' => $validated['reason'] ?? $attendanceRequest->reason,
-        ]);
-
-        $employee = $attendanceRequest->employee;
-        if ($employee && $employee->user_id) {
-            $log = AttendanceLog::where('userid', $employee->user_id)
-                ->whereDate('log_date', $attendanceRequest->request_date)
-                ->first();
-
-            if ($log) {
-                $log->update([
-                    'is_overtime' => $validated['status'] === 'approved' ? 1 : 0,
-                ]);
-            }
-        }
-
-        return $this->success($attendanceRequest->fresh('employee'), 'Overtime request ' . $validated['status'] . ' successfully.');
     }
 }
