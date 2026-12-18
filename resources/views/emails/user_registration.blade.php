@@ -91,7 +91,7 @@
             
             <p>For security reasons, we recommend that you change your password after your first login.</p>
             
-            <a href="https://mostech.ae/Mostech-HRMS/" class="button">Go to Dashboard</a>
+            <a href="https://hrms.mostech.ae/" class="button">Go to Dashboard</a>
             
             <p>If you have any questions, please contact our HR department.</p>
         </div>
