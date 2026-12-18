@@ -209,7 +209,7 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
     Route::apiResource('users', UserApiController::class);
 });
 
-Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
+Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () use ($registerAccountsReportsHubRoutes) {
     // General File Download
     Route::get('download', [FileApiController::class, 'download']);
 
@@ -295,6 +295,8 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
     Route::get('attendance/punch-out-today', [AttendanceApiController::class, 'punchOutToday'])->middleware('permission:attendance.read');
     Route::get('attendance/late-comers', [AttendanceApiController::class, 'lateComers'])->middleware('permission:attendance.read');
     Route::get('attendance/absentees', [AttendanceApiController::class, 'absentees'])->middleware('permission:attendance.read');
+    Route::post('attendance/notify-hr-missing-punch', [AttendanceApiController::class, 'notifyHrMissingPunch'])->middleware('permission:attendance.edit');
+    Route::post('attendance/notify-hr-overtime', [AttendanceApiController::class, 'notifyHrOvertime'])->middleware('permission:attendance.edit');
 
     // Attendance Requests
     Route::get('attendance-requests', [AdminAttendanceRequestApiController::class, 'index'])->middleware('permission:attendance.read');
@@ -872,7 +874,7 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
     // =========================================================================
     // ── Accounts Module (Separate Module: Revenue -> Customers) ───────────────
     // =========================================================================
-    Route::prefix('accounts')->group(function () {
+    Route::prefix('accounts')->group(function () use ($registerAccountsReportsHubRoutes) {
         // Revenue -> Customers (Primary endpoint requested: /api/admin/accounts/revenue/customers)
         Route::get('revenue/customers/form-options', [AccountsCustomerApiController::class, 'formOptions']);
         Route::apiResource('revenue/customers', AccountsCustomerApiController::class);
@@ -1515,7 +1517,7 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
 });
 
 // Accounts Module also accessible at /api/accounts/... (direct prefix)
-Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
+Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () use ($registerAccountsReportsHubRoutes) {
     // Revenue Customers
     Route::get('revenue/customers/export', [AccountsCustomerApiController::class, 'export']);
     Route::get('revenue/customers/export/excel', [AccountsCustomerApiController::class, 'exportExcel']);
@@ -2168,7 +2170,7 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'accounts'], function () {
 
 
 // Employee Protected Routes (Now also using auth:api)
-Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () {
+Route::group(['middleware' => 'auth:api', 'prefix' => 'employee'], function () use ($registerAccountsReportsHubRoutes) {
     Route::get('dashboard', [EmployeePortalApiController::class, 'dashboard']);
     Route::get('punch-status', [EmployeePortalApiController::class, 'punchStatus']);
     Route::post('punch-in', [EmployeePortalApiController::class, 'punchIn']);
@@ -2532,7 +2534,7 @@ Route::get('accounts/reports/account-transactions/export', [AccountantReportApiC
     Route::match(['get', 'post'], 'accounts/reports/renewal-failures', [RetentionReportApiController::class, 'renewalFailures']);
     Route::patch('accounts/reports/renewal-failures/{id}/resolve', [RetentionReportApiController::class, 'resolveFailure']);
 
-    Route::prefix('accounts')->group(function () {
+    Route::prefix('accounts')->group(function () use ($registerAccountsReportsHubRoutes) {
         $registerAccountsReportsHubRoutes();
     });
 
