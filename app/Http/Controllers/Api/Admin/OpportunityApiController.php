@@ -204,11 +204,11 @@ class OpportunityApiController extends ApiController
             $stageRecords = OpportunityStage::orderBy('sort_order')->orderBy('id')->get();
             $stages = $stageRecords->isNotEmpty()
                 ? $stageRecords->map(fn($s) => [
-                    'id'                  => $s->id,
-                    'name'                => $s->name,
-                    'color'               => $s->color,
+                    'id' => $s->id,
+                    'name' => $s->name,
+                    'color' => $s->color,
                     'default_probability' => (float) $s->default_probability,
-                    'sort_order'          => $s->sort_order,
+                    'sort_order' => $s->sort_order,
                 ])->toArray()
                 : OpportunityStage::DEFAULTS;
         } catch (\Throwable $e) {
@@ -296,7 +296,7 @@ class OpportunityApiController extends ApiController
         try {
             $productRecords = Product::where('status', Product::STATUS_ACTIVE)
                 ->orderBy('name')
-                ->get(['id', 'name', 'code', 'type', 'selling_price']);
+                ->get(['id', 'name', 'code', 'type', 'default_price']);
             $products = $productRecords->isNotEmpty()
                 ? $productRecords->pluck('name')->toArray()
                 : ['HRMS', 'ERP', 'CRM', 'Payroll', 'Attendance System', 'Custom Development'];

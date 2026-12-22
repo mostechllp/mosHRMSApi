@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Api\ApiController;
 use App\Models\Employee;
 use App\Models\EmployeePreOnboardingChecklist;
+use App\Models\RegionalSetting;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -421,7 +422,7 @@ class EmployeeOnboardingApiController extends ApiController
 
         return $this->success([
             'employee_id' => $employee->id,
-            'currency' => $employee->currency,
+            'currency' => $employee->currency ?: RegionalSetting::getDefaultCurrency($employee->user?->company_id),
             'payment_cycle' => $employee->payment_cycle,
             'salary_components' => $employee->salaryComponents,
         ], 'Salary details retrieved successfully');
@@ -459,16 +460,18 @@ class EmployeeOnboardingApiController extends ApiController
         }
 
         $request->validate([
-            'currency' => 'required|string|max:255',
+            'currency' => 'nullable|string|max:255',
             'payment_cycle' => 'required|string|max:255',
             'salary_components' => 'nullable|array',
             'salary_components.*.component_name' => 'required|string|max:255',
             'salary_components.*.value' => 'required|numeric|min:0',
         ]);
 
-        DB::transaction(function () use ($request, $employee) {
+        $resolvedCurrency = strtoupper(trim((string) ($request->currency ?: RegionalSetting::getDefaultCurrency($employee->user?->company_id))));
+
+        DB::transaction(function () use ($request, $employee, $resolvedCurrency) {
             $employee->update([
-                'currency' => $request->currency,
+                'currency' => $resolvedCurrency,
                 'payment_cycle' => $request->payment_cycle,
             ]);
 

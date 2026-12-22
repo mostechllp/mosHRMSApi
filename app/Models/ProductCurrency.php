@@ -13,10 +13,10 @@ class ProductCurrency extends Model
     protected $table = 'product_currencies';
 
     public const DEFAULTS = [
-        ['code' => 'INR', 'symbol' => '₹', 'name' => 'Indian Rupee',    'is_default' => true],
-        ['code' => 'USD', 'symbol' => '$', 'name' => 'US Dollar',       'is_default' => false],
-        ['code' => 'AED', 'symbol' => 'AED', 'name' => 'UAE Dirham',     'is_default' => false],
-        ['code' => 'GBP', 'symbol' => '£', 'name' => 'British Pound',   'is_default' => false],
+        ['code' => 'AED', 'symbol' => 'AED', 'name' => 'UAE Dirham', 'is_default' => false],
+        ['code' => 'INR', 'symbol' => '₹', 'name' => 'Indian Rupee', 'is_default' => true],
+        ['code' => 'USD', 'symbol' => '$', 'name' => 'US Dollar', 'is_default' => false],
+        ['code' => 'GBP', 'symbol' => '£', 'name' => 'British Pound', 'is_default' => false],
     ];
 
     protected $fillable = [

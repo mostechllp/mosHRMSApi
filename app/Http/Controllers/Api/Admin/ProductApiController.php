@@ -74,7 +74,7 @@ class ProductApiController extends ApiController
                 $currencies = ProductCurrency::DEFAULTS;
             }
         } catch (\Throwable $e) {
-            $currencies = array_map(fn($c) => ['code' => $c, 'symbol' => $c, 'name' => $c, 'is_default' => $c === 'INR'], Product::DEFAULT_CURRENCIES);
+            $currencies = array_map(fn($c) => ['code' => $c, 'symbol' => $c, 'name' => $c, 'is_default' => $c === 'AED'], Product::DEFAULT_CURRENCIES);
         }
 
         // 4. Fetch default tax rate and tax rates list

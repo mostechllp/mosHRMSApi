@@ -18,6 +18,8 @@ use App\Models\LeaveAllocation;
 use App\Models\LeaveRequest;
 use App\Models\AttendanceLog;
 use App\Models\Payroll;
+use App\Models\RegionalSetting;
+use App\Services\CurrencyConversionService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use OpenApi\Attributes as OA;
@@ -1653,7 +1655,7 @@ class OffboardingApiController extends ApiController
                     'basic_salary' => round($basicSalary, 2),
                     'gross_salary' => round($grossSalary, 2),
                     'per_day_salary' => round($perDaySalary, 2),
-                    'currency' => 'INR',
+                    'currency' => $employee->currency ?: RegionalSetting::getDefaultCurrency($employee->user?->company_id),
                 ],
                 'service_period' => $servicePeriod,
                 'attendance' => [
@@ -1890,8 +1892,11 @@ class OffboardingApiController extends ApiController
             | Generate PDF
             |----------------------------------------------------------------------
             */
+            $currency = $offboarding->employee?->currency ?: RegionalSetting::getDefaultCurrency($offboarding->employee?->user?->company_id);
+
             $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView($view, [
                 'offboarding' => $offboarding,
+                'currency' => $currency,
             ])->setPaper('a4', 'portrait');
 
             $pdf->setOption('isHtml5ParserEnabled', true);
@@ -2629,24 +2634,6 @@ class OffboardingApiController extends ApiController
      */
     private function toAedRate(string $currency): float
     {
-        return match (strtoupper(trim($currency))) {
-            'AED' => 1.0,
-            'USD' => 3.6725,   // 1 USD = 3.6725 AED (fixed peg)
-            'INR' => 0.04375,  // approx 1 INR = 0.04375 AED
-            'EUR' => 3.97,     // approx
-            'GBP' => 4.63,     // approx
-            'SAR' => 0.98,     // approx
-            'QAR' => 1.01,     // approx
-            'KWD' => 12.02,    // approx
-            'BHD' => 9.75,     // approx
-            'OMR' => 9.54,     // approx
-            'PKR' => 0.013,    // approx
-            'NPR' => 0.028,    // approx
-            'EGP' => 0.075,    // approx
-            'PHP' => 0.064,    // approx
-            'LKR' => 0.011,    // approx
-            'BDT' => 0.033,    // approx
-            default => 1.0,     // treat unknown currencies as AED
-        };
+        return (float) (app(CurrencyConversionService::class)->getExchangeRate($currency, 'AED')['rate'] ?? 1.0);
     }
 }

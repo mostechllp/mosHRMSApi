@@ -15,6 +15,7 @@ class Company extends Model
         'company_name',
         'company_type',
         'country',
+        'default_currency',
         'phone',
         'email',
         'logo',

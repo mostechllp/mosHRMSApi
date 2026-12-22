@@ -118,6 +118,7 @@ use App\Http\Controllers\Api\CRM\LeadWebhookApiController;
 use App\Http\Controllers\Api\Admin\Accounts\RecurringInvoiceApiController;
 use App\Http\Controllers\Api\Admin\Accounts\QuoteApiController;
 use App\Http\Controllers\Api\Admin\Accounts\SalesOrderApiController;
+use App\Http\Controllers\Api\Admin\RegionalSettingsApiController;
 
 
 
@@ -195,8 +196,16 @@ $registerAccountsReportsHubRoutes = static function (): void {
     });
 };
 
+// Regional & Currency Settings (readable by any authenticated user)
+Route::group(['middleware' => 'auth:api'], function () {
+    Route::get('settings/regional', [RegionalSettingsApiController::class, 'show']);
+    Route::get('settings/regional/rate', [RegionalSettingsApiController::class, 'rate']);
+});
+
 // RBAC Management Routes
 Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () {
+    // Regional & Currency Settings (Admins only)
+    Route::post('settings/regional', [RegionalSettingsApiController::class, 'update']);
     // Roles
     Route::apiResource('roles', RoleApiController::class);
     Route::get('roles/{role}/permissions', [RoleApiController::class, 'getPermissions']);
@@ -319,17 +328,16 @@ Route::group(['middleware' => 'auth:api', 'prefix' => 'admin'], function () use 
     Route::get('projects/statuses', [ProjectApiController::class, 'getStatuses']);
     Route::get('projects/expiry-notifications', [ProjectApiController::class, 'getExpiryNotifications']);
     Route::post('projects/send-expiry-notifications', [ProjectApiController::class, 'sendExpiryNotifications']);
-    Route::apiResource('projects', ProjectApiController::class);
-    Route::get('project-assignments', [ProjectAssignmentApiController::class, 'index']);
-    Route::get('project-assignments/{id}', [ProjectAssignmentApiController::class, 'show']);
-    Route::post('employees/projects', [ProjectAssignmentApiController::class, 'assign']);
-
     // Project Cost & Financial Analysis
     Route::get('projects/cost/export', [ProjectCostApiController::class, 'export']);
     Route::get('projects/cost/export/excel', [ProjectCostApiController::class, 'exportExcel']);
     Route::get('projects/cost/export/pdf', [ProjectCostApiController::class, 'exportPdf']);
     Route::get('projects/cost', [ProjectCostApiController::class, 'index']);
     Route::get('projects/cost/{projectId}', [ProjectCostApiController::class, 'show']);
+    Route::apiResource('projects', ProjectApiController::class);
+    Route::get('project-assignments', [ProjectAssignmentApiController::class, 'index']);
+    Route::get('project-assignments/{id}', [ProjectAssignmentApiController::class, 'show']);
+    Route::post('employees/projects', [ProjectAssignmentApiController::class, 'assign']);
 
     Route::get('project-cost/export', [ProjectCostApiController::class, 'export']);
     Route::get('project-cost/export/excel', [ProjectCostApiController::class, 'exportExcel']);

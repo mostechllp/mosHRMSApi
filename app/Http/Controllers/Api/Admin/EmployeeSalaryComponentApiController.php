@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Api\ApiController;
 use App\Models\EmployeeSalaryComponent;
 use App\Models\Employee;
+use App\Models\RegionalSetting;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 
@@ -21,7 +22,7 @@ class EmployeeSalaryComponentApiController extends ApiController
         $salaryComponents = EmployeeSalaryComponent::where('employee_id', $id)->get();
 
         return $this->success([
-            'currency' => $employee->currency,
+            'currency' => $employee->currency ?: RegionalSetting::getDefaultCurrency($employee->user?->company_id),
             'payment_cycle' => $employee->payment_cycle,
             'salary_components' => $salaryComponents,
         ], 'Salary components fetched successfully');

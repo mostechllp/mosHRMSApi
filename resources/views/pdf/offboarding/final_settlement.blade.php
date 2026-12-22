@@ -116,7 +116,7 @@
     $managerName     = trim(($managerEmployee?->first_name ?? '') . ' ' . ($managerEmployee?->last_name ?? ''));
     $managerDesig    = $managerEmployee?->user?->designation?->name ?? 'HR Manager';
 
-    $currency        = 'INR';
+    $currency        = $currency ?? ($offboarding->employee?->currency ?: \App\Models\RegionalSetting::getDefaultCurrency($offboarding->employee?->user?->company_id));
 @endphp
 
 <table class="header-bar">
