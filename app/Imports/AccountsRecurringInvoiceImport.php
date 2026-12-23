@@ -77,7 +77,7 @@ class AccountsRecurringInvoiceImport implements ToCollection, WithHeadingRow, Sk
                     'accounts_receivable' => 'Accounts Receivable',
                     'salesperson' => $this->val($rowArr, ['salesperson']),
                     'status' => $status,
-                    'currency' => $this->val($rowArr, ['currency']) ?: 'INR',
+                    'currency' => $this->val($rowArr, ['currency']) ?: \App\Models\RegionalSetting::getDefaultCurrency($this->companyId ?? null),
                     'subtotal' => $subtotal ?: $total,
                     'discount' => $discount,
                     'discount_type' => 'amount',

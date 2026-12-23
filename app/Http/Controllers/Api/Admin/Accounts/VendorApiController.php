@@ -169,7 +169,7 @@ class VendorApiController extends ApiController
             'mobile'          => $request->input('mobile'),
             'vendor_language' => $request->input('vendor_language') ?: 'English',
             'gstin_pan'       => $request->input('gstin_pan'),
-            'currency'        => strtoupper($request->input('currency') ?: 'INR'),
+            'currency'        => strtoupper($request->input('currency') ?: \App\Models\RegionalSetting::getDefaultCurrency($user?->company_id)),
             'opening_balance' => (float) ($request->input('opening_balance') ?? 0),
             'payment_terms'   => $request->input('payment_terms') ?: 'Due on receipt',
             'status'          => strtolower((string) $request->input('status', 'active')) === 'inactive' ? 'inactive' : 'active',
@@ -268,7 +268,7 @@ class VendorApiController extends ApiController
             'mobile'          => $request->has('mobile') ? $request->input('mobile') : $vendor->mobile,
             'vendor_language' => $request->filled('vendor_language') ? $request->input('vendor_language') : ($vendor->vendor_language ?? 'English'),
             'gstin_pan'       => $request->has('gstin_pan') ? $request->input('gstin_pan') : $vendor->gstin_pan,
-            'currency'        => $request->filled('currency') ? strtoupper((string) $request->input('currency')) : ($vendor->currency ?? 'INR'),
+            'currency'        => $request->filled('currency') ? strtoupper((string) $request->input('currency')) : ($vendor->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($user?->company_id)),
             'opening_balance' => $request->has('opening_balance') ? (float) $request->input('opening_balance') : $vendor->opening_balance,
             'payment_terms'   => $request->filled('payment_terms') ? $request->input('payment_terms') : ($vendor->payment_terms ?? 'Due on receipt'),
             'status'          => $request->has('status') ? (strtolower((string) $request->input('status')) === 'inactive' ? 'inactive' : 'active') : $vendor->status,
@@ -388,7 +388,7 @@ class VendorApiController extends ApiController
                 '+91 9876543210',
                 'English',
                 '27AAACA1234A1Z5',
-                'INR',
+                \App\Models\RegionalSetting::getDefaultCurrency(),
                 '0.00',
                 'Due on receipt',
                 'active',
@@ -534,7 +534,7 @@ class VendorApiController extends ApiController
                 $v->mobile ?? '',
                 $v->vendor_language ?? 'English',
                 $v->gstin_pan ?? '',
-                $v->currency ?? 'INR',
+                $v->currency ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                 number_format((float) ($v->opening_balance ?? 0), 2, '.', ''),
                 $v->payment_terms ?? 'Due on receipt',
                 $v->status ?? 'active',
@@ -567,7 +567,7 @@ class VendorApiController extends ApiController
 
         $rows = [];
         foreach ($vendors as $v) {
-            $currencyCode = strtoupper($v->currency ?? 'INR');
+            $currencyCode = strtoupper($v->currency ?? \App\Models\RegionalSetting::getDefaultCurrency());
             $currencySymbol = $this->getCurrencySymbol($currencyCode);
             $openingBalanceVal = (float) ($v->opening_balance ?? 0);
 
@@ -603,23 +603,7 @@ class VendorApiController extends ApiController
 
     private function getCurrencySymbol(?string $currencyCode): string
     {
-        $code = strtoupper(trim((string) $currencyCode));
-
-        return match ($code) {
-            'INR' => '₹',
-            'USD' => '$',
-            'EUR' => '€',
-            'GBP' => '£',
-            'AED' => 'AED ',
-            'SAR' => 'SAR ',
-            'JPY' => '¥',
-            'RUB' => '₽',
-            'CNY' => '¥',
-            'CAD' => 'CA$',
-            'AUD' => 'A$',
-            'SGD' => 'S$',
-            default => $code ? ($code . ' ') : '₹',
-        };
+        return \App\Models\RegionalSetting::getCurrencySymbol($currencyCode);
     }
 
     private function authenticateFromToken(Request $request): void

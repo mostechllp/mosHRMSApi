@@ -355,7 +355,7 @@
         </tr>
         @endif
         <tr class="grand-total-row">
-            <td class="label" style="color: #1d4ed8;">Grand Total ({{ $quotation->currency ?? 'INR' }}):</td>
+            <td class="label" style="color: #1d4ed8;">Grand Total ({{ $quotation->currency ?? \App\Models\RegionalSetting::getDefaultCurrency() }}):</td>
             <td class="value" style="color: #1d4ed8;">{{ number_format((float) ($quotation->grand_total ?? 0), 2) }}</td>
         </tr>
     </table>

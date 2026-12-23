@@ -11,6 +11,7 @@ use App\Models\Employee;
 use App\Models\Lead;
 use App\Models\Opportunity;
 use App\Models\Quotation;
+use App\Models\RegionalSetting;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -1139,16 +1140,7 @@ class CrmReportApiController extends ApiController
      */
     private function formatIndianValue(float $val): string
     {
-        if ($val >= 10000000) {
-            return '₹' . number_format($val / 10000000, 2) . 'Cr';
-        }
-        if ($val >= 100000) {
-            return '₹' . number_format($val / 100000, 2) . 'L';
-        }
-        if ($val >= 1000) {
-            return '₹' . round($val / 1000) . 'K';
-        }
-        return '₹' . number_format($val, 2);
+        return RegionalSetting::formatCompactCurrency($val, null, 2);
     }
 
     /**

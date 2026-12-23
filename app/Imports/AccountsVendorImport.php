@@ -64,7 +64,7 @@ class AccountsVendorImport implements ToCollection, WithHeadingRow, SkipsEmptyRo
                 'mobile'          => $this->val($rowArr, ['mobile', 'mobile_phone', 'mobile phone']),
                 'vendor_language' => $this->val($rowArr, ['vendor_language', 'vendor language', 'language']) ?: 'English',
                 'gstin_pan'       => $this->val($rowArr, ['gstin_pan', 'gstin / pan', 'gstin/pan', 'gstin', 'pan', 'tax_id']),
-                'currency'        => strtoupper($this->val($rowArr, ['currency', 'base_currency', 'base currency']) ?: 'INR'),
+                'currency'        => strtoupper($this->val($rowArr, ['currency', 'base_currency', 'base currency']) ?: \App\Models\RegionalSetting::getDefaultCurrency($this->companyId ?? null)),
                 'opening_balance' => is_numeric($openingBalanceRaw) ? (float) $openingBalanceRaw : 0.00,
                 'payment_terms'   => $this->val($rowArr, ['payment_terms', 'payment terms']) ?: 'Due on receipt',
                 'status'          => $statusRaw === 'inactive' ? 'inactive' : 'active',

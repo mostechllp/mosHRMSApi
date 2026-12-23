@@ -66,7 +66,7 @@ class AccountsQuoteMail extends Mailable
         $quoteNumber = e($this->quote->quote_number ?? ('#' . $this->quote->id));
         $customerName = e($this->quote->customer?->display_name ?? $this->quote->customer_name ?? 'Customer');
         $body = nl2br(e($this->messageBody));
-        $currency = e($this->quote->currency ?? 'INR');
+        $currency = e($this->quote->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($this->quote->company_id ?? null));
         $total = number_format((float) ($this->quote->total ?? 0), 2);
         $quoteDate = $this->quote->quote_date ? e($this->quote->quote_date->format('d/m/Y')) : null;
         $expiryDate = $this->quote->expiry_date ? e($this->quote->expiry_date->format('d/m/Y')) : null;

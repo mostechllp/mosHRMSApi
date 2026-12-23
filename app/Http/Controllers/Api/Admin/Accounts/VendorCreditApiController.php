@@ -144,7 +144,7 @@ class VendorCreditApiController extends ApiController
             'defaults' => [
                 'vendor_credit_date' => now()->format('Y-m-d'),
                 'accounts_payable' => 'Accounts Payable',
-                'currency' => 'INR',
+                'currency' => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
                 'discount_type' => 'percentage',
                 'tax_type' => 'TDS',
             ],
@@ -207,7 +207,7 @@ class VendorCreditApiController extends ApiController
                 : $numberSetting->formatNextNumber();
 
             $vendorData = $this->resolveVendor($validated, $companyId);
-            $currency = strtoupper((string) ($validated['currency'] ?? $vendorData['currency'] ?? ($totals['items'][0]['currency'] ?? 'INR')));
+            $currency = strtoupper((string) ($validated['currency'] ?? $vendorData['currency'] ?? ($totals['items'][0]['currency'] ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId))));
 
             $vendorCredit = AccountsVendorCredit::create([
                 'company_id' => $companyId,
@@ -906,7 +906,7 @@ class VendorCreditApiController extends ApiController
             now()->format('Y-m-d'),
             'Accounts Payable',
             'Draft',
-            'INR',
+            \App\Models\RegionalSetting::getDefaultCurrency(),
             '3334.00',
             '0.00',
             '',
@@ -1188,7 +1188,7 @@ class VendorCreditApiController extends ApiController
                 'account' => $item['account'] ?? null,
                 'qty' => $qty,
                 'rate' => $rate,
-                'currency' => $item['currency'] ?? 'INR',
+                'currency' => $item['currency'] ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                 'amount' => $lineAmount,
                 'sort_order' => $index,
             ];
@@ -1319,7 +1319,7 @@ class VendorCreditApiController extends ApiController
                             'date', 'vendorcreditdate' => $vc->vendor_credit_date?->format('Y-m-d') ?? '',
                             'accountspayable' => $vc->accounts_payable ?? 'Accounts Payable',
                             'status' => $vc->status,
-                            'currency' => $vc->currency ?? 'INR',
+                            'currency' => $vc->currency ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                             'subtotal' => number_format((float) $vc->subtotal, 2, '.', ''),
                             'discount', 'discountamount' => number_format((float) $vc->discount_amount, 2, '.', ''),
                             'taxtype' => $vc->tax_type ?? '',
@@ -1349,7 +1349,7 @@ class VendorCreditApiController extends ApiController
                 $vc->vendor_credit_date?->format('Y-m-d') ?? '',
                 $vc->accounts_payable ?? 'Accounts Payable',
                 $vc->status,
-                $vc->currency ?? 'INR',
+                $vc->currency ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                 number_format((float) $vc->subtotal, 2, '.', ''),
                 number_format((float) $vc->discount_amount, 2, '.', ''),
                 $vc->tax_type ?? '',

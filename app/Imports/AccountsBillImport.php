@@ -113,7 +113,7 @@ class AccountsBillImport implements ToCollection, WithHeadingRow, SkipsEmptyRows
                     'payment_terms' => $this->val($rowArr, ['payment_terms', 'payment terms']) ?: 'Due on Receipt',
                     'accounts_payable' => $this->val($rowArr, ['accounts_payable', 'accounts payable']) ?: 'Accounts Payable',
                     'status' => $status,
-                    'currency' => $this->val($rowArr, ['currency']) ?: ($vendor?->currency ?? 'INR'),
+                    'currency' => $this->val($rowArr, ['currency']) ?: ($vendor?->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($this->companyId ?? null)),
                     'subtotal' => $subtotal ?: $total,
                     'discount' => $discount,
                     'discount_type' => 'amount',

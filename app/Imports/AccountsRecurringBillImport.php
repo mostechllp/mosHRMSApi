@@ -88,7 +88,7 @@ class AccountsRecurringBillImport implements ToCollection, WithHeadingRow, Skips
                     'accounts_payable' => $this->val($rowArr, ['accounts_payable', 'accounts payable']) ?: 'Accounts Payable',
                     'payment_terms' => $this->val($rowArr, ['payment_terms', 'payment terms']) ?: 'Due on Receipt',
                     'status' => $status,
-                    'currency' => $this->val($rowArr, ['currency']) ?: ($vendor?->currency ?? 'INR'),
+                    'currency' => $this->val($rowArr, ['currency']) ?: ($vendor?->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($this->companyId ?? null)),
                     'subtotal' => $subtotal ?: $total,
                     'discount' => 0,
                     'discount_type' => 'percentage',

@@ -232,7 +232,7 @@ class RecurringBillApiController extends ApiController
             $nextBillDate = $validated['next_bill_date']
                 ?? $this->computeNextDate($validated['start_date'], $validated['repeat_every']);
 
-            $primaryCurrency = $validated['currency'] ?? ($validated['items'][0]['currency'] ?? 'INR');
+            $primaryCurrency = $validated['currency'] ?? ($validated['items'][0]['currency'] ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId));
 
             $profile = AccountsRecurringBill::create([
                 'company_id' => $companyId,
@@ -576,7 +576,7 @@ class RecurringBillApiController extends ApiController
                 $p->accounts_payable ?? 'Accounts Payable',
                 $p->payment_terms ?? 'Due on Receipt',
                 $p->status ?? 'Active',
-                $p->currency ?? 'INR',
+                $p->currency ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                 number_format((float) $p->subtotal, 2, '.', ''),
                 number_format((float) $p->total, 2, '.', ''),
             ];
@@ -697,7 +697,7 @@ class RecurringBillApiController extends ApiController
                 'account' => $item['account'] ?? null,
                 'qty' => $qty,
                 'rate' => $rate,
-                'currency' => $item['currency'] ?? 'INR',
+                'currency' => $item['currency'] ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                 'tax' => $taxPct,
                 'tax_amount' => $lineTax,
                 'amount' => $lineAmount,

@@ -9,6 +9,8 @@ use Carbon\Carbon;
 use App\Models\Employee;
 use App\Models\Payroll;
 use App\Models\AttendanceLog;
+use App\Models\RegionalSetting;
+use App\Services\CurrencyConversionService;
 
 class GenerateMonthlyPayroll extends Command
 {
@@ -179,13 +181,16 @@ class GenerateMonthlyPayroll extends Command
         $netPay = round($grossSalary + $overtime - $totalDeductions, 2);
         $employeeName = trim($employee->first_name . ' ' . $employee->last_name);
 
+        $activeCurrency = $employee->currency ?: RegionalSetting::getDefaultCurrency($employee->user?->company_id);
+        $activeSymbol = trim(CurrencyConversionService::getSymbol($activeCurrency));
+
         $locationBreakdown = [
             [
                 'location_name' => 'Default',
                 'worked_days' => $workedDays,
                 'currency' => [
-                    'code' => $employee->currency ?? 'INR',
-                    'symbol' => $employee->currency ?? 'INR',
+                    'code' => $activeCurrency,
+                    'symbol' => $activeSymbol,
                 ],
                 'salary_components' => $componentsData,
                 'subtotal' => round($grossSalary, 2),
@@ -234,7 +239,7 @@ class GenerateMonthlyPayroll extends Command
             'net_pay' => $netPay,
             'overtime' => $overtime,
             'deductions' => $totalDeductions,
-            'currency' => $employee->currency ?? 'INR',
+            'currency' => $activeCurrency,
             'data' => $dataBlob,
         ];
     }

@@ -129,7 +129,7 @@ class SalesReportService
             'channel_statuses'     => ['active', 'inactive', 'disconnected', 'error'],
             'invoice_statuses'     => ['Sent', 'Unpaid', 'Overdue', 'Partially Paid', 'Paid'],
             'currencies'           => $currencies,
-            'base_currency'        => 'INR',
+            'base_currency'        => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
         ];
     }
 
@@ -1346,7 +1346,7 @@ class SalesReportService
                 'date_from'      => $startDate?->toDateString(),
                 'date_to'        => $endDate?->toDateString(),
                 'display_period' => $displayPeriod,
-                'base_currency'  => 'INR',
+                'base_currency'  => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
             ],
             'columns'    => $columns,
             'summary'    => $summary,

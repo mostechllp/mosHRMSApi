@@ -254,7 +254,7 @@ class InvoiceApiController extends ApiController
             );
 
             $status = $validated['status'] ?? 'Draft';
-            $primaryCurrency = $validated['currency'] ?? ($validated['items'][0]['currency'] ?? 'INR');
+            $primaryCurrency = $validated['currency'] ?? ($validated['items'][0]['currency'] ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId));
 
             $invoice = AccountsInvoice::create([
                 'company_id' => $companyId,
@@ -849,7 +849,7 @@ class InvoiceApiController extends ApiController
                 $invoice->payment_terms ?? '',
                 $invoice->salesperson ?? '',
                 $invoice->status ?? 'Draft',
-                $invoice->currency ?? 'INR',
+                $invoice->currency ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                 number_format((float) $invoice->subtotal, 2, '.', ''),
                 number_format((float) $invoice->discount_amount, 2, '.', ''),
                 number_format((float) $invoice->tax_total, 2, '.', ''),
@@ -964,7 +964,7 @@ class InvoiceApiController extends ApiController
                 'description' => $item['description'] ?? null,
                 'qty' => $qty,
                 'rate' => $rate,
-                'currency' => $item['currency'] ?? 'INR',
+                'currency' => $item['currency'] ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                 'tax' => $taxPct,
                 'tax_amount' => $lineTax,
                 'amount' => $lineAmount,

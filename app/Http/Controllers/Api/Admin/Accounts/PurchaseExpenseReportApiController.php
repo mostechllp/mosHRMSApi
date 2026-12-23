@@ -561,7 +561,7 @@ class PurchaseExpenseReportApiController extends ApiController
                 'vendor_name'     => $e->vendor_name ?? '—',
                 'expense_account' => $e->expense_account ?? '—',
                 'project'         => $e->project ?? '',
-                'currency'        => $e->currency ?? 'INR',
+                'currency'        => $e->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId),
                 'amount'          => round((float) $e->amount, 2),
                 'notes'           => $e->notes ?? '',
             ]);
@@ -628,7 +628,7 @@ class PurchaseExpenseReportApiController extends ApiController
                     'vendor_name'     => $it->vendor_name ?? '—',
                     'expense_account' => $it->account ?: ($it->item_name ?? '—'),
                     'project'         => '',
-                    'currency'        => $it->currency ?? 'INR',
+                    'currency'        => $it->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId),
                     'amount'          => round((float) $it->amount + (float) $it->tax_amount, 2),
                     'notes'           => $it->item_name ?? '',
                 ]);

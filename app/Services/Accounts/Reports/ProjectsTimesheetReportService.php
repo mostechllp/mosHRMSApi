@@ -139,7 +139,7 @@ class ProjectsTimesheetReportService
             'customers'                => $customers,
             'tasks'                    => $tasks,
             'staff'                    => $staff,
-            'base_currency'            => 'INR',
+            'base_currency'            => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
         ];
     }
 
@@ -834,7 +834,7 @@ class ProjectsTimesheetReportService
                 'date_from'      => $startDate?->toDateString(),
                 'date_to'        => $endDate?->toDateString(),
                 'display_period' => $displayPeriod,
-                'base_currency'  => 'INR',
+                'base_currency'  => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
             ],
             'columns'    => $columns,
             'summary'    => $summary,

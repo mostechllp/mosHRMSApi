@@ -362,13 +362,13 @@ class CustomerApiController extends ApiController
         if (!is_null($currencies)) {
             $currencies = is_array($currencies) ? $currencies : [$currencies];
         } else {
-            $currencies = $existing?->currencies ?? ['INR'];
+            $currencies = $existing?->currencies ?? [\App\Models\RegionalSetting::getDefaultCurrency()];
         }
 
         $baseCurrency = $request->input('baseCurrency')
             ?? $request->input('base_currency')
             ?? $existing?->base_currency
-            ?? 'INR';
+            ?? \App\Models\RegionalSetting::getDefaultCurrency();
 
         $exchangeRates = $request->input('exchangeRates')
             ?? $request->input('exchange_rates')
@@ -648,7 +648,7 @@ class CustomerApiController extends ApiController
                 $c->work_phone ?? '',
                 $c->mobile ?? '',
                 $c->gstin_pan ?? '',
-                $c->base_currency ?? 'INR',
+                $c->base_currency ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                 $c->opening_balance ?? 0,
                 $c->payment_terms ?? 'Due on receipt',
                 $c->status ?? 'active',
@@ -699,7 +699,7 @@ class CustomerApiController extends ApiController
 
         $rows = [];
         foreach ($customers as $c) {
-            $currencyCode = strtoupper($c->base_currency ?? 'INR');
+            $currencyCode = strtoupper($c->base_currency ?? \App\Models\RegionalSetting::getDefaultCurrency());
             $currencySymbol = $this->getCurrencySymbol($currencyCode);
 
             $receivablesVal = (float) ($c->opening_balance ?? 0);
@@ -746,23 +746,7 @@ class CustomerApiController extends ApiController
      */
     private function getCurrencySymbol(?string $currencyCode): string
     {
-        $code = strtoupper(trim((string) $currencyCode));
-
-        return match ($code) {
-            'INR' => '₹',
-            'USD' => '$',
-            'EUR' => '€',
-            'GBP' => '£',
-            'AED' => 'AED ',
-            'SAR' => 'SAR ',
-            'JPY' => '¥',
-            'RUB' => '₽',
-            'CNY' => '¥',
-            'CAD' => 'CA$',
-            'AUD' => 'A$',
-            'SGD' => 'S$',
-            default => $code ? ($code . ' ') : '₹',
-        };
+        return \App\Models\RegionalSetting::getCurrencySymbol($currencyCode);
     }
 
     /**

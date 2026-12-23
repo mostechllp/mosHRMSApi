@@ -66,7 +66,7 @@ class AccountsCreditNoteMail extends Mailable
         $creditNoteNumber = e($this->creditNote->credit_note_number ?? ('#' . $this->creditNote->id));
         $customerName = e($this->creditNote->customer?->display_name ?? $this->creditNote->customer_name ?? 'Customer');
         $body = nl2br(e($this->messageBody));
-        $currency = e($this->creditNote->currency ?? 'INR');
+        $currency = e($this->creditNote->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($this->creditNote->company_id ?? null));
         $total = number_format((float) ($this->creditNote->total ?? 0), 2);
         $creditsRemaining = number_format((float) ($this->creditNote->credits_remaining ?? 0), 2);
         $creditNoteDate = $this->creditNote->credit_note_date ? e($this->creditNote->credit_note_date->format('d/m/Y')) : null;

@@ -21,6 +21,8 @@ use App\Models\OpportunityWinReason;
 use App\Models\Product;
 use App\Models\ProductCurrency;
 use App\Models\Quotation;
+use App\Models\RegionalSetting;
+use App\Services\CurrencyConversionService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -204,11 +206,11 @@ class OpportunityApiController extends ApiController
             $stageRecords = OpportunityStage::orderBy('sort_order')->orderBy('id')->get();
             $stages = $stageRecords->isNotEmpty()
                 ? $stageRecords->map(fn($s) => [
-                    'id'                  => $s->id,
-                    'name'                => $s->name,
-                    'color'               => $s->color,
+                    'id' => $s->id,
+                    'name' => $s->name,
+                    'color' => $s->color,
                     'default_probability' => (float) $s->default_probability,
-                    'sort_order'          => $s->sort_order,
+                    'sort_order' => $s->sort_order,
                 ])->toArray()
                 : OpportunityStage::DEFAULTS;
         } catch (\Throwable $e) {
@@ -296,7 +298,7 @@ class OpportunityApiController extends ApiController
         try {
             $productRecords = Product::where('status', Product::STATUS_ACTIVE)
                 ->orderBy('name')
-                ->get(['id', 'name', 'code', 'type', 'selling_price']);
+                ->get(['id', 'name', 'code', 'type', 'default_price']);
             $products = $productRecords->isNotEmpty()
                 ? $productRecords->pluck('name')->toArray()
                 : ['HRMS', 'ERP', 'CRM', 'Payroll', 'Attendance System', 'Custom Development'];
@@ -306,14 +308,20 @@ class OpportunityApiController extends ApiController
             $productsDetail = [];
         }
 
-        // Fetch currencies from ProductCurrency settings
+        // Fetch currencies from ProductCurrency settings (marking active regional default)
+        $defaultCurr = RegionalSetting::getDefaultCurrency();
         try {
             $currencyList = ProductCurrency::orderBy('id')->get(['code', 'symbol', 'name', 'is_default'])->toArray();
             if (empty($currencyList)) {
                 $currencyList = ProductCurrency::DEFAULTS;
             }
+            $currencyList = array_map(function ($c) use ($defaultCurr) {
+                $code = strtoupper((string) ($c['code'] ?? $defaultCurr));
+                $c['is_default'] = ($code === $defaultCurr);
+                return $c;
+            }, $currencyList);
         } catch (\Throwable $e) {
-            $currencyList = array_map(fn($c) => ['code' => $c, 'symbol' => $c, 'name' => $c, 'is_default' => $c === 'INR'], ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'CAD', 'AUD']);
+            $currencyList = array_map(fn($c) => ['code' => $c, 'symbol' => trim(CurrencyConversionService::getSymbol($c)), 'name' => $c, 'is_default' => $c === $defaultCurr], ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'CAD', 'AUD']);
         }
         $currencies = array_column($currencyList, 'code');
 
@@ -425,7 +433,7 @@ class OpportunityApiController extends ApiController
                     'billing_address' => $opportunity->customer?->billing_address,
                     'quotation_date' => now()->toDateString(),
                     'valid_until' => $opportunity->expected_closing_date ? Carbon::parse($opportunity->expected_closing_date)->toDateString() : now()->addDays(30)->toDateString(),
-                    'currency' => $opportunity->currency ?? 'INR',
+                    'currency' => $opportunity->currency ?? RegionalSetting::getDefaultCurrency(),
                     'subtotal' => (float) $opportunity->estimated_value,
                     'grand_total' => (float) $opportunity->estimated_value,
                     'notes' => $opportunity->notes ?? ('Created from Opportunity: ' . $opportunity->name),
@@ -687,7 +695,7 @@ class OpportunityApiController extends ApiController
             'billing_address' => $opportunity->customer?->billing_address,
             'quotation_date' => now()->toDateString(),
             'valid_until' => $validated['valid_until'] ?? ($opportunity->expected_closing_date ? Carbon::parse($opportunity->expected_closing_date)->toDateString() : now()->addDays(30)->toDateString()),
-            'currency' => $opportunity->currency ?? 'INR',
+            'currency' => $opportunity->currency ?? RegionalSetting::getDefaultCurrency(),
             'payment_terms' => $validated['payment_terms'] ?? $opportunity->customer?->payment_terms ?? 'Net 30',
             'subtotal' => (float) $opportunity->estimated_value,
             'grand_total' => (float) $opportunity->estimated_value,
@@ -979,7 +987,7 @@ class OpportunityApiController extends ApiController
                 $opp->contact_person ?? '-',
                 $opp->product_display ?? '-',
                 number_format((float) ($opp->estimated_value ?? 0), 2),
-                $opp->currency ?? 'INR',
+                $opp->currency ?? RegionalSetting::getDefaultCurrency(),
                 $opp->stage ?? 'New',
                 $opp->probability . '%',
                 $opp->expected_closing_date ? Carbon::parse($opp->expected_closing_date)->format('Y-m-d') : '-',
@@ -1003,16 +1011,7 @@ class OpportunityApiController extends ApiController
      */
     private function formatIndianValue(float $val): string
     {
-        if ($val >= 10000000) {
-            return '₹' . number_format($val / 10000000, 2) . 'Cr';
-        }
-        if ($val >= 100000) {
-            return '₹' . number_format($val / 100000, 2) . 'L';
-        }
-        if ($val >= 1000) {
-            return '₹' . round($val / 1000) . 'K';
-        }
-        return '₹' . number_format($val, 2);
+        return RegionalSetting::formatCompactCurrency($val, null, 2);
     }
 
     /**

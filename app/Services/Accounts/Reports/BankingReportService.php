@@ -44,6 +44,7 @@ class BankingReportService
      */
     public function formOptions(?int $companyId): array
     {
+        $baseCurrency = \App\Models\RegionalSetting::getDefaultCurrency($companyId);
         $bankAccounts = collect();
         $currencies = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SAR', 'JPY', 'RUB', 'CNY'];
 
@@ -59,7 +60,7 @@ class BankingReportService
                 'account_type'   => $acc->account_type,
                 'bank_name'      => $acc->bank_name,
                 'account_number' => $acc->account_number,
-                'currency'       => $acc->currency ?: 'INR',
+                'currency'       => $acc->currency ?: $baseCurrency,
                 'is_active'      => (bool) $acc->is_active,
             ])->values();
 
@@ -74,7 +75,7 @@ class BankingReportService
             'transaction_type_options' => self::TRANSACTION_TYPE_OPTIONS,
             'bank_accounts'            => $bankAccounts,
             'currencies'               => $currencies,
-            'base_currency'            => 'INR',
+            'base_currency'            => $baseCurrency,
         ];
     }
 
@@ -139,7 +140,7 @@ class BankingReportService
         $currencies = [];
         $rows = $accounts->map(function (AccountsBankAccount $acc) use ($txnsByAccount, &$currencies) {
             $txns = $txnsByAccount->get($acc->id, collect());
-            $currency = $acc->currency ?: 'INR';
+            $currency = $acc->currency ?: \App\Models\RegionalSetting::getDefaultCurrency($acc->company_id ?? null);
             $currencies[$currency] = true;
 
             $matched = 0;
@@ -365,7 +366,7 @@ class BankingReportService
             foreach ($txnQ->orderByDesc('transaction_date')->orderByDesc('id')->get() as $txn) {
                 $txnStatus = strtolower(trim((string) ($txn->status ?? 'uncategorized')));
                 $signed = $this->signedTransactionAmount($txn);
-                $currency = $txn->currency ?: ($txn->bankAccount?->currency ?: 'INR');
+                $currency = $txn->currency ?: ($txn->bankAccount?->currency ?: \App\Models\RegionalSetting::getDefaultCurrency($txn->company_id ?? null));
 
                 $row = [
                     'transaction_id'   => $txn->id,
@@ -559,7 +560,7 @@ class BankingReportService
                 'date_from'      => $startDate?->toDateString(),
                 'date_to'        => $endDate?->toDateString(),
                 'display_period' => $displayPeriod,
-                'base_currency'  => 'INR',
+                'base_currency'  => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
             ],
             'columns'    => $columns,
             'summary'    => $summary,

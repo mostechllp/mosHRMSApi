@@ -155,7 +155,7 @@ class AccountsCustomer extends Model
 
     public function getBaseCurrencyAttribute(): string
     {
-        return $this->attributes['base_currency'] ?? 'INR';
+        return $this->attributes['base_currency'] ?? RegionalSetting::getDefaultCurrency($this->attributes['company_id'] ?? null);
     }
 
     public function getExchangeRatesAttribute(): array

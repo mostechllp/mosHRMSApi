@@ -11,6 +11,8 @@ use App\Models\ProductCategory;
 use App\Models\ProductCurrency;
 use App\Models\ProductTaxRate;
 use App\Models\ProductUnit;
+use App\Models\RegionalSetting;
+use App\Services\CurrencyConversionService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -67,14 +69,20 @@ class ProductApiController extends ApiController
             $units = Product::DEFAULT_UNITS;
         }
 
-        // 3. Fetch currencies from ProductCurrency settings
+        // 3. Fetch currencies from ProductCurrency settings (with active regional default)
+        $defaultCurr = RegionalSetting::getDefaultCurrency();
         try {
             $currencies = ProductCurrency::orderBy('id')->get(['code', 'symbol', 'name', 'is_default'])->toArray();
             if (empty($currencies)) {
                 $currencies = ProductCurrency::DEFAULTS;
             }
+            $currencies = array_map(function ($c) use ($defaultCurr) {
+                $code = strtoupper((string) ($c['code'] ?? $defaultCurr));
+                $c['is_default'] = ($code === $defaultCurr);
+                return $c;
+            }, $currencies);
         } catch (\Throwable $e) {
-            $currencies = array_map(fn($c) => ['code' => $c, 'symbol' => $c, 'name' => $c, 'is_default' => $c === 'INR'], Product::DEFAULT_CURRENCIES);
+            $currencies = array_map(fn($c) => ['code' => $c, 'symbol' => trim(CurrencyConversionService::getSymbol($c)), 'name' => $c, 'is_default' => $c === $defaultCurr], Product::DEFAULT_CURRENCIES);
         }
 
         // 4. Fetch default tax rate and tax rates list
@@ -606,7 +614,7 @@ class ProductApiController extends ApiController
                 $p->description ?? '-',
                 $p->unit ?? 'Unit',
                 number_format((float) ($p->default_price ?? 0), 2),
-                $p->currency ?? 'INR',
+                $p->currency ?? RegionalSetting::getDefaultCurrency(),
                 number_format((float) ($p->tax_rate ?? 0), 2) . '%',
                 $p->status ?? 'Active',
                 $p->notes ?? '-',

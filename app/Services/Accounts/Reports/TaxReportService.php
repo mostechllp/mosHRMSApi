@@ -110,7 +110,7 @@ class TaxReportService
             'vendors'                         => $vendors,
             'customers'                       => $customers,
             'currencies'                      => ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SAR', 'JPY', 'RUB', 'CNY'],
-            'base_currency'                   => 'INR',
+            'base_currency'                   => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
         ];
     }
 
@@ -194,7 +194,7 @@ class TaxReportService
                 $tdsAmt = (float) ($bill->tax_total ?? 0);
                 $section = $bill->tax_name ?: ('TDS ' . number_format((float) ($bill->tax_rate ?? 0), 2) . '%');
                 $accumulate($bill->vendor_id, $vName, $pan, $section, (float) ($bill->tax_rate ?? 0), (float) $bill->total, $subject, $tdsAmt);
-                $currencies[$bill->currency ?: 'INR'] = true;
+                $currencies[$bill->currency ?: \App\Models\RegionalSetting::getDefaultCurrency($companyId)] = true;
             }
         }
 
@@ -218,7 +218,7 @@ class TaxReportService
                 $amtPaid = (float) $pm->amount_paid;
                 $section = $pm->tds_tax_name ?: ('TDS ' . number_format((float) ($pm->tds_rate ?? 0), 2) . '%');
                 $accumulate($pm->vendor_id, $vName, $pan, $section, (float) ($pm->tds_rate ?? 0), $amtPaid, $amtPaid, $tdsAmt);
-                $currencies[$pm->currency ?: 'INR'] = true;
+                $currencies[$pm->currency ?: \App\Models\RegionalSetting::getDefaultCurrency($companyId)] = true;
             }
         }
 
@@ -242,7 +242,7 @@ class TaxReportService
                 $tdsAmt = (float) ($vc->tax_amount ?? 0);
                 $section = $vc->tax_name ?: ('TDS ' . number_format((float) ($vc->tax_rate ?? 0), 2) . '%');
                 $accumulate($vc->vendor_id, $vName, $pan, $section, (float) ($vc->tax_rate ?? 0), -(float) $vc->total, -$subject, -$tdsAmt);
-                $currencies[$vc->currency ?: 'INR'] = true;
+                $currencies[$vc->currency ?: \App\Models\RegionalSetting::getDefaultCurrency($companyId)] = true;
             }
         }
 
@@ -379,7 +379,7 @@ class TaxReportService
                 $pan = (string) ($pr->customer?->gstin_pan ?: ($pr->customer?->pan ?: '—'));
                 $tdsAmt = (float) ($pr->tds_amount ?? 0);
                 $grossAmt = (float) ($pr->amount_received ?? 0) + $tdsAmt;
-                $currency = $pr->currency ?: 'INR';
+                $currency = $pr->currency ?: \App\Models\RegionalSetting::getDefaultCurrency($companyId);
 
                 $entries->push([
                     'customer_id'        => $pr->customer_id,
@@ -437,7 +437,7 @@ class TaxReportService
                     ? $this->resolveCustomerDisplayName($cust)
                     : (trim((string) ($line->contact_name ?: '')) ?: 'Others');
                 $pan = (string) ($cust?->gstin_pan ?: ($cust?->pan ?: '—'));
-                $currency = $line->journal?->currency_code ?: 'INR';
+                $currency = $line->journal?->currency_code ?: \App\Models\RegionalSetting::getDefaultCurrency($companyId);
 
                 $entries->push([
                     'customer_id'        => $cId,
@@ -650,7 +650,7 @@ class TaxReportService
                 $tcsAmt = (float) ($inv->tax_total ?? 0) * $ratio;
 
                 $accumulate($inv->customer_id, $cName, $pan, $section, $rate, $salesAmt, $tcsAmt);
-                $currencies[$inv->currency ?: 'INR'] = true;
+                $currencies[$inv->currency ?: \App\Models\RegionalSetting::getDefaultCurrency($companyId)] = true;
             }
         }
 
@@ -693,7 +693,7 @@ class TaxReportService
                 $pan = (string) ($cust?->gstin_pan ?: ($cust?->pan ?: '—'));
 
                 $accumulate($cId, $cName, $pan, '206C - TCS Payable (Journal)', 0.0, 0.0, $net);
-                $currencies[$line->journal?->currency_code ?: 'INR'] = true;
+                $currencies[$line->journal?->currency_code ?: \App\Models\RegionalSetting::getDefaultCurrency($companyId)] = true;
             }
         }
 
@@ -904,7 +904,7 @@ class TaxReportService
                 'date_from'      => $startDate?->toDateString(),
                 'date_to'        => $endDate?->toDateString(),
                 'display_period' => $displayPeriod,
-                'base_currency'  => 'INR',
+                'base_currency'  => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
             ],
             'columns'    => $columns,
             'summary'    => $summary,

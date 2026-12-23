@@ -170,8 +170,9 @@
 
     <div class="report-header">
         <h1>{{ $title }}</h1>
-        <div class="subtitle">Project-wise employees, hours, cost, budget and variance in AED &bull; <strong>{{ $period_label }}</strong></div>
-        <div class="meta">Generated on: {{ now()->format('d M Y, h:i A') }} &bull; Currency: AED</div>
+        @php($activeCurrency = strtoupper($currency ?? ($summary['currency'] ?? \App\Models\RegionalSetting::getDefaultCurrency())))
+        <div class="subtitle">Project-wise employees, hours, cost, budget and variance in {{ $activeCurrency }} &bull; <strong>{{ $period_label }}</strong></div>
+        <div class="meta">Generated on: {{ now()->format('d M Y, h:i A') }} &bull; Currency: {{ $activeCurrency }}</div>
     </div>
 
     <!-- Summary KPIs -->
@@ -212,9 +213,9 @@
                 <th style="width: 15%;">Client</th>
                 <th class="text-center" style="width: 10%;">Employees</th>
                 <th class="text-center" style="width: 12%;">Hours</th>
-                <th class="text-right" style="width: 13%;">Cost (AED)</th>
-                <th class="text-right" style="width: 13%;">Budget (AED)</th>
-                <th class="text-right" style="width: 12%;">Variance (AED)</th>
+                <th class="text-right" style="width: 13%;">Cost ({{ $activeCurrency }})</th>
+                <th class="text-right" style="width: 13%;">Budget ({{ $activeCurrency }})</th>
+                <th class="text-right" style="width: 12%;">Variance ({{ $activeCurrency }})</th>
             </tr>
         </thead>
         <tbody>

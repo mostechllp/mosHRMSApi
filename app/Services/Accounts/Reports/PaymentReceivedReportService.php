@@ -111,7 +111,7 @@ class PaymentReceivedReportService
             'deposit_accounts' => $depositAccounts,
             'salespersons'     => $salespersons,
             'currencies'       => $currencies,
-            'base_currency'    => 'INR',
+            'base_currency'    => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
             'group_by_options' => [
                 'payments_received' => [
                     ['value' => 'none',         'label' => 'None'],
@@ -216,7 +216,7 @@ class PaymentReceivedReportService
                 'name'                             => 'Payments Received',
                 'category'                         => 'Payments Received',
                 'company_name'                     => $this->resolveCompanyName($companyId),
-                'base_currency'                    => 'INR',
+                'base_currency'                    => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
                 'date_range'                       => $rangeKey,
                 'date_from'                        => $dateFrom,
                 'date_to'                          => $dateTo,
@@ -296,7 +296,7 @@ class PaymentReceivedReportService
                 $invPayQuery->where('accounts_invoice_payments.deposit_to', $depositFilter);
             }
             if ($currencyFilter !== '' && $currencyFilter !== 'ALL') {
-                $invPayQuery->whereRaw('UPPER(COALESCE(inv.currency, "INR")) = ?', [$currencyFilter]);
+                $invPayQuery->whereRaw('UPPER(COALESCE(inv.currency, ?)) = ?', [\App\Models\RegionalSetting::getDefaultCurrency($companyId), $currencyFilter]);
             }
             if ($search !== '') {
                 $invPayQuery->where(function (Builder $q) use ($search) {
@@ -323,7 +323,7 @@ class PaymentReceivedReportService
             ])->get();
 
             foreach ($invPayments as $p) {
-                $currency = strtoupper((string) ($p->currency ?: 'INR'));
+                $currency = strtoupper((string) ($p->currency ?: \App\Models\RegionalSetting::getDefaultCurrency($companyId)));
                 $rate = $this->resolveExchangeRate($p->customer, $currency, $missingRateCurrencies);
                 $amount = round((float) $p->amount, 2);
                 $baseAmount = round($amount * $rate, 2);
@@ -386,7 +386,7 @@ class PaymentReceivedReportService
                 $receiptQuery->where('deposit_to', $depositFilter);
             }
             if ($currencyFilter !== '' && $currencyFilter !== 'ALL') {
-                $receiptQuery->whereRaw('UPPER(COALESCE(currency, "INR")) = ?', [$currencyFilter]);
+                $receiptQuery->whereRaw('UPPER(COALESCE(currency, ?)) = ?', [\App\Models\RegionalSetting::getDefaultCurrency($companyId), $currencyFilter]);
             }
             if ($statusFilter !== 'all' && $statusFilter !== '') {
                 if ($statusFilter === 'paid') {
@@ -415,7 +415,7 @@ class PaymentReceivedReportService
                     ? 'Paid'
                     : ucwords(str_replace('_', ' ', $rawStatus));
 
-                $currency = strtoupper((string) ($r->currency ?: 'INR'));
+                $currency = strtoupper((string) ($r->currency ?: \App\Models\RegionalSetting::getDefaultCurrency($companyId)));
                 $rate = $this->resolveExchangeRate($r->customer, $currency, $missingRateCurrencies);
                 $amount = round((float) $r->amount_received, 2);
                 $unused = round((float) $r->excess_amount, 2);
@@ -475,7 +475,7 @@ class PaymentReceivedReportService
                 $aprQuery->where('deposit_to', $depositFilter);
             }
             if ($currencyFilter !== '' && $currencyFilter !== 'ALL') {
-                $aprQuery->whereRaw('UPPER(COALESCE(currency_code, "INR")) = ?', [$currencyFilter]);
+                $aprQuery->whereRaw('UPPER(COALESCE(currency_code, ?)) = ?', [\App\Models\RegionalSetting::getDefaultCurrency($companyId), $currencyFilter]);
             }
             if ($statusFilter !== 'all' && $statusFilter !== '') {
                 $aprQuery->where('status', $statusFilter === 'received' ? 'paid' : $statusFilter);
@@ -500,7 +500,7 @@ class PaymentReceivedReportService
                     continue;
                 }
 
-                $currency = strtoupper((string) ($apr->currency_code ?: 'INR'));
+                $currency = strtoupper((string) ($apr->currency_code ?: \App\Models\RegionalSetting::getDefaultCurrency($companyId)));
                 $rate = (float) $apr->exchange_rate > 0
                     ? (float) $apr->exchange_rate
                     : $this->resolveExchangeRate($apr->customer, $currency, $missingRateCurrencies);
@@ -584,7 +584,7 @@ class PaymentReceivedReportService
             $query->where('salesperson_id', (int) $filters['salesperson_id']);
         }
         if ($currencyFilter !== '' && $currencyFilter !== 'ALL') {
-            $query->whereRaw('UPPER(COALESCE(currency, "INR")) = ?', [$currencyFilter]);
+            $query->whereRaw('UPPER(COALESCE(currency, ?)) = ?', [\App\Models\RegionalSetting::getDefaultCurrency($companyId), $currencyFilter]);
         }
         if (!empty($filters['search'])) {
             $s = trim((string) $filters['search']);
@@ -644,7 +644,7 @@ class PaymentReceivedReportService
                 default     => 'b45_plus',
             };
 
-            $currency = strtoupper((string) ($invoice->currency ?: 'INR'));
+            $currency = strtoupper((string) ($invoice->currency ?: \App\Models\RegionalSetting::getDefaultCurrency($companyId)));
             $rate = $this->resolveExchangeRate($invoice->customer, $currency, $missingRateCurrencies);
             $baseTotal = round((float) $invoice->total * $rate, 2);
 
@@ -759,7 +759,7 @@ class PaymentReceivedReportService
                 'name'                             => 'Time to Get Paid',
                 'category'                         => 'Payments Received',
                 'company_name'                     => $this->resolveCompanyName($companyId),
-                'base_currency'                    => 'INR',
+                'base_currency'                    => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
                 'date_range'                       => $rangeKey,
                 'date_from'                        => $dateFrom,
                 'date_to'                          => $dateTo,
@@ -830,7 +830,7 @@ class PaymentReceivedReportService
             $query->where('status', strtolower((string) $filters['status']));
         }
         if ($currencyFilter !== '' && $currencyFilter !== 'ALL') {
-            $query->whereRaw('UPPER(COALESCE(currency, "INR")) = ?', [$currencyFilter]);
+            $query->whereRaw('UPPER(COALESCE(currency, ?)) = ?', [\App\Models\RegionalSetting::getDefaultCurrency($companyId), $currencyFilter]);
         }
         if ($onlyOpenBalance) {
             $query->where('credits_remaining', '>', 0);
@@ -850,7 +850,7 @@ class PaymentReceivedReportService
         );
 
         $rows = $creditNotes->map(function (AccountsCreditNote $cn) use ($empNames, &$missingRateCurrencies) {
-            $currency = strtoupper((string) ($cn->currency ?: 'INR'));
+            $currency = strtoupper((string) ($cn->currency ?: \App\Models\RegionalSetting::getDefaultCurrency($companyId)));
             $rate = $this->resolveExchangeRate($cn->customer, $currency, $missingRateCurrencies);
             $cnDate = $cn->credit_note_date?->toDateString();
             $salesperson = $cn->salesperson_name
@@ -937,7 +937,7 @@ class PaymentReceivedReportService
                 'name'                             => 'Credit Note Details',
                 'category'                         => 'Payments Received',
                 'company_name'                     => $this->resolveCompanyName($companyId),
-                'base_currency'                    => 'INR',
+                'base_currency'                    => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
                 'date_range'                       => $rangeKey,
                 'date_from'                        => $dateFrom,
                 'date_to'                          => $dateTo,
@@ -1006,7 +1006,7 @@ class PaymentReceivedReportService
             $query->where('deposit_to', $fromAccountFilter);
         }
         if ($currencyFilter !== '' && $currencyFilter !== 'ALL') {
-            $query->whereRaw('UPPER(COALESCE(currency, "INR")) = ?', [$currencyFilter]);
+            $query->whereRaw('UPPER(COALESCE(currency, ?)) = ?', [\App\Models\RegionalSetting::getDefaultCurrency($companyId), $currencyFilter]);
         }
         if (!empty($filters['search'])) {
             $s = trim((string) $filters['search']);
@@ -1018,7 +1018,7 @@ class PaymentReceivedReportService
         }
 
         $rows = $query->get()->map(function (PaymentReceipt $p) use (&$missingRateCurrencies) {
-            $currency = strtoupper((string) ($p->currency ?: 'INR'));
+            $currency = strtoupper((string) ($p->currency ?: \App\Models\RegionalSetting::getDefaultCurrency($p->company_id)));
             $rate = $this->resolveExchangeRate($p->customer, $currency, $missingRateCurrencies);
             $refundDate = $p->payment_date?->toDateString();
             $refunded = round((float) $p->refunded_amount, 2);
@@ -1096,7 +1096,7 @@ class PaymentReceivedReportService
                 'name'                             => 'Refund History',
                 'category'                         => 'Payments Received',
                 'company_name'                     => $this->resolveCompanyName($companyId),
-                'base_currency'                    => 'INR',
+                'base_currency'                    => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
                 'date_range'                       => $rangeKey,
                 'date_from'                        => $dateFrom,
                 'date_to'                          => $dateTo,
@@ -1236,7 +1236,8 @@ class PaymentReceivedReportService
 
     private function resolveExchangeRate(?AccountsCustomer $customer, string $currency, array &$missingRateCurrencies): float
     {
-        if ($currency === '' || $currency === 'INR') {
+        $baseCurrency = \App\Models\RegionalSetting::getDefaultCurrency($customer?->company_id);
+        if ($currency === '' || $currency === $baseCurrency) {
             return 1.0;
         }
 

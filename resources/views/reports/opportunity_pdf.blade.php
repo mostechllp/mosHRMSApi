@@ -275,7 +275,7 @@
                     <div class="stat-label">Open</div>
                 </td>
                 <td class="stat-card" style="width: 20%;">
-                    <div class="stat-value text-blue">{{ $stats['formatted_pipeline_value'] ?? '₹0.00' }}</div>
+                    <div class="stat-value text-blue">{{ $stats['formatted_pipeline_value'] ?? (\App\Models\RegionalSetting::getDefaultCurrencySymbol() . '0.00') }}</div>
                     <div class="stat-label">Pipeline Value</div>
                 </td>
                 <td class="stat-card" style="width: 15.6%;">

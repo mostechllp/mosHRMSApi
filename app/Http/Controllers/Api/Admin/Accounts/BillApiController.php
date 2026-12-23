@@ -136,7 +136,7 @@ class BillApiController extends ApiController
                 'Net 15',
                 'Accounts Payable',
                 'Open',
-                'INR',
+                \App\Models\RegionalSetting::getDefaultCurrency(),
                 '1000.00',
                 '0.00',
                 'TDS',
@@ -304,7 +304,7 @@ class BillApiController extends ApiController
             );
 
             $status = $validated['status'] ?? 'Draft';
-            $primaryCurrency = $validated['currency'] ?? ($validated['items'][0]['currency'] ?? 'INR');
+            $primaryCurrency = $validated['currency'] ?? ($validated['items'][0]['currency'] ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId));
 
             $bill = AccountsBill::create([
                 'company_id' => $companyId,
@@ -837,7 +837,7 @@ class BillApiController extends ApiController
                 $bill->payment_terms ?? '',
                 $bill->accounts_payable ?? 'Accounts Payable',
                 $bill->status ?? 'Draft',
-                $bill->currency ?? 'INR',
+                $bill->currency ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                 number_format((float) $bill->subtotal, 2, '.', ''),
                 number_format((float) $bill->discount_amount, 2, '.', ''),
                 $bill->tax_type ?? '',
@@ -984,7 +984,7 @@ class BillApiController extends ApiController
                 'qty' => $qty,
                 'rate' => $rate,
                 'discount' => $itemDiscountPct,
-                'currency' => $item['currency'] ?? 'INR',
+                'currency' => $item['currency'] ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                 'tax' => $taxPct,
                 'tax_amount' => $lineTax,
                 'amount' => $lineAmount,

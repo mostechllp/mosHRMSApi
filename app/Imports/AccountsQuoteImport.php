@@ -61,7 +61,7 @@ class AccountsQuoteImport implements ToCollection, WithHeadingRow, SkipsEmptyRow
             $quoteDate = $this->parseDate($quoteDateRaw) ?? now()->format('Y-m-d');
             $expiryDate = $this->parseDate($expiryDateRaw) ?? Carbon::parse($quoteDate)->addDays(30)->format('Y-m-d');
 
-            $currency = strtoupper(trim($this->val($rowArr, ['currency']) ?: ($customer?->base_currency ?? 'INR')));
+            $currency = strtoupper(trim($this->val($rowArr, ['currency']) ?: ($customer?->base_currency ?? \App\Models\RegionalSetting::getDefaultCurrency($this->companyId ?? null))));
             $status = strtolower(trim($this->val($rowArr, ['status']) ?: AccountsQuote::STATUS_DRAFT));
             if (!in_array($status, AccountsQuote::STATUSES, true)) {
                 $status = AccountsQuote::STATUS_DRAFT;

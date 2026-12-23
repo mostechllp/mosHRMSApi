@@ -176,7 +176,7 @@ class PayableReportApiController extends ApiController
                 'vendor_name'        => $pm->vendor_name ?? '—',
                 'payment_mode'       => $pm->payment_mode ?? 'Cash',
                 'deposit_to'         => $pm->deposit_to ?? ($pm->paid_through ?? ''),
-                'currency'           => $pm->currency ?? 'INR',
+                'currency'           => $pm->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($pm->company_id),
                 'original_amount'    => round((float) $pm->amount_paid, 2),
                 'refunded_amount'    => round((float) $pm->refunded_amount, 2),
                 'status'             => ucwords(str_replace('_', ' ', (string) ($pm->status ?: 'refunded'))),
@@ -324,7 +324,7 @@ class PayableReportApiController extends ApiController
                 'reference_number' => $po->reference_number ?? '',
                 'vendor_id'        => $po->vendor_id,
                 'vendor_name'      => $po->vendor_name ?? '—',
-                'currency'         => $po->currency ?? 'INR',
+                'currency'         => $po->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($po->company_id),
                 'subtotal'         => round((float) $po->subtotal, 2),
                 'discount_amount'  => round((float) $po->discount_amount, 2),
                 'tax_total'        => round((float) $po->tax_total, 2),
@@ -796,7 +796,7 @@ class PayableReportApiController extends ApiController
                 'reference_number'   => $bill->order_number ?? '',
                 'status'             => ucwords(str_replace('_', ' ', (string) ($bill->status ?: 'open'))),
                 'transaction_type'   => 'Bill',
-                'currency'           => $bill->currency ?? 'INR',
+                'currency'           => $bill->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($bill->company_id),
                 'total'              => round((float) $bill->total, 2),
                 'balance'            => round((float) $bill->balance_due, 2),
             ]);
@@ -839,7 +839,7 @@ class PayableReportApiController extends ApiController
                 'reference_number'   => $vc->order_number ?? '',
                 'status'             => ucwords(str_replace('_', ' ', (string) ($vc->status ?: 'open'))),
                 'transaction_type'   => 'Vendor Credit',
-                'currency'           => $vc->currency ?? 'INR',
+                'currency'           => $vc->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($vc->company_id),
                 'total'              => round(-1 * (float) $vc->total, 2),
                 'balance'            => round(-1 * (float) $vc->credits_remaining, 2),
             ]);
@@ -1013,7 +1013,7 @@ class PayableReportApiController extends ApiController
                 'item_name'          => $it->item_name ?? '—',
                 'quantity'           => round((float) $it->qty, 2),
                 'rate'               => round((float) $it->rate, 2),
-                'currency'           => $it->currency ?? 'INR',
+                'currency'           => $it->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId),
                 'total'              => round((float) $it->amount + (float) $it->tax_amount, 2),
             ]);
         }
@@ -1059,7 +1059,7 @@ class PayableReportApiController extends ApiController
                     'item_name'          => $vc->subject ?: 'Vendor Credit',
                     'quantity'           => 1.0,
                     'rate'               => round(-1 * (float) $vc->total, 2),
-                    'currency'           => $vc->currency ?? 'INR',
+                    'currency'           => $vc->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId),
                     'total'              => round(-1 * (float) $vc->total, 2),
                 ]);
             } else {
@@ -1076,7 +1076,7 @@ class PayableReportApiController extends ApiController
                         'item_name'          => $vcItem->name ?? '—',
                         'quantity'           => round((float) ($vcItem->qty ?? 1), 2),
                         'rate'               => round(-1 * (float) ($vcItem->rate ?? 0), 2),
-                        'currency'           => $vc->currency ?? 'INR',
+                        'currency'           => $vc->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId),
                         'total'              => round(-1 * (float) ($vcItem->amount ?? 0), 2),
                     ]);
                 }

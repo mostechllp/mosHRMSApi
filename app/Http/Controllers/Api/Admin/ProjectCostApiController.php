@@ -7,6 +7,8 @@ use App\Http\Controllers\Api\ApiController;
 use App\Models\Employee;
 use App\Models\Project;
 use App\Models\ProjectTimeLog;
+use App\Models\RegionalSetting;
+use App\Services\CurrencyConversionService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
@@ -26,14 +28,15 @@ class ProjectCostApiController extends ApiController
         $this->authorizeAccess($request);
 
         $range = $this->resolveDateRange($request);
-        $data = $this->buildProjectCostData($request, $range['start_date'], $range['end_date']);
+        $currency = RegionalSetting::getDefaultCurrency($request->user()?->company_id);
+        $data = $this->buildProjectCostData($request, $range['start_date'], $range['end_date'], $currency);
 
         return $this->success([
             'filter'       => $range['filter'],
             'start_date'   => $range['start_date']->format('Y-m-d'),
             'end_date'     => $range['end_date']->format('Y-m-d'),
             'period_label' => $range['label'],
-            'currency'     => 'AED',
+            'currency'     => $currency,
             'summary'      => $data['summary'],
             'projects'     => $data['projects'],
         ], 'Project cost summary retrieved successfully');
@@ -54,7 +57,8 @@ class ProjectCostApiController extends ApiController
         }
 
         $range = $this->resolveDateRange($request);
-        $details = $this->buildSingleProjectCostDetails($project, $range['start_date'], $range['end_date'], $range['label']);
+        $currency = RegionalSetting::getDefaultCurrency($request->user()?->company_id);
+        $details = $this->buildSingleProjectCostDetails($project, $range['start_date'], $range['end_date'], $range['label'], $currency);
 
         return $this->success($details, 'Project cost details retrieved successfully');
     }
@@ -90,7 +94,8 @@ class ProjectCostApiController extends ApiController
         }
 
         $range = $this->resolveDateRange($request);
-        $data = $this->buildProjectCostData($request, $range['start_date'], $range['end_date']);
+        $currency = RegionalSetting::getDefaultCurrency($request->user()?->company_id);
+        $data = $this->buildProjectCostData($request, $range['start_date'], $range['end_date'], $currency);
 
         $rows = [];
         foreach ($data['projects'] as $proj) {
@@ -126,10 +131,10 @@ class ProjectCostApiController extends ApiController
         $filename = 'project_cost_report_' . now()->format('YmdHis');
 
         if ($format === 'csv') {
-            return Excel::download(new ProjectCostExport($rows, 'Project Cost Report'), $filename . '.csv', \Maatwebsite\Excel\Excel::CSV);
+            return Excel::download(new ProjectCostExport($rows, 'Project Cost Report', $currency), $filename . '.csv', \Maatwebsite\Excel\Excel::CSV);
         }
 
-        return Excel::download(new ProjectCostExport($rows, 'Project Cost Report'), $filename . '.xlsx', \Maatwebsite\Excel\Excel::XLSX);
+        return Excel::download(new ProjectCostExport($rows, 'Project Cost Report', $currency), $filename . '.xlsx', \Maatwebsite\Excel\Excel::XLSX);
     }
 
     /**
@@ -146,13 +151,15 @@ class ProjectCostApiController extends ApiController
         }
 
         $range = $this->resolveDateRange($request);
-        $data = $this->buildProjectCostData($request, $range['start_date'], $range['end_date']);
+        $currency = RegionalSetting::getDefaultCurrency($request->user()?->company_id);
+        $data = $this->buildProjectCostData($request, $range['start_date'], $range['end_date'], $currency);
 
         $filename = 'project_cost_report_' . now()->format('YmdHis') . '.pdf';
 
         $pdf = Pdf::loadView('reports.project_cost_pdf', [
             'title'        => 'Project Cost Report',
             'period_label' => $range['label'],
+            'currency'     => $currency,
             'summary'      => $data['summary'],
             'projects'     => $data['projects'],
         ])->setPaper('a4', 'landscape');
@@ -167,8 +174,9 @@ class ProjectCostApiController extends ApiController
     /**
      * Build Project-wise Summary Data.
      */
-    private function buildProjectCostData(Request $request, Carbon $startDate, Carbon $endDate): array
+    private function buildProjectCostData(Request $request, Carbon $startDate, Carbon $endDate, ?string $currency = null): array
     {
+        $currency = $currency ?: RegionalSetting::getDefaultCurrency();
         $projectsQuery = Project::query();
 
         if ($request->filled('search')) {
@@ -228,7 +236,7 @@ class ProjectCostApiController extends ApiController
                 $firstLog = $empLogs->first();
                 $employeeModel = $firstLog ? $firstLog->employee : null;
                 $pivotOverride = $assigned->firstWhere('employee_id', $empId);
-                $hourlyRate = $this->resolveEmployeeHourlyRate($employeeModel, $pivotOverride?->hourly_rate);
+                $hourlyRate = $this->resolveEmployeeHourlyRate($employeeModel, $pivotOverride?->hourly_rate, $currency);
 
                 $empHours = $empMinutes / 60;
                 $projectCost += ($empHours * $hourlyRate);
@@ -262,13 +270,17 @@ class ProjectCostApiController extends ApiController
                 'total_minutes'         => $projectMinutes,
                 'total_hours_decimal'   => round($projectMinutes / 60, 2),
                 'total_hours_formatted' => $hoursFormatted,
+                'currency'              => $currency,
+                'total_cost'            => round($projectCost, 2),
                 'total_cost_aed'        => round($projectCost, 2),
-                'total_cost_formatted'  => 'AED ' . number_format($projectCost, 2),
+                'total_cost_formatted'  => $currency . ' ' . number_format($projectCost, 2),
+                'budget'                => $budget,
                 'budget_aed'            => $budget,
-                'budget_formatted'      => $hasBudget ? 'AED ' . number_format($budget, 2) : 'No budget set',
+                'budget_formatted'      => $hasBudget ? $currency . ' ' . number_format($budget, 2) : 'No budget set',
                 'has_budget'            => $hasBudget,
+                'variance'              => $variance !== null ? round($variance, 2) : null,
                 'variance_aed'          => $variance !== null ? round($variance, 2) : null,
-                'variance_formatted'    => $variance !== null ? (($variance < 0 ? '-' : '') . 'AED ' . number_format(abs($variance), 2)) : '-',
+                'variance_formatted'    => $variance !== null ? (($variance < 0 ? '-' : '') . $currency . ' ' . number_format(abs($variance), 2)) : '-',
                 'is_over_budget'        => $isOverBudget,
             ];
         }
@@ -276,17 +288,18 @@ class ProjectCostApiController extends ApiController
         $grandTotalVariance = $grandTotalBudget - $grandTotalCost;
 
         $summary = [
-            'total_employees'        => count($allUniqueEmployees),
-            'total_minutes'          => $grandTotalMinutes,
-            'total_hours_decimal'    => round($grandTotalMinutes / 60, 2),
-            'total_hours_formatted'  => $this->formatMinutesToHoursString($grandTotalMinutes),
-            'total_cost'             => round($grandTotalCost, 2),
-            'total_cost_formatted'   => 'AED ' . number_format($grandTotalCost, 2),
-            'total_budget'           => round($grandTotalBudget, 2),
-            'total_budget_formatted' => 'AED ' . number_format($grandTotalBudget, 2),
-            'total_variance'         => round($grandTotalVariance, 2),
-            'total_variance_formatted' => ($grandTotalVariance < 0 ? '-' : '') . 'AED ' . number_format(abs($grandTotalVariance), 2),
-            'is_over_budget'         => $grandTotalCost > $grandTotalBudget,
+            'currency'                 => $currency,
+            'total_employees'          => count($allUniqueEmployees),
+            'total_minutes'            => $grandTotalMinutes,
+            'total_hours_decimal'      => round($grandTotalMinutes / 60, 2),
+            'total_hours_formatted'    => $this->formatMinutesToHoursString($grandTotalMinutes),
+            'total_cost'               => round($grandTotalCost, 2),
+            'total_cost_formatted'     => $currency . ' ' . number_format($grandTotalCost, 2),
+            'total_budget'             => round($grandTotalBudget, 2),
+            'total_budget_formatted'   => $currency . ' ' . number_format($grandTotalBudget, 2),
+            'total_variance'           => round($grandTotalVariance, 2),
+            'total_variance_formatted' => ($grandTotalVariance < 0 ? '-' : '') . $currency . ' ' . number_format(abs($grandTotalVariance), 2),
+            'is_over_budget'           => $grandTotalCost > $grandTotalBudget,
         ];
 
         return [
@@ -298,8 +311,9 @@ class ProjectCostApiController extends ApiController
     /**
      * Build Single Project Cost Details (Modal / Drawer view in UI Image 2).
      */
-    private function buildSingleProjectCostDetails(Project $project, Carbon $startDate, Carbon $endDate, string $periodLabel): array
+    private function buildSingleProjectCostDetails(Project $project, Carbon $startDate, Carbon $endDate, string $periodLabel, ?string $currency = null): array
     {
+        $currency = $currency ?: RegionalSetting::getDefaultCurrency();
         $timeLogs = ProjectTimeLog::with(['employee.user.designation'])
             ->where('project_id', $project->id)
             ->whereBetween('date', [$startDate->format('Y-m-d'), $endDate->format('Y-m-d')])
@@ -335,7 +349,7 @@ class ProjectCostApiController extends ApiController
             $hours = $minutes / 60;
 
             $pivotRate = $assignedPivot->get($empId)?->hourly_rate;
-            $hourlyRate = $this->resolveEmployeeHourlyRate($emp, $pivotRate);
+            $hourlyRate = $this->resolveEmployeeHourlyRate($emp, $pivotRate, $currency);
             $cost = $hours * $hourlyRate;
 
             $totalProjectMinutes += $minutes;
@@ -357,10 +371,11 @@ class ProjectCostApiController extends ApiController
                 'total_minutes'        => $minutes,
                 'hours_decimal'        => round($hours, 2),
                 'hours_formatted'      => $hoursStr,
+                'currency'             => $currency,
                 'hourly_rate'          => round($hourlyRate, 2),
-                'hourly_rate_formatted'=> 'AED ' . number_format($hourlyRate, 2),
+                'hourly_rate_formatted'=> $currency . ' ' . number_format($hourlyRate, 2),
                 'cost'                 => round($cost, 2),
-                'cost_formatted'       => 'AED ' . number_format($cost, 2),
+                'cost_formatted'       => $currency . ' ' . number_format($cost, 2),
             ];
         }
 
@@ -381,7 +396,7 @@ class ProjectCostApiController extends ApiController
             $dayCost = 0.0;
 
             foreach ($dayLogs as $log) {
-                $rate = $this->resolveEmployeeHourlyRate($log->employee, $assignedPivot->get($log->employee_id)?->hourly_rate);
+                $rate = $this->resolveEmployeeHourlyRate($log->employee, $assignedPivot->get($log->employee_id)?->hourly_rate, $currency);
                 $dayCost += ($log->time_taken_minutes / 60) * $rate;
             }
 
@@ -410,19 +425,19 @@ class ProjectCostApiController extends ApiController
                 'end_date'     => $project->end_date,
             ],
             'period_label' => $periodLabel,
-            'currency'     => 'AED',
+            'currency'     => $currency,
             'summary'      => [
                 'employees_count'       => count($allEmpIds),
                 'total_minutes'         => $totalProjectMinutes,
                 'total_hours_decimal'   => round($totalProjectMinutes / 60, 2),
                 'total_hours_formatted' => $this->formatMinutesToHoursString($totalProjectMinutes),
                 'total_cost'            => round($totalProjectCost, 2),
-                'total_cost_formatted'  => 'AED ' . number_format($totalProjectCost, 2),
+                'total_cost_formatted'  => $currency . ' ' . number_format($totalProjectCost, 2),
                 'budget'                => $budget,
-                'budget_formatted'      => $hasBudget ? 'AED ' . number_format($budget, 2) : 'No budget set',
+                'budget_formatted'      => $hasBudget ? $currency . ' ' . number_format($budget, 2) : 'No budget set',
                 'has_budget'            => $hasBudget,
                 'variance'              => $variance !== null ? round($variance, 2) : null,
-                'variance_formatted'    => $variance !== null ? (($variance < 0 ? '-' : '') . 'AED ' . number_format(abs($variance), 2)) : '-',
+                'variance_formatted'    => $variance !== null ? (($variance < 0 ? '-' : '') . $currency . ' ' . number_format(abs($variance), 2)) : '-',
                 'is_over_budget'        => $hasBudget ? ($totalProjectCost > $budget) : false,
             ],
             'employee_breakdown' => $employeeBreakdown,
@@ -496,8 +511,9 @@ class ProjectCostApiController extends ApiController
     /**
      * Resolve employee hourly rate with fallback logic.
      */
-    private function resolveEmployeeHourlyRate(?Employee $employee, $pivotHourlyRate = null): float
+    private function resolveEmployeeHourlyRate(?Employee $employee, $pivotHourlyRate = null, ?string $targetCurrency = null): float
     {
+        $targetCurrency = $targetCurrency ?: RegionalSetting::getDefaultCurrency($employee?->user?->company_id);
         if ($pivotHourlyRate !== null && (float) $pivotHourlyRate > 0) {
             return (float) $pivotHourlyRate;
         }
@@ -506,23 +522,27 @@ class ProjectCostApiController extends ApiController
             return (float) $employee->hourly_rate;
         }
 
-        // Fallback by designation
+        // Fallback by designation (base values defined in AED, converted if default currency differs)
         $designation = strtolower(optional(optional($employee?->user)->designation)->name ?? '');
+        $baselineAed = 100.00;
 
         if (str_contains($designation, 'project manager') || str_contains($designation, 'lead architect')) {
-            return 150.00;
-        }
-        if (str_contains($designation, 'civil engineer') || str_contains($designation, 'structural engineer') || str_contains($designation, 'senior')) {
-            return 120.00;
-        }
-        if (str_contains($designation, 'bim modeler') || str_contains($designation, 'draftsman')) {
-            return 90.00;
-        }
-        if (str_contains($designation, 'supervisor') || str_contains($designation, 'site supervisor')) {
-            return 100.00;
+            $baselineAed = 150.00;
+        } elseif (str_contains($designation, 'civil engineer') || str_contains($designation, 'structural engineer') || str_contains($designation, 'senior')) {
+            $baselineAed = 120.00;
+        } elseif (str_contains($designation, 'bim modeler') || str_contains($designation, 'draftsman')) {
+            $baselineAed = 90.00;
+        } elseif (str_contains($designation, 'supervisor') || str_contains($designation, 'site supervisor')) {
+            $baselineAed = 100.00;
         }
 
-        return 100.00; // Default baseline AED per hour
+        $targetCurrency = strtoupper(trim($targetCurrency));
+        if ($targetCurrency !== 'AED') {
+            $rate = app(CurrencyConversionService::class)->getExchangeRate('AED', $targetCurrency)['rate'] ?? 1.0;
+            return round($baselineAed * (float) $rate, 2);
+        }
+
+        return $baselineAed;
     }
 
     /**

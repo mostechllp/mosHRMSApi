@@ -16,6 +16,8 @@ use App\Models\WorkingHour;
 use App\Models\ProjectTimeLog;
 use App\Models\EmployeeSalaryComponent;
 use App\Models\Holiday;
+use App\Models\RegionalSetting;
+use App\Services\CurrencyConversionService;
 
 class PayrollController extends Controller
 {
@@ -90,9 +92,11 @@ class PayrollController extends Controller
         $totalPending = 0;
         $amountsByCurrency = [];
 
+        $defaultCurrency = RegionalSetting::getDefaultCurrency($request->user()?->company_id);
+
         foreach ($payrolls as $payroll) {
             $status = strtolower($payroll['status'] ?? '');
-            $currency = strtoupper($payroll['currency'] ?? 'AED');
+            $currency = strtoupper($payroll['currency'] ?? $defaultCurrency);
 
             if (!isset($amountsByCurrency[$currency])) {
                 $amountsByCurrency[$currency] = [
@@ -1270,43 +1274,23 @@ class PayrollController extends Controller
         }
 
         $getRate = function ($fromCurrency) use ($targetCurrency, $ratesMap) {
-            if ($fromCurrency === $targetCurrency)
+            if (strtoupper($fromCurrency) === strtoupper($targetCurrency))
                 return 1.0;
             if (isset($ratesMap[$fromCurrency])) {
                 return $ratesMap[$fromCurrency];
             }
 
-            // Fallback default rates (assuming AED base to other currencies if fromCurrency is AED)
-            // If fromCurrency is AED, we use the default rate to targetCurrency
-            $aedToX = [
-                'AED' => 1.00,
-                'INR' => 22.51,
-                'USD' => 0.27,
-                'EUR' => 0.25,
-                'GBP' => 0.21,
-                'PHP' => 15.74,
-                'LKR' => 86.50,
-            ];
-
-            if ($fromCurrency === 'AED' && isset($aedToX[$targetCurrency])) {
-                return $aedToX[$targetCurrency];
-            }
-
-            // If we're converting from e.g. INR to AED, and no rate provided, 
-            // fallback could be inverse of AED->INR
-            if ($targetCurrency === 'AED' && isset($aedToX[$fromCurrency])) {
-                return 1.0 / $aedToX[$fromCurrency];
-            }
-
-            return 1.0;
+            $rateInfo = app(CurrencyConversionService::class)->getExchangeRate($fromCurrency, $targetCurrency);
+            return (float) ($rateInfo['rate'] ?? 1.0);
         };
 
+        $defaultCurrency = RegionalSetting::getDefaultCurrency($employee->user?->company_id);
         $convertedGross = 0;
         // Check step_2 first, fallback to step_1
         $locationBreakdown = $data['step_2']['location_breakdown'] ?? $data['step_1']['location_breakdown'] ?? [];
         foreach ($locationBreakdown as $loc) {
             $subtotal = $loc['subtotal'] ?? 0;
-            $currency = $loc['currency']['code'] ?? 'AED';
+            $currency = $loc['currency']['code'] ?? ($payroll->currency ?? $defaultCurrency);
             $rate = $getRate($currency);
             $convertedGross += ($subtotal * $rate);
         }
@@ -1315,7 +1299,7 @@ class PayrollController extends Controller
         $overtimeDetails = $data['step_3']['overtime_details'] ?? $data['step_3']['days'] ?? [];
         foreach ($overtimeDetails as $ot) {
             $amount = $ot['amount'] ?? 0;
-            $currency = $ot['currency'] ?? 'AED';
+            $currency = $ot['currency'] ?? ($payroll->currency ?? $defaultCurrency);
             $rate = $getRate($currency);
             $convertedOvertime += ($amount * $rate);
         }
@@ -1325,7 +1309,7 @@ class PayrollController extends Controller
         foreach ($deductionsDetails as $deduction) {
             if (strtolower($deduction['is_statutory']) === 'yes') {
                 $amount = $deduction['amount'] ?? 0;
-                $currency = $deduction['currency'] ?? 'AED';
+                $currency = $deduction['currency'] ?? ($payroll->currency ?? $defaultCurrency);
                 $rate = $getRate($currency);
                 $convertedDeductions += ($amount * $rate);
             }
@@ -1522,6 +1506,8 @@ class PayrollController extends Controller
         $monthsGeneratedCount = $payrolls->count();
         $paymentHistory = [];
 
+        $defaultCurrency = RegionalSetting::getDefaultCurrency($employee->user?->company_id);
+
         foreach ($payrolls as $payroll) {
             $formatted = $this->formatPayroll($payroll);
             $totalEarnings += (float) ($payroll->net_pay ?? 0);
@@ -1535,7 +1521,7 @@ class PayrollController extends Controller
                 'deductions' => (float) ($payroll->deductions ?? 0),
                 'overtime' => (float) ($payroll->overtime ?? 0),
                 'net_pay' => (float) ($payroll->net_pay ?? 0),
-                'currency' => $payroll->currency ?? 'AED',
+                'currency' => $payroll->currency ?? $defaultCurrency,
                 'status' => $payroll->status,
                 'payment_date' => $formatted['payment_date'],
             ];
@@ -1654,7 +1640,8 @@ class PayrollController extends Controller
         $totalEarnings = 0.0;
 
         foreach ($stepData['step_2']['location_breakdown'] ?? [] as $loc) {
-            $currency = $loc['currency']['code'] ?? ($payroll->currency ?? 'AED');
+            $defaultCurrency = RegionalSetting::getDefaultCurrency($employee?->user?->company_id);
+            $currency = $loc['currency']['code'] ?? ($payroll->currency ?? $defaultCurrency);
             foreach ($loc['salary_components'] ?? [] as $comp) {
                 $amount = (float) ($comp['amount'] ?? 0);
                 $found = false;
@@ -1713,7 +1700,7 @@ class PayrollController extends Controller
             $deductionComponents[] = [
                 'name' => $ded['name'] ?? $ded['type'] ?? 'Deduction',
                 'amount' => $amt,
-                'currency' => $ded['currency'] ?? ($payroll->currency ?? 'AED'),
+                'currency' => $ded['currency'] ?? ($payroll->currency ?? RegionalSetting::getDefaultCurrency($employee?->user?->company_id)),
             ];
             $totalDeductions += $amt;
         }
@@ -1768,15 +1755,8 @@ class PayrollController extends Controller
             ? $payroll->updated_at->toDateString()
             : ($stepData['step_1']['payment_date'] ?? null);
 
-        $currency = $payroll->currency ?? 'AED';
-        $currencySymbol = match (strtoupper($currency)) {
-            'INR' => '₹',
-            'USD' => '$',
-            'EUR' => '€',
-            'GBP' => '£',
-            'AED' => 'AED ',
-            default => $currency . ' '
-        };
+        $currency = $payroll->currency ?? RegionalSetting::getDefaultCurrency($employee?->user?->company_id);
+        $currencySymbol = CurrencyConversionService::getSymbol($currency);
 
         return [
             'payroll_id' => $payroll->id,
@@ -2084,13 +2064,16 @@ class PayrollController extends Controller
         $overtime = 0.0;
         $netPay = round($grossSalary + $overtime - $totalDeductions, 2);
 
+        $activeCurrency = $employee->currency ?: RegionalSetting::getDefaultCurrency($employee->user?->company_id);
+        $activeSymbol = trim(CurrencyConversionService::getSymbol($activeCurrency));
+
         $locationBreakdown = [
             [
                 'location_name' => 'Default',
                 'worked_days' => $workedDays,
                 'currency' => [
-                    'code' => $employee->currency ?? 'INR',
-                    'symbol' => $employee->currency ?? 'INR',
+                    'code' => $activeCurrency,
+                    'symbol' => $activeSymbol,
                 ],
                 'salary_components' => $componentsData,
                 'subtotal' => round($grossSalary, 2),
@@ -2139,7 +2122,7 @@ class PayrollController extends Controller
             'net_pay' => $netPay,
             'overtime' => $overtime,
             'deductions' => $totalDeductions,
-            'currency' => $employee->currency ?? 'INR',
+            'currency' => $activeCurrency,
             'data' => $dataBlob,
         ];
     }

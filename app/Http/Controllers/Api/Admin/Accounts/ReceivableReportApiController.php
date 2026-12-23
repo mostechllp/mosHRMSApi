@@ -146,7 +146,7 @@ class ReceivableReportApiController extends ApiController
                 'reference_number' => $q->reference_number ?? '',
                 'customer_id'      => $q->customer_id,
                 'customer_name'    => $q->customer_name ?? '—',
-                'currency'         => $q->currency ?? 'INR',
+                'currency'         => $q->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($q->company_id),
                 'subtotal'         => round((float) $q->subtotal, 2),
                 'discount_amount'  => round((float) $q->discount_amount, 2),
                 'gst_total'        => round((float) $q->gst_total, 2),
@@ -306,7 +306,7 @@ class ReceivableReportApiController extends ApiController
                 'gst_percent'   => round((float) $r->gst_percent, 2),
                 'gst_amount'    => round((float) $r->gst_amount, 2),
                 'amount'        => round((float) $r->amount, 2),
-                'currency'      => $r->currency ?? 'INR',
+                'currency'      => $r->currency ?? \App\Models\RegionalSetting::getDefaultCurrency(),
             ])->values(),
         ]);
     }
@@ -549,7 +549,7 @@ class ReceivableReportApiController extends ApiController
                 'customer_id'     => $c->id,
                 'customer_name'   => $name ?: ('Customer #' . $c->id),
                 'email'           => $c->email ?? '',
-                'currency'        => $c->base_currency ?? 'INR',
+                'currency'        => $c->base_currency ?? \App\Models\RegionalSetting::getDefaultCurrency($c->company_id),
                 'opening_balance' => $opening,
                 'invoiced_amount' => $invoiced,
                 'received_amount' => $received,
@@ -711,7 +711,7 @@ class ReceivableReportApiController extends ApiController
                 'reference_number'   => $inv->order_number ?? '',
                 'status'             => ucwords(str_replace('_', ' ', (string) ($inv->status ?: 'draft'))),
                 'transaction_type'   => 'Invoice',
-                'currency'           => $inv->currency ?? 'INR',
+                'currency'           => $inv->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($inv->company_id),
                 'total'              => round((float) $inv->total, 2),
                 'balance'            => round((float) $inv->balance_due, 2),
             ]);
@@ -756,7 +756,7 @@ class ReceivableReportApiController extends ApiController
                 'reference_number'   => $cn->reference_number ?? '',
                 'status'             => ucwords(str_replace('_', ' ', (string) ($cn->status ?: 'draft'))),
                 'transaction_type'   => 'Credit Note',
-                'currency'           => $cn->currency ?? 'INR',
+                'currency'           => $cn->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($cn->company_id),
                 'total'              => round(-1 * (float) $cn->total, 2),
                 'balance'            => round(-1 * (float) $cn->credits_remaining, 2),
             ]);
@@ -930,7 +930,7 @@ class ReceivableReportApiController extends ApiController
                 'item_name'          => $it->item_name ?? '—',
                 'quantity'           => round((float) $it->qty, 2),
                 'rate'               => round((float) $it->rate, 2),
-                'currency'           => $it->currency ?? 'INR',
+                'currency'           => $it->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId),
                 'total'              => round((float) $it->amount + (float) $it->tax_amount, 2),
             ]);
         }
@@ -978,7 +978,7 @@ class ReceivableReportApiController extends ApiController
                     'item_name'          => $cn->subject ?: 'Credit Note',
                     'quantity'           => 1.0,
                     'rate'               => round(-1 * (float) $cn->total, 2),
-                    'currency'           => $cn->currency ?? 'INR',
+                    'currency'           => $cn->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId),
                     'total'              => round(-1 * (float) $cn->total, 2),
                 ]);
             } else {
@@ -995,7 +995,7 @@ class ReceivableReportApiController extends ApiController
                         'item_name'          => $cnItem->item_name ?? '—',
                         'quantity'           => round((float) ($cnItem->quantity ?? 1), 2),
                         'rate'               => round(-1 * (float) ($cnItem->rate ?? 0), 2),
-                        'currency'           => $cn->currency ?? 'INR',
+                        'currency'           => $cn->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId),
                         'total'              => round(-1 * ((float) ($cnItem->amount ?? 0) + (float) ($cnItem->gst_amount ?? 0)), 2),
                     ]);
                 }

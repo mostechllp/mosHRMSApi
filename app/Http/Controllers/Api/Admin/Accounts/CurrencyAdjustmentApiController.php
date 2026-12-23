@@ -7,6 +7,8 @@ use App\Models\AccountsCurrencyAdjustment;
 use App\Models\AccountsCustomer;
 use App\Models\AccountsTransactionLock;
 use App\Models\AccountsVendor;
+use App\Models\RegionalSetting;
+use App\Services\CurrencyConversionService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -95,8 +97,10 @@ class CurrencyAdjustmentApiController extends ApiController
             ];
         }, self::DEFAULT_CURRENCIES);
 
+        $baseCurrency = RegionalSetting::getDefaultCurrency($user?->company_id);
+
         return $this->success([
-            'base_currency' => self::BASE_CURRENCY,
+            'base_currency' => $baseCurrency,
             'currencies'    => $currencies,
         ]);
     }
@@ -127,14 +131,16 @@ class CurrencyAdjustmentApiController extends ApiController
             return $this->error('Currency code must be a valid 3-letter ISO code.', 422);
         }
 
-        if ($currencyCode === self::BASE_CURRENCY) {
+        $user = auth('api')->user();
+        $baseCurrency = RegionalSetting::getDefaultCurrency($user?->company_id);
+
+        if ($currencyCode === $baseCurrency) {
             return $this->error(
-                'Cannot create a base currency adjustment for the base currency (' . self::BASE_CURRENCY . ').',
+                'Cannot create a base currency adjustment for the base currency (' . $baseCurrency . ').',
                 422
             );
         }
 
-        $user = auth('api')->user();
         $newRate = (float) $validated['exchange_rate'];
 
         $netGainLoss = $this->calculateGainLoss(
@@ -151,7 +157,7 @@ class CurrencyAdjustmentApiController extends ApiController
         $adjustment = AccountsCurrencyAdjustment::create([
             'company_id'      => $user?->company_id,
             'adjustment_date' => $validated['adjustment_date'],
-            'base_currency'   => self::BASE_CURRENCY,
+            'base_currency'   => $baseCurrency,
             'currency_code'   => $currencyCode,
             'currency_name'   => trim($validated['currency_name']),
             'exchange_rate'   => $newRate,
@@ -218,8 +224,9 @@ class CurrencyAdjustmentApiController extends ApiController
             ->latest('id')
             ->first();
 
-        $defaultRate = collect(self::DEFAULT_CURRENCIES)->firstWhere('code', $currencyCode)['default_rate'] ?? $newRate;
-        $prevRate = $previous ? (float) $previous->exchange_rate : (float) $defaultRate;
+        $baseCurrency = RegionalSetting::getDefaultCurrency($companyId);
+        $defaultRate = (float) (app(CurrencyConversionService::class)->getExchangeRate($currencyCode, $baseCurrency)['rate'] ?? $newRate);
+        $prevRate = $previous ? (float) $previous->exchange_rate : $defaultRate;
 
         // Foreign-currency Accounts Receivable from accounts_customers
         $arForeignBalance = (float) AccountsCustomer::query()

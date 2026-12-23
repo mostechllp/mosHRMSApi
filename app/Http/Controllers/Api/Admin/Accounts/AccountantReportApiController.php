@@ -112,7 +112,7 @@ class AccountantReportApiController extends ApiController
                 'Currency Adjustment',
             ],
             'accounts'           => $accounts,
-            'base_currency'      => 'AED',
+            'base_currency'      => \App\Models\RegionalSetting::getDefaultCurrency(),
         ]);
     }
 
@@ -679,7 +679,7 @@ class AccountantReportApiController extends ApiController
 
         $basisInput = strtolower((string) ($request->input('report_basis') ?? $request->input('basis', 'accrual')));
         $basis = $basisInput === 'cash' ? 'Cash' : 'Accrual';
-        $baseCurrency = strtoupper((string) ($request->input('currency') ?: 'AED'));
+        $baseCurrency = strtoupper((string) ($request->input('currency') ?: \App\Models\RegionalSetting::getDefaultCurrency($companyId)));
         $showZeroRows = filter_var($request->input('show_zero_rows', $request->input('include_zero_balance', false)), FILTER_VALIDATE_BOOLEAN);
 
         $chartIndex = $this->ledgerService->loadChartOfAccounts($companyId);
@@ -1198,7 +1198,7 @@ class AccountantReportApiController extends ApiController
 
         $basisInput = strtolower((string) ($request->input('report_basis') ?? $request->input('basis', 'accrual')));
         $basis = $basisInput === 'cash' ? 'Cash' : 'Accrual';
-        $baseCurrency = strtoupper((string) ($request->input('currency') ?: 'AED'));
+        $baseCurrency = strtoupper((string) ($request->input('currency') ?: \App\Models\RegionalSetting::getDefaultCurrency($companyId)));
 
         return [$companyId, $companyName, $dateRangeKey, $startDate, $endDate, $basis, $baseCurrency];
     }
@@ -1315,20 +1315,7 @@ class AccountantReportApiController extends ApiController
 
     private function getCurrencySymbol(?string $currencyCode): string
     {
-        $code = strtoupper(trim((string) $currencyCode));
-
-        return match ($code) {
-            'INR' => '₹',
-            'USD' => '$',
-            'EUR' => '€',
-            'GBP' => '£',
-            'AED' => 'AED ',
-            'SAR' => 'SAR ',
-            'JPY' => '¥',
-            'RUB' => '₽',
-            'CNY' => '¥',
-            default => $code ? ($code . ' ') : 'AED ',
-        };
+        return \App\Models\RegionalSetting::getCurrencySymbol($currencyCode);
     }
 
     private function authenticateFromToken(Request $request): void

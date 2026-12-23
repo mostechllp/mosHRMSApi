@@ -90,7 +90,7 @@ class AccountsPaymentMadeImport implements ToCollection, WithHeadingRow, SkipsEm
                     'payment_number' => $paymentNumber,
                     'payment_date' => $paymentDate,
                     'reference_number' => $this->val($rowArr, ['reference_number', 'reference #', 'reference']),
-                    'currency' => $this->val($rowArr, ['currency']) ?: ($vendor?->currency ?? 'INR'),
+                    'currency' => $this->val($rowArr, ['currency']) ?: ($vendor?->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($this->companyId ?? null)),
                     'amount_paid' => $amountPaid,
                     'payment_mode' => $this->val($rowArr, ['payment_mode', 'payment mode', 'mode']) ?: 'Cash',
                     'paid_through' => $this->val($rowArr, ['paid_through', 'paid through']) ?: 'Petty cash',

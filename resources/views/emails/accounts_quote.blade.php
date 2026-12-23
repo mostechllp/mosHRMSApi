@@ -136,7 +136,7 @@
                     @endif
                     <tr>
                         <td class="label">Total Amount:</td>
-                        <td class="value grand-total">{{ $quote->currency ?? 'INR' }} {{ number_format((float) ($quote->total ?? 0), 2) }}</td>
+                        <td class="value grand-total">{{ $quote->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($quote->company_id ?? null) }} {{ number_format((float) ($quote->total ?? 0), 2) }}</td>
                     </tr>
                 </table>
             </div>

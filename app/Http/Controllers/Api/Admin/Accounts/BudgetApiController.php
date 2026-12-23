@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\ApiController;
 use App\Models\AccountsBudget;
 use App\Models\AccountsBudgetLine;
 use App\Models\AccountsChartOfAccount;
+use App\Models\RegionalSetting;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class BudgetApiController extends ApiController
 {
-    private const BASE_CURRENCY = 'INR';
+    private const BASE_CURRENCY = 'AED';
 
     private const PERIOD_MAP = [
         'monthly' => 'Monthly',
@@ -141,7 +142,7 @@ class BudgetApiController extends ApiController
         }
 
         return $this->success([
-            'base_currency' => self::BASE_CURRENCY,
+            'base_currency' => RegionalSetting::getDefaultCurrency($companyId),
             'fiscal_years' => $fiscalYears,
             'periods' => array_values(self::PERIOD_MAP),
             'accounts' => [
@@ -531,7 +532,7 @@ class BudgetApiController extends ApiController
                 $request->input('include_balance_sheet', $request->input('includeBalanceSheet', $existing?->include_balance_sheet ?? false)),
                 FILTER_VALIDATE_BOOLEAN
             ),
-            'currency_code' => strtoupper(trim((string) $request->input('currency_code', $request->input('currency', $existing?->currency_code ?? self::BASE_CURRENCY)))),
+            'currency_code' => strtoupper(trim((string) $request->input('currency_code', $request->input('currency', $existing?->currency_code ?? RegionalSetting::getDefaultCurrency($companyId))))),
         ];
 
         $validated = validator($normalized, [

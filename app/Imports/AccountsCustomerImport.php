@@ -56,7 +56,7 @@ class AccountsCustomerImport implements ToCollection, WithHeadingRow, SkipsEmpty
                 'work_phone'          => $this->val($rowArr, ['work_phone', 'work phone']),
                 'mobile'              => $this->val($rowArr, ['mobile', 'mobile_phone', 'mobile phone', 'phone']),
                 'gstin_pan'           => $this->val($rowArr, ['gstin_pan', 'gstin / pan', 'gstin/pan', 'gstin', 'pan']),
-                'base_currency'       => $this->val($rowArr, ['currency', 'base_currency', 'base currency']) ?: 'INR',
+                'base_currency'       => $this->val($rowArr, ['currency', 'base_currency', 'base currency']) ?: \App\Models\RegionalSetting::getDefaultCurrency($this->companyId ?? null),
                 'opening_balance'     => is_numeric($this->val($rowArr, ['opening_balance', 'opening balance'])) ? (float) $this->val($rowArr, ['opening_balance', 'opening balance']) : 0,
                 'payment_terms'       => $this->val($rowArr, ['payment_terms', 'payment terms']) ?: 'Due on receipt',
 

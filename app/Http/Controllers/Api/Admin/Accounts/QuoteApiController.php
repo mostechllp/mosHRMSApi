@@ -160,7 +160,7 @@ class QuoteApiController extends ApiController
             'defaults' => [
                 'quote_date'     => now()->format('Y-m-d'),
                 'expiry_date'    => now()->addDays(30)->format('Y-m-d'),
-                'currency'       => 'INR',
+                'currency'       => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
                 'discount_type'  => 'fixed',
                 'customer_notes' => 'Looking forward to your business.',
             ],
@@ -316,7 +316,7 @@ class QuoteApiController extends ApiController
         }
 
         $itemsInput = $request->input('items', []);
-        $currency = strtoupper($request->input('currency', $customer->base_currency ?? 'INR'));
+        $currency = strtoupper($request->input('currency', $customer->base_currency ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId)));
         $discountType = $this->normalizeDiscountType($request->input('discount_type') ?? $request->input('discountType'));
         $discountValue = (float) ($request->input('discount_value') ?? $request->input('discountValue') ?? $request->input('discount') ?? 0);
         $adjustment = (float) ($request->input('adjustment', 0));
@@ -452,7 +452,7 @@ class QuoteApiController extends ApiController
             ? $this->parseDateInput($request->input('expiry_date') ?? $request->input('expiryDate'))
             : $quote->expiry_date?->format('Y-m-d');
 
-        $currency = strtoupper($request->input('currency', $quote->currency ?? 'INR'));
+        $currency = strtoupper($request->input('currency', $quote->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId)));
         $discountType = $request->has('discount_type') || $request->has('discountType')
             ? $this->normalizeDiscountType($request->input('discount_type') ?? $request->input('discountType'))
             : $quote->discount_type;
@@ -699,7 +699,7 @@ class QuoteApiController extends ApiController
                     'shipment_date'        => $shipmentDate,
                     'payment_terms'        => $paymentTerms,
                     'delivery_method'      => $deliveryMethod,
-                    'currency'             => $quote->currency ?? 'INR',
+                    'currency'             => $quote->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($targetCompanyId),
                     'subtotal'             => $quote->subtotal,
                     'discount_type'        => $quote->discount_type,
                     'discount_value'       => $quote->discount_value,
@@ -843,7 +843,7 @@ class QuoteApiController extends ApiController
                     'payment_terms'       => $paymentTerms,
                     'accounts_receivable' => 'Accounts Receivable',
                     'status'              => $invoiceStatus,
-                    'currency'            => $quote->currency ?? 'INR',
+                    'currency'            => $quote->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($targetCompanyId),
                     'subtotal'            => $quote->subtotal,
                     'discount'            => $quote->discount_value,
                     'discount_type'       => $invoiceDiscountType,
@@ -868,7 +868,7 @@ class QuoteApiController extends ApiController
                         'description' => $item->description,
                         'qty'         => $item->quantity,
                         'rate'        => $item->rate,
-                        'currency'    => $item->currency ?? $quote->currency ?? 'INR',
+                        'currency'    => $item->currency ?? $quote->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($targetCompanyId),
                         'tax'         => $item->gst_percent,
                         'tax_amount'  => $item->gst_amount,
                         'amount'      => $item->amount,
@@ -1327,7 +1327,7 @@ class QuoteApiController extends ApiController
                 $q->reference_number ?? '-',
                 $q->quote_date ? $q->quote_date->format('Y-m-d') : '-',
                 $q->expiry_date ? $q->expiry_date->format('Y-m-d') : '-',
-                $q->currency ?? 'INR',
+                $q->currency ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                 number_format((float) $q->subtotal, 2),
                 number_format((float) $q->discount_amount, 2),
                 number_format((float) $q->gst_total, 2),
@@ -1362,7 +1362,7 @@ class QuoteApiController extends ApiController
 
         $rows = [];
         foreach ($quotes as $q) {
-            $currency = strtoupper($q->currency ?? 'INR');
+            $currency = strtoupper($q->currency ?? \App\Models\RegionalSetting::getDefaultCurrency());
             $row = [];
             foreach ($columnKeys as $normKey) {
                 $row[] = match ($normKey) {

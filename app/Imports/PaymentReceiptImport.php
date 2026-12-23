@@ -68,7 +68,7 @@ class PaymentReceiptImport implements ToCollection, WithHeadingRow, SkipsEmptyRo
                 ? (float) $this->val($rowArr, ['amount_received', 'amount received', 'amount'])
                 : 0.00;
 
-            $currency = $this->val($rowArr, ['currency']) ?: 'INR';
+            $currency = $this->val($rowArr, ['currency']) ?: \App\Models\RegionalSetting::getDefaultCurrency($this->companyId ?? null);
             $paymentMode = $this->val($rowArr, ['payment_mode', 'payment mode', 'mode']) ?: 'Cash';
             $depositTo = $this->val($rowArr, ['deposit_to', 'deposit to', 'account']) ?: 'Petty cash';
             $refNumber = $this->val($rowArr, ['reference_number', 'reference #', 'reference no', 'reference']);

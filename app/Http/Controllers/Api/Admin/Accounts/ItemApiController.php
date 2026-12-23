@@ -386,11 +386,11 @@ class ItemApiController extends ApiController
             'type' => $type,
             'usage_unit' => $request->input('usageUnit') ?? $request->input('usage_unit', $existing?->usage_unit),
             'selling_price' => (float) $sellingPrice,
-            'selling_currency' => $request->input('selling_currency', $existing?->selling_currency ?? 'INR'),
+            'selling_currency' => $request->input('selling_currency', $existing?->selling_currency ?? \App\Models\RegionalSetting::getDefaultCurrency()),
             'sales_account' => $request->input('salesAccount') ?? $request->input('sales_account', $existing?->sales_account ?? 'Sales'),
             'sales_description' => $request->input('salesDescription') ?? $request->input('sales_description', $existing?->sales_description),
             'cost_price' => (float) $costPrice,
-            'cost_currency' => $request->input('cost_currency', $existing?->cost_currency ?? 'INR'),
+            'cost_currency' => $request->input('cost_currency', $existing?->cost_currency ?? \App\Models\RegionalSetting::getDefaultCurrency()),
             'purchase_account' => $request->input('purchaseAccount') ?? $request->input('purchase_account', $existing?->purchase_account ?? 'Cost of Goods Sold'),
             'preferred_vendor_id' => $vendorId,
             'preferred_vendor_name' => $vendorName,
@@ -410,11 +410,11 @@ class ItemApiController extends ApiController
                 $item->type ?? 'Goods',
                 $item->usage_unit ?? '-',
                 number_format((float) ($item->selling_price ?? 0), 2),
-                $item->selling_currency ?? 'INR',
+                $item->selling_currency ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                 $item->sales_account ?? 'Sales',
                 $item->sales_description ?? '',
                 number_format((float) ($item->cost_price ?? 0), 2),
-                $item->cost_currency ?? 'INR',
+                $item->cost_currency ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                 $item->purchase_account ?? 'Cost of Goods Sold',
                 $vendorName,
                 $item->purchase_description ?? '',
@@ -446,8 +446,8 @@ class ItemApiController extends ApiController
 
         $rows = [];
         foreach ($items as $item) {
-            $sellingSymbol = $this->getCurrencySymbol($item->selling_currency ?? 'INR');
-            $costSymbol = $this->getCurrencySymbol($item->cost_currency ?? 'INR');
+            $sellingSymbol = $this->getCurrencySymbol($item->selling_currency ?? \App\Models\RegionalSetting::getDefaultCurrency());
+            $costSymbol = $this->getCurrencySymbol($item->cost_currency ?? \App\Models\RegionalSetting::getDefaultCurrency());
             $vendorName = $item->preferredVendor?->display_name
                 ?: ($item->preferredVendor?->name ?? ($item->preferred_vendor_name ?? '-'));
 
@@ -458,12 +458,12 @@ class ItemApiController extends ApiController
                     'type', 'itemtype' => $item->type ?? 'Goods',
                     'usageunit', 'unit', 'uom' => $item->usage_unit ?? '-',
                     'sellingprice', 'salesprice', 'price', 'rate', 'salesrate', 'sellingrate' => $sellingSymbol . number_format((float) ($item->selling_price ?? 0), 2),
-                    'sellingcurrency', 'currency' => $item->selling_currency ?? 'INR',
+                    'sellingcurrency', 'currency' => $item->selling_currency ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                     'salesaccount' => $item->sales_account ?? 'Sales',
                     'salesdescription' => $item->sales_description ?? '',
                     'description', 'desc' => $item->sales_description ?: ($item->purchase_description ?? ''),
                     'costprice', 'purchaseprice', 'cost', 'purchaserate', 'costrate' => $costSymbol . number_format((float) ($item->cost_price ?? 0), 2),
-                    'costcurrency', 'purchasecurrency' => $item->cost_currency ?? 'INR',
+                    'costcurrency', 'purchasecurrency' => $item->cost_currency ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                     'purchaseaccount' => $item->purchase_account ?? 'Cost of Goods Sold',
                     'preferredvendor', 'vendor', 'vendorname' => $vendorName,
                     'purchasedescription' => $item->purchase_description ?? '',
@@ -481,23 +481,7 @@ class ItemApiController extends ApiController
 
     private function getCurrencySymbol(?string $currencyCode): string
     {
-        $code = strtoupper(trim((string) $currencyCode));
-
-        return match ($code) {
-            'INR' => '₹',
-            'USD' => '$',
-            'EUR' => '€',
-            'GBP' => '£',
-            'AED' => 'AED ',
-            'SAR' => 'SAR ',
-            'JPY' => '¥',
-            'RUB' => '₽',
-            'CNY' => '¥',
-            'CAD' => 'CA$',
-            'AUD' => 'A$',
-            'SGD' => 'S$',
-            default => $code ? ($code . ' ') : '₹',
-        };
+        return \App\Models\RegionalSetting::getCurrencySymbol($currencyCode);
     }
 
     private function authenticateFromToken(Request $request): void

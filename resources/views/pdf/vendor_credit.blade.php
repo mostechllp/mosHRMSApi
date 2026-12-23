@@ -78,13 +78,9 @@
 </head>
 <body>
     @php
-        $currencySymbol = match(strtoupper($vendorCredit->currency ?? 'INR')) {
-            'INR' => '₹',
-            'USD' => '$',
-            'EUR' => '€',
-            'GBP' => '£',
-            default => strtoupper($vendorCredit->currency ?? 'INR') . ' ',
-        };
+        $fallbackCurrency = \App\Models\RegionalSetting::getDefaultCurrency($vendorCredit->company_id ?? null);
+        $activeCurrency = strtoupper((string) ($vendorCredit->currency ?? $fallbackCurrency));
+        $currencySymbol = \App\Models\RegionalSetting::getCurrencySymbol($activeCurrency, $vendorCredit->company_id ?? null);
     @endphp
 
     <div><span class="status-badge">{{ strtoupper($vendorCredit->status) }}</span></div>

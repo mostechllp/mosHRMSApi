@@ -88,7 +88,7 @@ class DeliveryChallanImport implements ToCollection, WithHeadingRow, SkipsEmptyR
 
             $challanType = $this->val($header, ['challan_type', 'challan type', 'type']) ?: 'Job work';
             $subject = $this->val($header, ['subject']);
-            $currency = $this->val($header, ['currency']) ?: 'INR';
+            $currency = $this->val($header, ['currency']) ?: \App\Models\RegionalSetting::getDefaultCurrency($this->companyId ?? null);
             $customerNotes = $this->val($header, ['customer_notes', 'customer notes', 'notes']);
             $terms = $this->val($header, ['terms_and_conditions', 'terms & conditions', 'terms']);
             $status = strtolower($this->val($header, ['status']) ?: 'draft');
