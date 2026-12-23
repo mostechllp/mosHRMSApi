@@ -95,7 +95,7 @@ class AccountsExpenseImport implements ToCollection, WithHeadingRow, SkipsEmptyR
                     'expense_account' => trim($expenseAccount),
                     'paid_through' => $this->val($rowArr, ['paid_through', 'paid through']) ?: 'Undeposited Funds',
                     'amount' => round((float) $amountVal, 2),
-                    'currency' => $this->val($rowArr, ['currency']) ?: 'INR',
+                    'currency' => $this->val($rowArr, ['currency']) ?: \App\Models\RegionalSetting::getDefaultCurrency($this->companyId ?? null),
                     'invoice_number' => $this->val($rowArr, ['invoice_number', 'invoice number', 'invoice #', 'invoice']),
                     'project' => $this->val($rowArr, ['project']),
                     'is_billable' => $isBillable,

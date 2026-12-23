@@ -13,6 +13,8 @@ use App\Models\AccountsManualJournal;
 use App\Models\AccountsPaymentMade;
 use App\Models\AccountsVendor;
 use App\Models\PaymentReceipt;
+use App\Models\RegionalSetting;
+use App\Services\CurrencyConversionService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -52,20 +54,21 @@ class CurrencyReportApiController extends ApiController
     public function formOptions(): JsonResponse
     {
         $companyId = auth('api')->user()?->company_id;
+        $baseCurrency = RegionalSetting::getDefaultCurrency($companyId);
         $adjustments = $this->loadCurrencyAdjustments($companyId);
 
         $latestByCode = $adjustments->sortByDesc('id')->sortByDesc('adjustment_date')->unique('currency_code')->keyBy('currency_code');
-        $currencies = array_map(function (array $c) use ($latestByCode) {
+        $currencies = array_map(function (array $c) use ($latestByCode, $baseCurrency) {
             $last = $latestByCode->get($c['code']);
             return [
                 'code'          => $c['code'],
                 'label'         => $c['label'],
-                'exchange_rate' => $last ? (float) $last->exchange_rate : (float) $c['default_rate'],
+                'exchange_rate' => $last ? (float) $last->exchange_rate : (float) (app(CurrencyConversionService::class)->getExchangeRate($c['code'], $baseCurrency)['rate'] ?? $c['default_rate']),
             ];
         }, self::DEFAULT_CURRENCIES);
 
         return $this->success([
-            'base_currency'     => self::BASE_CURRENCY,
+            'base_currency'     => $baseCurrency,
             'date_ranges'       => self::DATE_RANGES,
             'currencies'        => $currencies,
             'transaction_types' => ['all', 'Customer Payment', 'Vendor Payment', 'Manual Journal'],
@@ -130,12 +133,14 @@ class CurrencyReportApiController extends ApiController
             }
         );
 
+        $baseCurrency = RegionalSetting::getDefaultCurrency(auth('api')->user()?->company_id);
+
         return $this->success([
             'report' => [
                 'id'              => 'r72',
                 'name'            => 'Realized Gain or Loss',
                 'category'        => 'Currency',
-                'base_currency'   => self::BASE_CURRENCY,
+                'base_currency'   => $baseCurrency,
                 'date_range'      => $request->input('date_range', 'all'),
                 'date_from'       => $dateFrom,
                 'date_to'         => $dateTo,
@@ -161,6 +166,7 @@ class CurrencyReportApiController extends ApiController
             ->sortByDesc('date')
             ->values();
 
+        $baseCurrency = RegionalSetting::getDefaultCurrency(auth('api')->user()?->company_id);
         $columnDefs = [
             'date'                 => ['Date', fn ($r) => $r['date']],
             'transaction_type'     => ['Transaction Type', fn ($r) => $r['transaction_type']],
@@ -170,9 +176,9 @@ class CurrencyReportApiController extends ApiController
             'foreign_amount'       => ['Foreign Amount', fn ($r) => number_format((float) $r['foreign_amount'], 2, '.', '')],
             'original_rate'        => ['Original Rate', fn ($r) => number_format((float) $r['original_rate'], 6, '.', '')],
             'settlement_rate'      => ['Settlement Rate', fn ($r) => number_format((float) $r['settlement_rate'], 6, '.', '')],
-            'original_base_amount' => ['Original (' . self::BASE_CURRENCY . ')', fn ($r) => number_format((float) $r['original_base_amount'], 2, '.', '')],
-            'settled_base_amount'  => ['Settled (' . self::BASE_CURRENCY . ')', fn ($r) => number_format((float) $r['settled_base_amount'], 2, '.', '')],
-            'gain_loss'            => ['Gain / Loss (' . self::BASE_CURRENCY . ')', fn ($r) => number_format((float) $r['gain_loss'], 2, '.', '')],
+            'original_base_amount' => ['Original (' . $baseCurrency . ')', fn ($r) => number_format((float) $r['original_base_amount'], 2, '.', '')],
+            'settled_base_amount'  => ['Settled (' . $baseCurrency . ')', fn ($r) => number_format((float) $r['settled_base_amount'], 2, '.', '')],
+            'gain_loss'            => ['Gain / Loss (' . $baseCurrency . ')', fn ($r) => number_format((float) $r['gain_loss'], 2, '.', '')],
         ];
 
         return $this->streamCustomCsv(
@@ -186,6 +192,7 @@ class CurrencyReportApiController extends ApiController
     private function collectRealizedRows(Request $request, ?string $dateFrom, ?string $dateTo)
     {
         $companyId = auth('api')->user()?->company_id;
+        $baseCurrency = RegionalSetting::getDefaultCurrency($companyId);
         $adjustments = $this->loadCurrencyAdjustments($companyId);
         $currencyFilter = strtoupper(trim((string) $request->input('currency_code', 'ALL')));
         $typeFilter = strtolower(trim((string) $request->input('transaction_type', 'all')));
@@ -198,7 +205,7 @@ class CurrencyReportApiController extends ApiController
             $invPayQuery = AccountsInvoicePayment::query()
                 ->join('accounts_invoices as inv', 'inv.id', '=', 'accounts_invoice_payments.invoice_id')
                 ->whereNull('inv.deleted_at')
-                ->whereRaw('UPPER(COALESCE(inv.currency, ?)) != ?', [self::BASE_CURRENCY, self::BASE_CURRENCY]);
+                ->whereRaw('UPPER(COALESCE(inv.currency, ?)) != ?', [$baseCurrency, $baseCurrency]);
 
             if ($companyId) {
                 $invPayQuery->where(fn ($q) => $q->where('accounts_invoice_payments.company_id', $companyId)->orWhereNull('accounts_invoice_payments.company_id'));
@@ -250,7 +257,7 @@ class CurrencyReportApiController extends ApiController
             // 2. Settled Foreign Invoices via Payment Receipts (payment_receipts + payment_receipt_invoices)
             $prQuery = PaymentReceipt::query()
                 ->with('invoices')
-                ->whereRaw('UPPER(COALESCE(currency, ?)) != ?', [self::BASE_CURRENCY, self::BASE_CURRENCY])
+                ->whereRaw('UPPER(COALESCE(currency, ?)) != ?', [$baseCurrency, $baseCurrency])
                 ->whereNotIn('status', ['draft', 'void']);
 
             if ($companyId) {
@@ -302,7 +309,7 @@ class CurrencyReportApiController extends ApiController
             $bpQuery = AccountsBillPayment::query()
                 ->join('accounts_bills as b', 'b.id', '=', 'accounts_bill_payments.bill_id')
                 ->whereNull('b.deleted_at')
-                ->whereRaw('UPPER(COALESCE(b.currency, ?)) != ?', [self::BASE_CURRENCY, self::BASE_CURRENCY]);
+                ->whereRaw('UPPER(COALESCE(b.currency, ?)) != ?', [$baseCurrency, $baseCurrency]);
 
             if ($companyId) {
                 $bpQuery->where(fn ($q) => $q->where('accounts_bill_payments.company_id', $companyId)->orWhereNull('accounts_bill_payments.company_id'));
@@ -353,7 +360,7 @@ class CurrencyReportApiController extends ApiController
 
             $pmQuery = AccountsPaymentMade::query()
                 ->with('bills.bill')
-                ->whereRaw('UPPER(COALESCE(currency, ?)) != ?', [self::BASE_CURRENCY, self::BASE_CURRENCY])
+                ->whereRaw('UPPER(COALESCE(currency, ?)) != ?', [$baseCurrency, $baseCurrency])
                 ->whereNotIn('status', ['draft', 'void']);
 
             if ($companyId) {
@@ -423,7 +430,7 @@ class CurrencyReportApiController extends ApiController
                     $debit = (float) ($line->base_debit > 0 ? $line->base_debit : $line->debit);
                     $credit = (float) ($line->base_credit > 0 ? $line->base_credit : $line->credit);
                     $gainLoss = round($credit - $debit, 2);
-                    $curr = strtoupper((string) ($mj->currency_code ?: self::BASE_CURRENCY));
+                    $curr = strtoupper((string) ($mj->currency_code ?: $baseCurrency));
 
                     $rows->push([
                         'id'                   => 'mj_' . $line->id,
@@ -512,12 +519,14 @@ class CurrencyReportApiController extends ApiController
             }
         );
 
+        $baseCurrency = RegionalSetting::getDefaultCurrency(auth('api')->user()?->company_id);
+
         return $this->success([
             'report' => [
                 'id'              => 'r73',
                 'name'            => 'Unrealized Gain or Loss',
                 'category'        => 'Currency',
-                'base_currency'   => self::BASE_CURRENCY,
+                'base_currency'   => $baseCurrency,
                 'as_of_date'      => $asOf,
                 'compare_with'    => $compareWith,
                 'compare_periods' => $comparePeriods,
@@ -545,6 +554,7 @@ class CurrencyReportApiController extends ApiController
         $data = $this->buildUnrealizedData($request, $asOf);
         $rows = $data['rows']->sortByDesc('date')->values();
 
+        $baseCurrency = RegionalSetting::getDefaultCurrency(auth('api')->user()?->company_id);
         $columnDefs = [
             'date'                 => ['Date', fn ($r) => $r['date']],
             'account_type'         => ['Account Type', fn ($r) => $r['account_type']],
@@ -554,9 +564,9 @@ class CurrencyReportApiController extends ApiController
             'foreign_balance'      => ['Open Foreign Balance', fn ($r) => number_format((float) $r['foreign_balance'], 2, '.', '')],
             'original_rate'        => ['Original Rate', fn ($r) => number_format((float) $r['original_rate'], 6, '.', '')],
             'revaluation_rate'     => ['Revaluation Rate', fn ($r) => number_format((float) $r['revaluation_rate'], 6, '.', '')],
-            'original_base_amount' => ['Original (' . self::BASE_CURRENCY . ')', fn ($r) => number_format((float) $r['original_base_amount'], 2, '.', '')],
-            'revalued_base_amount' => ['Revalued (' . self::BASE_CURRENCY . ')', fn ($r) => number_format((float) $r['revalued_base_amount'], 2, '.', '')],
-            'unrealized_gain_loss' => ['Unrealized Gain / Loss (' . self::BASE_CURRENCY . ')', fn ($r) => number_format((float) $r['unrealized_gain_loss'], 2, '.', '')],
+            'original_base_amount' => ['Original (' . $baseCurrency . ')', fn ($r) => number_format((float) $r['original_base_amount'], 2, '.', '')],
+            'revalued_base_amount' => ['Revalued (' . $baseCurrency . ')', fn ($r) => number_format((float) $r['revalued_base_amount'], 2, '.', '')],
+            'unrealized_gain_loss' => ['Unrealized Gain / Loss (' . $baseCurrency . ')', fn ($r) => number_format((float) $r['unrealized_gain_loss'], 2, '.', '')],
         ];
 
         return $this->streamCustomCsv(
@@ -570,6 +580,7 @@ class CurrencyReportApiController extends ApiController
     private function buildUnrealizedData(Request $request, string $asOf): array
     {
         $companyId = auth('api')->user()?->company_id;
+        $baseCurrency = RegionalSetting::getDefaultCurrency($companyId);
         $adjustments = $this->loadCurrencyAdjustments($companyId);
         $currencyFilter = strtoupper(trim((string) $request->input('currency_code', 'ALL')));
         $overrideRates = $request->input('exchange_rates', []);
@@ -626,7 +637,7 @@ class CurrencyReportApiController extends ApiController
         $custQuery = AccountsCustomer::query()
             ->where('status', 'active')
             ->where('opening_balance', '!=', 0)
-            ->whereRaw('UPPER(COALESCE(base_currency, ?)) != ?', [self::BASE_CURRENCY, self::BASE_CURRENCY]);
+            ->whereRaw('UPPER(COALESCE(base_currency, ?)) != ?', [$baseCurrency, $baseCurrency]);
 
         if ($companyId) {
             $custQuery->where(fn ($q) => $q->where('company_id', $companyId)->orWhereNull('company_id'));
@@ -795,8 +806,9 @@ class CurrencyReportApiController extends ApiController
 
     private function resolveRateOnDate($adjustments, string $currencyCode, ?string $date): float
     {
+        $baseCurrency = RegionalSetting::getDefaultCurrency();
         $code = strtoupper(trim($currencyCode));
-        if ($code === self::BASE_CURRENCY || $code === '') {
+        if ($code === $baseCurrency || $code === '') {
             return 1.0;
         }
 
@@ -814,12 +826,13 @@ class CurrencyReportApiController extends ApiController
 
     private function defaultRateFor(string $currencyCode): float
     {
+        $baseCurrency = RegionalSetting::getDefaultCurrency();
         $code = strtoupper(trim($currencyCode));
-        if ($code === self::BASE_CURRENCY || $code === '') {
+        if ($code === $baseCurrency || $code === '') {
             return 1.0;
         }
-        $found = collect(self::DEFAULT_CURRENCIES)->firstWhere('code', $code);
-        return $found ? (float) $found['default_rate'] : 1.0;
+
+        return (float) (app(CurrencyConversionService::class)->getExchangeRate($code, $baseCurrency)['rate'] ?? 1.0);
     }
 
     private function resolveDateWindow(Request $request, string $defaultRange = 'this_month'): array

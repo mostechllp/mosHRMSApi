@@ -334,6 +334,152 @@ class RegionalSettingsTest extends TestCase
             ->assertJsonPath('data.projects.0.budget_formatted', 'INR 100,000.00');
     }
 
+    public function test_accounts_and_crm_modules_use_regional_settings_default_currency(): void
+    {
+        RegionalSetting::create([
+            'company_id'       => $this->company->id,
+            'country'          => 'Saudi Arabia',
+            'default_currency' => 'SAR',
+        ]);
+
+        Schema::create('accounts_customers', function (Blueprint $t) {
+            $t->id();
+            $t->unsignedBigInteger('company_id')->nullable();
+            $t->string('display_name')->nullable();
+            $t->string('base_currency')->nullable();
+            $t->softDeletes();
+            $t->timestamps();
+        });
+
+        Schema::create('accounts_vendors', function (Blueprint $t) {
+            $t->id();
+            $t->unsignedBigInteger('company_id')->nullable();
+            $t->string('display_name')->nullable();
+            $t->string('currency')->nullable();
+            $t->softDeletes();
+            $t->timestamps();
+        });
+
+        Schema::create('accounts_currency_adjustments', function (Blueprint $t) {
+            $t->id();
+            $t->unsignedBigInteger('company_id')->nullable();
+            $t->date('adjustment_date')->nullable();
+            $t->string('base_currency')->nullable();
+            $t->string('currency_code')->nullable();
+            $t->string('currency_name')->nullable();
+            $t->decimal('exchange_rate', 16, 6)->nullable();
+            $t->decimal('gain_loss', 12, 2)->nullable();
+            $t->text('notes')->nullable();
+            $t->unsignedBigInteger('created_by')->nullable();
+            $t->softDeletes();
+            $t->timestamps();
+        });
+
+        Schema::create('accounts_budgets', function (Blueprint $t) {
+            $t->id();
+            $t->unsignedBigInteger('company_id')->nullable();
+            $t->string('name')->nullable();
+            $t->string('fiscal_year')->nullable();
+            $t->string('budget_period')->nullable();
+            $t->softDeletes();
+            $t->timestamps();
+        });
+
+        Schema::create('accounts_chart_of_accounts', function (Blueprint $t) {
+            $t->id();
+            $t->unsignedBigInteger('company_id')->nullable();
+            $t->string('account_name')->nullable();
+            $t->string('account_type')->nullable();
+            $t->string('account_category')->nullable();
+            $t->string('currency')->nullable();
+            $t->string('status')->nullable();
+            $t->softDeletes();
+            $t->timestamps();
+        });
+
+        Schema::create('product_categories', function (Blueprint $t) {
+            $t->id();
+            $t->string('name');
+            $t->softDeletes();
+            $t->timestamps();
+        });
+        Schema::create('product_units', function (Blueprint $t) {
+            $t->id();
+            $t->string('name');
+            $t->softDeletes();
+            $t->timestamps();
+        });
+        Schema::create('product_currencies', function (Blueprint $t) {
+            $t->id();
+            $t->string('code');
+            $t->string('symbol');
+            $t->string('name');
+            $t->boolean('is_default')->default(false);
+            $t->softDeletes();
+            $t->timestamps();
+        });
+        Schema::create('product_tax_rates', function (Blueprint $t) {
+            $t->id();
+            $t->string('name');
+            $t->decimal('rate', 8, 2);
+            $t->boolean('is_default')->default(false);
+            $t->softDeletes();
+            $t->timestamps();
+        });
+        Schema::create('products', function (Blueprint $t) {
+            $t->id();
+            $t->string('name');
+            $t->string('code')->nullable();
+            $t->string('type')->nullable();
+            $t->unsignedBigInteger('category_id')->nullable();
+            $t->text('description')->nullable();
+            $t->string('unit')->nullable();
+            $t->decimal('default_price', 12, 2)->nullable();
+            $t->string('currency')->nullable();
+            $t->decimal('tax_rate', 8, 2)->nullable();
+            $t->string('status')->nullable();
+            $t->text('notes')->nullable();
+            $t->unsignedBigInteger('created_by')->nullable();
+            $t->unsignedBigInteger('updated_by')->nullable();
+            $t->softDeletes();
+            $t->timestamps();
+        });
+
+        // Accounts endpoints
+        $this->actingAs($this->adminUser, 'api')
+            ->getJson('/api/accounts/dashboard')
+            ->assertStatus(200)
+            ->assertJsonPath('data.base_currency', 'SAR');
+
+        $this->actingAs($this->adminUser, 'api')
+            ->getJson('/api/accounts/budgets/form-options')
+            ->assertStatus(200)
+            ->assertJsonPath('data.base_currency', 'SAR');
+
+        $this->actingAs($this->adminUser, 'api')
+            ->getJson('/api/accounts/currency-adjustments/form-options')
+            ->assertStatus(200)
+            ->assertJsonPath('data.base_currency', 'SAR');
+
+        $this->actingAs($this->adminUser, 'api')
+            ->getJson('/api/accounts/business-overview/profit-and-loss/form-options')
+            ->assertStatus(200)
+            ->assertJsonPath('data.base_currency', 'SAR');
+
+        // AccountsCustomer accessor & Opportunity formatting
+        $cust = new \App\Models\AccountsCustomer(['company_id' => $this->company->id, 'display_name' => 'SAR Cust']);
+        $this->assertSame('SAR', $cust->base_currency);
+
+        $opp = new \App\Models\Opportunity(['estimated_value' => 25000]);
+        $this->assertSame('SAR 25K', $opp->formatted_value);
+
+        // CRM StoreProductRequest defaults currency to SAR
+        $prodRes = $this->actingAs($this->adminUser, 'api')
+            ->postJson('/api/admin/crm/products', ['name' => 'Cloud HR', 'code' => 'CHR-001'])
+            ->assertStatus(201);
+        $this->assertSame('SAR', $prodRes->json('data.currency'));
+    }
+
     private function createMinimalSqliteSchema(): void
     {
         Schema::dropAllTables();

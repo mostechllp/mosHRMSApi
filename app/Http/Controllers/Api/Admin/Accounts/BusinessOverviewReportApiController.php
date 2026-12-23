@@ -113,7 +113,7 @@ class BusinessOverviewReportApiController extends ApiController
             ],
             'customers' => $customers,
             'vendors' => $vendors,
-            'base_currency' => 'INR',
+            'base_currency' => \App\Models\RegionalSetting::getDefaultCurrency(),
         ]);
     }
 
@@ -240,7 +240,7 @@ class BusinessOverviewReportApiController extends ApiController
             'project' => $request->input('project'),
         ];
 
-        $baseCurrency = strtoupper((string) ($request->input('currency') ?: 'INR'));
+        $baseCurrency = strtoupper((string) ($request->input('currency') ?: \App\Models\RegionalSetting::getDefaultCurrency($companyId)));
 
         // Current period breakdown
         $current = $this->computePeriodBreakdown($companyId, $startDate, $endDate, $basis, $filters);
@@ -956,20 +956,7 @@ class BusinessOverviewReportApiController extends ApiController
 
     private function getCurrencySymbol(?string $currencyCode): string
     {
-        $code = strtoupper(trim((string) $currencyCode));
-
-        return match ($code) {
-            'INR' => '₹',
-            'USD' => '$',
-            'EUR' => '€',
-            'GBP' => '£',
-            'AED' => 'AED ',
-            'SAR' => 'SAR ',
-            'JPY' => '¥',
-            'RUB' => '₽',
-            'CNY' => '¥',
-            default => $code ? ($code . ' ') : '₹',
-        };
+        return \App\Models\RegionalSetting::getCurrencySymbol($currencyCode);
     }
 
     private function authenticateFromToken(Request $request): void
@@ -1223,7 +1210,7 @@ class BusinessOverviewReportApiController extends ApiController
                 ['value' => 'monthly', 'label' => 'Monthly'],
                 ['value' => 'weekly', 'label' => 'Weekly'],
             ],
-            'base_currency' => 'INR',
+            'base_currency' => \App\Models\RegionalSetting::getDefaultCurrency(),
         ]);
     }
 
@@ -1345,7 +1332,7 @@ class BusinessOverviewReportApiController extends ApiController
                 ['value' => 'cash', 'label' => 'Cash'],
             ],
             'fiscal_year_start_month' => 4,
-            'base_currency'           => 'INR',
+            'base_currency'           => \App\Models\RegionalSetting::getDefaultCurrency(),
         ]);
     }
 
@@ -1490,7 +1477,7 @@ class BusinessOverviewReportApiController extends ApiController
         $basis = $basisInput === 'cash' ? 'Cash' : 'Accrual';
         $compareWith = strtolower((string) $request->input('compare_with', 'none'));
         $showZeroRows = filter_var($request->input('show_zero_rows', $request->input('include_zero_balance', false)), FILTER_VALIDATE_BOOLEAN);
-        $baseCurrency = strtoupper((string) ($request->input('currency') ?: 'INR'));
+        $baseCurrency = strtoupper((string) ($request->input('currency') ?: \App\Models\RegionalSetting::getDefaultCurrency($companyId)));
         $currencySymbol = $this->getCurrencySymbol($baseCurrency);
 
         return compact(
@@ -1730,7 +1717,7 @@ class BusinessOverviewReportApiController extends ApiController
         $ratioType = strtolower((string) $request->input('ratio_type', 'current_ratio'));
         $basisInput = strtolower((string) ($request->input('report_basis') ?? $request->input('basis', 'accrual')));
         $basis = $basisInput === 'cash' ? 'Cash' : 'Accrual';
-        $baseCurrency = strtoupper((string) ($request->input('currency') ?: 'INR'));
+        $baseCurrency = strtoupper((string) ($request->input('currency') ?: \App\Models\RegionalSetting::getDefaultCurrency($companyId)));
 
         return app(BusinessPerformanceRatiosService::class)->build(
             $companyId,
@@ -1766,7 +1753,7 @@ class BusinessOverviewReportApiController extends ApiController
         $compareWith = strtolower((string) $request->input('compare_with', 'none'));
         $comparePeriods = max(0, (int) $request->input('compare_periods', 0));
         $showZeroRows = filter_var($request->input('show_zero_rows', $request->input('include_zero_balance', false)), FILTER_VALIDATE_BOOLEAN);
-        $baseCurrency = strtoupper((string) ($request->input('currency') ?: 'INR'));
+        $baseCurrency = strtoupper((string) ($request->input('currency') ?: \App\Models\RegionalSetting::getDefaultCurrency($companyId)));
 
         return app(MovementOfEquityService::class)->build(
             $companyId,

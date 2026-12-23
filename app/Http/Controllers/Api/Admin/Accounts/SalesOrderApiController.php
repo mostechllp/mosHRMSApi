@@ -206,7 +206,7 @@ class SalesOrderApiController extends ApiController
                 'order_date'     => now()->format('Y-m-d'),
                 'shipment_date'  => null,
                 'payment_terms'  => 'Due on receipt',
-                'currency'       => 'INR',
+                'currency'       => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
                 'discount_type'  => 'percent',
                 'customer_notes' => '',
             ],
@@ -377,7 +377,7 @@ class SalesOrderApiController extends ApiController
         [$salespersonId, $salespersonName] = $this->resolveSalesperson($request, $companyId);
 
         $itemsInput = $request->input('items', []);
-        $currency = strtoupper($request->input('currency', $customer->base_currency ?? 'INR'));
+        $currency = strtoupper($request->input('currency', $customer->base_currency ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId)));
         $discountType = $this->normalizeDiscountType($request->input('discount_type') ?? $request->input('discountType'));
         $discountValue = (float) ($request->input('discount_value') ?? $request->input('discountValue') ?? $request->input('discount') ?? 0);
         $adjustment = (float) ($request->input('adjustment', 0));
@@ -560,7 +560,7 @@ class SalesOrderApiController extends ApiController
 
         [$salespersonId, $salespersonName] = $this->resolveSalesperson($request, $companyId, $salesOrder);
 
-        $currency = strtoupper($request->input('currency', $salesOrder->currency ?? 'INR'));
+        $currency = strtoupper($request->input('currency', $salesOrder->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId)));
         $discountType = $request->has('discount_type') || $request->has('discountType')
             ? $this->normalizeDiscountType($request->input('discount_type') ?? $request->input('discountType'))
             : $salesOrder->discount_type;
@@ -1307,7 +1307,7 @@ class SalesOrderApiController extends ApiController
                 $o->payment_terms ?? '-',
                 $o->delivery_method ?? '-',
                 $o->salesperson_name ?? '-',
-                $o->currency ?? 'INR',
+                $o->currency ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                 number_format((float) $o->subtotal, 2),
                 number_format((float) $o->discount_amount, 2),
                 number_format((float) $o->gst_total, 2),
@@ -1342,7 +1342,7 @@ class SalesOrderApiController extends ApiController
 
         $rows = [];
         foreach ($orders as $o) {
-            $currency = strtoupper($o->currency ?? 'INR');
+            $currency = strtoupper($o->currency ?? \App\Models\RegionalSetting::getDefaultCurrency());
             $row = [];
             foreach ($columnKeys as $normKey) {
                 $row[] = match ($normKey) {

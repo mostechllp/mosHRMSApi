@@ -32,13 +32,9 @@
 </head>
 <body>
     @php
-        $symbol = match (strtoupper((string) ($payment->currency ?? 'INR'))) {
-            'INR' => '₹',
-            'USD' => '$',
-            'EUR' => '€',
-            'GBP' => '£',
-            default => ($payment->currency ?? 'INR') . ' ',
-        };
+        $fallbackCurrency = \App\Models\RegionalSetting::getDefaultCurrency($payment->company_id ?? null);
+        $activeCurrency = strtoupper((string) ($payment->currency ?? $fallbackCurrency));
+        $symbol = \App\Models\RegionalSetting::getCurrencySymbol($activeCurrency, $payment->company_id ?? null);
         $isPaid = strtolower((string) $payment->status) === 'paid';
     @endphp
 

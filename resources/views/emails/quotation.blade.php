@@ -154,7 +154,7 @@
                     <tr>
                         <td class="label" style="padding-top: 10px; font-weight: 600; color: #1e293b;">Total Amount:</td>
                         <td class="value grand-total" style="padding-top: 10px;">
-                            {{ $quotation->currency ?? 'INR' }} {{ number_format((float) ($quotation->grand_total ?? 0), 2) }}
+                            {{ $quotation->currency ?? \App\Models\RegionalSetting::getDefaultCurrency() }} {{ number_format((float) ($quotation->grand_total ?? 0), 2) }}
                         </td>
                     </tr>
                 </table>

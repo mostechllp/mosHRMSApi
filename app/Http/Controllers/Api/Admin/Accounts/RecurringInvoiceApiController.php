@@ -230,7 +230,7 @@ class RecurringInvoiceApiController extends ApiController
             );
 
             $neverExpires = (bool) ($validated['never_expires'] ?? true);
-            $primaryCurrency = $validated['currency'] ?? ($validated['items'][0]['currency'] ?? 'INR');
+            $primaryCurrency = $validated['currency'] ?? ($validated['items'][0]['currency'] ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId));
 
             $profile = AccountsRecurringInvoice::create([
                 'company_id' => $companyId,
@@ -619,7 +619,7 @@ class RecurringInvoiceApiController extends ApiController
                 $profile->payment_terms ?? '',
                 $profile->salesperson ?? '',
                 $profile->status ?? 'Active',
-                $profile->currency ?? 'INR',
+                $profile->currency ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                 number_format((float) $profile->subtotal, 2, '.', ''),
                 number_format((float) $profile->discount_amount, 2, '.', ''),
                 number_format((float) $profile->tax_total, 2, '.', ''),
@@ -728,7 +728,7 @@ class RecurringInvoiceApiController extends ApiController
                 'description' => $item['description'] ?? null,
                 'qty' => $qty,
                 'rate' => $rate,
-                'currency' => $item['currency'] ?? 'INR',
+                'currency' => $item['currency'] ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                 'tax' => $taxPct,
                 'tax_amount' => $lineTax,
                 'amount' => $lineAmount,

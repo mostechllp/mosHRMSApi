@@ -13,10 +13,12 @@ use App\Models\Opportunity;
 use App\Models\ProductCurrency;
 use App\Models\ProductTaxRate;
 use App\Models\Quotation;
+use App\Models\Product;
 use App\Models\QuotationCurrency;
 use App\Models\QuotationItem;
 use App\Models\QuotationPaymentTerm;
 use App\Models\QuotationTaxRate;
+use App\Models\RegionalSetting;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -39,9 +41,9 @@ class QuotationController extends ApiController
     {
         $items = $quotation->items;
 
-        $subtotal      = 0.00;
+        $subtotal = 0.00;
         $discountTotal = 0.00;
-        $taxTotal      = 0.00;
+        $taxTotal = 0.00;
 
         foreach ($items as $item) {
             $base = (float) $item->quantity * (float) $item->unit_price;
@@ -53,17 +55,17 @@ class QuotationController extends ApiController
             }
 
             $afterDiscount = $base - $disc;
-            $tax           = $afterDiscount * ((float) $item->tax_percent / 100);
+            $tax = $afterDiscount * ((float) $item->tax_percent / 100);
 
-            $subtotal      += $base;
+            $subtotal += $base;
             $discountTotal += $disc;
-            $taxTotal      += $tax;
+            $taxTotal += $tax;
         }
 
-        $quotation->subtotal      = round($subtotal, 2);
+        $quotation->subtotal = round($subtotal, 2);
         $quotation->discount_total = round($discountTotal, 2);
-        $quotation->tax_total     = round($taxTotal, 2);
-        $quotation->grand_total   = round(
+        $quotation->tax_total = round($taxTotal, 2);
+        $quotation->grand_total = round(
             $subtotal - $discountTotal + $taxTotal + (float) $quotation->additional_charges,
             2
         );
@@ -78,27 +80,31 @@ class QuotationController extends ApiController
         $quotation->items()->delete();
 
         foreach ($items as $idx => $row) {
-            $qty          = (float) ($row['quantity'] ?? 1);
-            $unitPrice    = (float) ($row['unit_price'] ?? 0);
-            $discount     = (float) ($row['discount'] ?? 0);
+            $qty = (float) ($row['quantity'] ?? 1);
+            $unitPrice = (float) ($row['unit_price'] ?? 0);
+            $discount = (float) ($row['discount'] ?? 0);
             $discountType = $row['discount_type'] ?? 'percent';
-            $taxPercent   = (float) ($row['tax_percent'] ?? 0);
+            $taxPercent = (float) ($row['tax_percent'] ?? 0);
 
             $lineTotal = QuotationItem::calculateLineTotal(
-                $qty, $unitPrice, $discount, $discountType, $taxPercent
+                $qty,
+                $unitPrice,
+                $discount,
+                $discountType,
+                $taxPercent
             );
 
             QuotationItem::create([
-                'quotation_id'    => $quotation->id,
+                'quotation_id' => $quotation->id,
                 'product_service' => $row['product_service'] ?? '',
-                'description'     => $row['description'] ?? null,
-                'quantity'        => $qty,
-                'unit_price'      => $unitPrice,
-                'discount'        => $discount,
-                'discount_type'   => $discountType,
-                'tax_percent'     => $taxPercent,
-                'line_total'      => $lineTotal,
-                'sort_order'      => $idx,
+                'description' => $row['description'] ?? null,
+                'quantity' => $qty,
+                'unit_price' => $unitPrice,
+                'discount' => $discount,
+                'discount_type' => $discountType,
+                'tax_percent' => $taxPercent,
+                'line_total' => $lineTotal,
+                'sort_order' => $idx,
             ]);
         }
     }
@@ -126,7 +132,7 @@ class QuotationController extends ApiController
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('quotation_number', 'like', "%{$search}%")
-                  ->orWhereHas('customer', fn ($c) => $c->where('company_name', 'like', "%{$search}%"));
+                    ->orWhereHas('customer', fn($c) => $c->where('company_name', 'like', "%{$search}%"));
             });
         }
 
@@ -142,29 +148,29 @@ class QuotationController extends ApiController
     public function store(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'customer_id'         => 'required|exists:customers,id',
-            'contact_person'      => 'nullable|string|max:255',
-            'contact_email'       => 'nullable|email|max:255',
-            'contact_phone'       => 'nullable|string|max:50',
-            'billing_address'     => 'nullable|string',
-            'lead_id'             => 'nullable|exists:leads,id',
-            'quotation_date'      => 'required|date',
-            'valid_until'         => 'required|date|after_or_equal:quotation_date',
-            'currency'            => 'nullable|string|max:10',
-            'payment_terms'       => 'nullable|string|max:100',
-            'delivery_timeline'   => 'nullable|string|max:255',
-            'additional_charges'  => 'nullable|numeric|min:0',
-            'notes'               => 'nullable|string',
-            'terms_and_conditions'=> 'nullable|string',
-            'status'              => 'nullable|in:draft,sent,accepted,rejected,expired,cancelled',
-            'items'               => 'required|array|min:1',
+            'customer_id' => 'required|exists:customers,id',
+            'contact_person' => 'nullable|string|max:255',
+            'contact_email' => 'nullable|email|max:255',
+            'contact_phone' => 'nullable|string|max:50',
+            'billing_address' => 'nullable|string',
+            'lead_id' => 'nullable|exists:leads,id',
+            'quotation_date' => 'required|date',
+            'valid_until' => 'required|date|after_or_equal:quotation_date',
+            'currency' => 'nullable|string|max:10',
+            'payment_terms' => 'nullable|string|max:100',
+            'delivery_timeline' => 'nullable|string|max:255',
+            'additional_charges' => 'nullable|numeric|min:0',
+            'notes' => 'nullable|string',
+            'terms_and_conditions' => 'nullable|string',
+            'status' => 'nullable|in:draft,sent,accepted,rejected,expired,cancelled',
+            'items' => 'required|array|min:1',
             'items.*.product_service' => 'required|string|max:255',
-            'items.*.description'     => 'nullable|string',
-            'items.*.quantity'        => 'required|numeric|min:0.01',
-            'items.*.unit_price'      => 'required|numeric|min:0',
-            'items.*.discount'        => 'nullable|numeric|min:0',
-            'items.*.discount_type'   => 'nullable|in:percent,fixed',
-            'items.*.tax_percent'     => 'nullable|numeric|min:0|max:100',
+            'items.*.description' => 'nullable|string',
+            'items.*.quantity' => 'required|numeric|min:0.01',
+            'items.*.unit_price' => 'required|numeric|min:0',
+            'items.*.discount' => 'nullable|numeric|min:0',
+            'items.*.discount_type' => 'nullable|in:percent,fixed',
+            'items.*.tax_percent' => 'nullable|numeric|min:0|max:100',
         ]);
 
         if ($validator->fails()) {
@@ -176,22 +182,22 @@ class QuotationController extends ApiController
         DB::beginTransaction();
         try {
             $quotation = Quotation::create([
-                'customer_id'          => $data['customer_id'],
-                'contact_person'       => $data['contact_person'] ?? null,
-                'contact_email'        => $data['contact_email'] ?? null,
-                'contact_phone'        => $data['contact_phone'] ?? null,
-                'billing_address'      => $data['billing_address'] ?? null,
-                'lead_id'              => $data['lead_id'] ?? null,
-                'quotation_date'       => $data['quotation_date'],
-                'valid_until'          => $data['valid_until'],
-                'currency'             => $data['currency'] ?? 'INR',
-                'payment_terms'        => $data['payment_terms'] ?? null,
-                'delivery_timeline'    => $data['delivery_timeline'] ?? null,
-                'additional_charges'   => $data['additional_charges'] ?? 0,
-                'notes'                => $data['notes'] ?? null,
+                'customer_id' => $data['customer_id'],
+                'contact_person' => $data['contact_person'] ?? null,
+                'contact_email' => $data['contact_email'] ?? null,
+                'contact_phone' => $data['contact_phone'] ?? null,
+                'billing_address' => $data['billing_address'] ?? null,
+                'lead_id' => $data['lead_id'] ?? null,
+                'quotation_date' => $data['quotation_date'],
+                'valid_until' => $data['valid_until'],
+                'currency' => $data['currency'] ?? RegionalSetting::getDefaultCurrency(),
+                'payment_terms' => $data['payment_terms'] ?? null,
+                'delivery_timeline' => $data['delivery_timeline'] ?? null,
+                'additional_charges' => $data['additional_charges'] ?? 0,
+                'notes' => $data['notes'] ?? null,
                 'terms_and_conditions' => $data['terms_and_conditions'] ?? null,
-                'status'               => $data['status'] ?? 'draft',
-                'created_by'           => Auth::id(),
+                'status' => $data['status'] ?? 'draft',
+                'created_by' => Auth::id(),
             ]);
 
             $this->syncItems($quotation, $data['items']);
@@ -229,29 +235,29 @@ class QuotationController extends ApiController
     public function update(Request $request, Quotation $quotation): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'customer_id'         => 'sometimes|exists:customers,id',
-            'contact_person'      => 'nullable|string|max:255',
-            'contact_email'       => 'nullable|email|max:255',
-            'contact_phone'       => 'nullable|string|max:50',
-            'billing_address'     => 'nullable|string',
-            'lead_id'             => 'nullable|exists:leads,id',
-            'quotation_date'      => 'sometimes|date',
-            'valid_until'         => 'sometimes|date',
-            'currency'            => 'nullable|string|max:10',
-            'payment_terms'       => 'nullable|string|max:100',
-            'delivery_timeline'   => 'nullable|string|max:255',
-            'additional_charges'  => 'nullable|numeric|min:0',
-            'notes'               => 'nullable|string',
-            'terms_and_conditions'=> 'nullable|string',
-            'status'              => 'nullable|in:draft,sent,accepted,rejected,expired,cancelled',
-            'items'               => 'sometimes|array|min:1',
+            'customer_id' => 'sometimes|exists:customers,id',
+            'contact_person' => 'nullable|string|max:255',
+            'contact_email' => 'nullable|email|max:255',
+            'contact_phone' => 'nullable|string|max:50',
+            'billing_address' => 'nullable|string',
+            'lead_id' => 'nullable|exists:leads,id',
+            'quotation_date' => 'sometimes|date',
+            'valid_until' => 'sometimes|date',
+            'currency' => 'nullable|string|max:10',
+            'payment_terms' => 'nullable|string|max:100',
+            'delivery_timeline' => 'nullable|string|max:255',
+            'additional_charges' => 'nullable|numeric|min:0',
+            'notes' => 'nullable|string',
+            'terms_and_conditions' => 'nullable|string',
+            'status' => 'nullable|in:draft,sent,accepted,rejected,expired,cancelled',
+            'items' => 'sometimes|array|min:1',
             'items.*.product_service' => 'required_with:items|string|max:255',
-            'items.*.description'     => 'nullable|string',
-            'items.*.quantity'        => 'required_with:items|numeric|min:0.01',
-            'items.*.unit_price'      => 'required_with:items|numeric|min:0',
-            'items.*.discount'        => 'nullable|numeric|min:0',
-            'items.*.discount_type'   => 'nullable|in:percent,fixed',
-            'items.*.tax_percent'     => 'nullable|numeric|min:0|max:100',
+            'items.*.description' => 'nullable|string',
+            'items.*.quantity' => 'required_with:items|numeric|min:0.01',
+            'items.*.unit_price' => 'required_with:items|numeric|min:0',
+            'items.*.discount' => 'nullable|numeric|min:0',
+            'items.*.discount_type' => 'nullable|in:percent,fixed',
+            'items.*.tax_percent' => 'nullable|numeric|min:0|max:100',
         ]);
 
         if ($validator->fails()) {
@@ -315,7 +321,7 @@ class QuotationController extends ApiController
         }
 
         $quotation->update([
-            'status'     => $request->status,
+            'status' => $request->status,
             'updated_by' => Auth::id(),
         ]);
 
@@ -335,15 +341,15 @@ class QuotationController extends ApiController
             ->where('customer_status', 'Active')
             ->orderBy('company_name')
             ->get()
-            ->map(fn ($c) => [
-                'id'             => $c->id,
-                'customer_id'    => $c->customer_id,
-                'company_name'   => $c->company_name,
+            ->map(fn($c) => [
+                'id' => $c->id,
+                'customer_id' => $c->customer_id,
+                'company_name' => $c->company_name,
                 'contact_person' => $c->contact_person_name,
-                'email'          => $c->contact_email,
-                'phone'          => $c->contact_phone,
-                'billing_address'=> $c->billing_address,
-                'payment_terms'  => $c->payment_terms,
+                'email' => $c->contact_email,
+                'phone' => $c->contact_phone,
+                'billing_address' => $c->billing_address,
+                'payment_terms' => $c->payment_terms,
             ]);
 
         // Open leads
@@ -351,10 +357,10 @@ class QuotationController extends ApiController
             ->whereNotIn('lead_status', ['Closed', 'Lost'])
             ->orderBy('lead_name')
             ->get()
-            ->map(fn ($l) => [
-                'id'           => $l->id,
-                'lead_id'      => $l->lead_id,
-                'label'        => $l->lead_name . ($l->company_name ? ' – ' . $l->company_name : ''),
+            ->map(fn($l) => [
+                'id' => $l->id,
+                'lead_id' => $l->lead_id,
+                'label' => $l->lead_name . ($l->company_name ? ' – ' . $l->company_name : ''),
             ]);
 
         // Open Opportunities
@@ -362,17 +368,17 @@ class QuotationController extends ApiController
             ->open()
             ->orderBy('name')
             ->get()
-            ->map(fn ($o) => [
-                'id'              => $o->id,
-                'opportunity_id'  => $o->opportunity_id,
-                'name'            => $o->name,
-                'label'           => ($o->opportunity_id ? $o->opportunity_id . ' – ' : '') . $o->name,
-                'customer_id'     => $o->customer_id,
+            ->map(fn($o) => [
+                'id' => $o->id,
+                'opportunity_id' => $o->opportunity_id,
+                'name' => $o->name,
+                'label' => ($o->opportunity_id ? $o->opportunity_id . ' – ' : '') . $o->name,
+                'customer_id' => $o->customer_id,
                 'estimated_value' => $o->estimated_value,
-                'currency'        => $o->currency,
+                'currency' => $o->currency,
             ]);
 
-        $year   = now()->year;
+        $year = now()->year;
         $nextId = (Quotation::withTrashed()->max('id') ?? 0) + 1;
         $nextQuotationNumber = 'Q-' . $year . '-' . str_pad($nextId, 4, '0', STR_PAD_LEFT);
 
@@ -399,6 +405,20 @@ class QuotationController extends ApiController
             $paymentTerms = QuotationPaymentTerm::DEFAULTS;
         }
 
+         // Fetch products from database
+        try {
+            $productRecords = Product::where('status', Product::STATUS_ACTIVE)
+                ->orderBy('name')
+                ->get(['id', 'name', 'code', 'type', 'default_price']);
+            $products = $productRecords->isNotEmpty()
+                ? $productRecords->pluck('name')->toArray()
+                : ['HRMS', 'ERP', 'CRM', 'Payroll', 'Attendance System', 'Custom Development'];
+            $productsDetail = $productRecords->isNotEmpty() ? $productRecords : [];
+        } catch (\Throwable $e) {
+            $products = ['HRMS', 'ERP', 'CRM', 'Payroll', 'Attendance System', 'Custom Development'];
+            $productsDetail = [];
+        }
+
         // Taxes: Check QuotationTaxRate first, fallback to ProductTaxRate / defaults
         $taxes = [];
         try {
@@ -415,14 +435,16 @@ class QuotationController extends ApiController
 
         return $this->success([
             'next_quotation_number' => $nextQuotationNumber,
-            'customers'             => $customers,
-            'leads'                 => $leads,
-            'opportunities'         => $opportunities,
-            'currencies'            => $currencies,
-            'payment_terms'         => $paymentTerms,
-            'taxes'                 => $taxes,
-            'statuses'              => ['draft', 'sent', 'accepted', 'rejected', 'expired', 'cancelled'],
-            'discount_types'        => ['percent', 'fixed'],
+            'customers' => $customers,
+            'leads' => $leads,
+            'opportunities' => $opportunities,
+            'currencies' => $currencies,
+            'payment_terms' => $paymentTerms,
+            'taxes' => $taxes,
+            'products' => $products,
+            'products_detail' => $productsDetail,
+            'statuses' => ['draft', 'sent', 'accepted', 'rejected', 'expired', 'cancelled'],
+            'discount_types' => ['percent', 'fixed'],
         ]);
     }
 
@@ -468,9 +490,9 @@ class QuotationController extends ApiController
         if ($format === 'pdf') {
             $export = new QuotationExport($rows);
             $pdf = Pdf::loadView('reports.generic_pdf', [
-                'data'     => $export->array(),
+                'data' => $export->array(),
                 'headings' => $export->headings(),
-                'title'    => 'Quotations Report',
+                'title' => 'Quotations Report',
             ])->setPaper('a4', 'landscape');
 
             return $pdf->download($filename . '.pdf');
@@ -500,7 +522,7 @@ class QuotationController extends ApiController
 
         $pdf = Pdf::loadView('pdf.quotation', [
             'quotation' => $quotation,
-            'company'   => $company,
+            'company' => $company,
         ])->setPaper('a4', 'portrait');
 
         $filename = 'Quotation_' . ($quotation->quotation_number ?? $quotation->id) . '.pdf';
@@ -545,15 +567,15 @@ class QuotationController extends ApiController
             . "Kindly review and revert at your earliest convenience.";
 
         return $this->success([
-            'to'               => $toEmail,
-            'cc'               => '',
-            'subject'          => $subject,
-            'message'          => $message,
-            'attach_pdf'       => true,
+            'to' => $toEmail,
+            'cc' => '',
+            'subject' => $subject,
+            'message' => $message,
+            'attach_pdf' => true,
             'quotation_number' => $quoteNumber,
-            'customer_name'    => $customerName,
-            'quotation_date'   => $dateFormatted,
-            'valid_until'      => $validUntilFormatted,
+            'customer_name' => $customerName,
+            'quotation_date' => $dateFormatted,
+            'valid_until' => $validUntilFormatted,
         ]);
     }
 
@@ -564,10 +586,10 @@ class QuotationController extends ApiController
     public function sendEmail(Request $request, Quotation $quotation): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'to'         => 'required',
-            'cc'         => 'nullable',
-            'subject'    => 'required|string|max:255',
-            'message'    => 'required|string',
+            'to' => 'required',
+            'cc' => 'nullable',
+            'subject' => 'required|string|max:255',
+            'message' => 'required|string',
             'attach_pdf' => 'nullable',
         ]);
 
@@ -585,14 +607,14 @@ class QuotationController extends ApiController
         $quotation->load(['customer', 'items', 'lead']);
         $company = Company::first();
 
-        $attachPdf   = filter_var($request->input('attach_pdf', true), FILTER_VALIDATE_BOOLEAN);
-        $pdfContent  = null;
+        $attachPdf = filter_var($request->input('attach_pdf', true), FILTER_VALIDATE_BOOLEAN);
+        $pdfContent = null;
         $pdfFilename = 'Quotation_' . ($quotation->quotation_number ?? $quotation->id) . '.pdf';
 
         if ($attachPdf) {
             $pdf = Pdf::loadView('pdf.quotation', [
                 'quotation' => $quotation,
-                'company'   => $company,
+                'company' => $company,
             ])->setPaper('a4', 'portrait');
 
             $pdfContent = $pdf->output();
@@ -624,16 +646,16 @@ class QuotationController extends ApiController
             // Log CRM Activity
             try {
                 Activity::create([
-                    'title'                => 'Quotation ' . ($quotation->quotation_number ?? $quotation->id) . ' emailed to ' . implode(', ', $toEmails),
-                    'activity_type'        => 'Email',
-                    'priority'             => 'Medium',
-                    'related_record_type'  => 'Quotation',
-                    'related_record_id'    => $quotation->id,
+                    'title' => 'Quotation ' . ($quotation->quotation_number ?? $quotation->id) . ' emailed to ' . implode(', ', $toEmails),
+                    'activity_type' => 'Email',
+                    'priority' => 'Medium',
+                    'related_record_type' => 'Quotation',
+                    'related_record_id' => $quotation->id,
                     'assigned_employee_id' => Auth::id(),
-                    'status'               => 'Completed',
-                    'start_date_time'      => now(),
-                    'end_date_time'        => now(),
-                    'description'          => "Quotation email sent.\nTo: " . implode(', ', $toEmails) .
+                    'status' => 'Completed',
+                    'start_date_time' => now(),
+                    'end_date_time' => now(),
+                    'description' => "Quotation email sent.\nTo: " . implode(', ', $toEmails) .
                         (!empty($ccEmails) ? "\nCC: " . implode(', ', $ccEmails) : '') .
                         "\nSubject: {$request->input('subject')}\n\nMessage:\n{$request->input('message')}" .
                         ($attachPdf ? "\n\nAttachment: {$pdfFilename}" : ''),

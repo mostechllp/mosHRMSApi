@@ -3,6 +3,7 @@
 namespace App\Http\Requests\CRM;
 
 use App\Models\Product;
+use App\Models\RegionalSetting;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -53,7 +54,7 @@ class StoreProductRequest extends FormRequest
 
         // Default currency if omitted
         if (!$this->has('currency')) {
-            $merge['currency'] = 'INR';
+            $merge['currency'] = RegionalSetting::getDefaultCurrency();
         }
 
         // Default unit if omitted

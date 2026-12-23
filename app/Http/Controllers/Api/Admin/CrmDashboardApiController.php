@@ -10,6 +10,7 @@ use App\Models\Lead;
 use App\Models\LeadFollowUp;
 use App\Models\Opportunity;
 use App\Models\Quotation;
+use App\Models\RegionalSetting;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -578,15 +579,6 @@ class CrmDashboardApiController extends ApiController
      */
     private function formatIndianValue(float $val): string
     {
-        if ($val >= 10000000) {
-            return '₹' . number_format($val / 10000000, 2) . 'Cr';
-        }
-        if ($val >= 100000) {
-            return '₹' . number_format($val / 100000, 1) . 'L';
-        }
-        if ($val >= 1000) {
-            return '₹' . round($val / 1000) . 'K';
-        }
-        return '₹' . number_format($val, 0);
+        return RegionalSetting::formatCompactCurrency($val, null, 1);
     }
 }

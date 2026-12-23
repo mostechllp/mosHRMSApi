@@ -107,7 +107,7 @@ class ReceivablesReportService
             'customers'                => $customers,
             'salespersons'             => $salespersons,
             'currencies'               => $currencies,
-            'base_currency'            => 'INR',
+            'base_currency'            => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
             'invoice_statuses'         => ['Draft', 'Sent', 'Unpaid', 'Overdue', 'Partially Paid', 'Paid'],
             'sales_order_statuses'     => ['draft', 'confirmed', 'invoiced'],
             'delivery_challan_statuses' => ['draft', 'sent', 'delivered', 'cancelled'],
@@ -462,7 +462,7 @@ class ReceivablesReportService
             $query->where('salesperson_id', (int) $filters['salesperson_id']);
         }
         if (!empty($filters['currency']) && strtoupper((string) $filters['currency']) !== 'ALL') {
-            $query->whereRaw('UPPER(COALESCE(currency, ?)) = ?', ['INR', strtoupper(trim((string) $filters['currency']))]);
+            $query->whereRaw('UPPER(COALESCE(currency, ?)) = ?', [\App\Models\RegionalSetting::getDefaultCurrency($companyId), strtoupper(trim((string) $filters['currency']))]);
         }
         if (!empty($filters['search'])) {
             $s = trim((string) $filters['search']);
@@ -480,7 +480,7 @@ class ReceivablesReportService
         $missingRateCurrencies = [];
 
         $rows = $invoices->map(function (AccountsInvoice $inv) use ($empNames, $today, $groupBy, $includeItems, &$missingRateCurrencies) {
-            $currency = strtoupper((string) ($inv->currency ?: 'INR'));
+            $currency = strtoupper((string) ($inv->currency ?: \App\Models\RegionalSetting::getDefaultCurrency()));
             $rate = $this->resolveExchangeRate($inv->customer, $currency, $missingRateCurrencies);
             $customerName = $inv->customer
                 ? ($this->resolveCustomerDisplayName($inv->customer) ?: ($inv->customer_name ?? '—'))
@@ -671,7 +671,7 @@ class ReceivablesReportService
             $query->where('delivery_method', trim((string) $filters['delivery_method']));
         }
         if (!empty($filters['currency']) && strtoupper((string) $filters['currency']) !== 'ALL') {
-            $query->whereRaw('UPPER(COALESCE(currency, ?)) = ?', ['INR', strtoupper(trim((string) $filters['currency']))]);
+            $query->whereRaw('UPPER(COALESCE(currency, ?)) = ?', [\App\Models\RegionalSetting::getDefaultCurrency($companyId), strtoupper(trim((string) $filters['currency']))]);
         }
         if (!empty($filters['search'])) {
             $s = trim((string) $filters['search']);
@@ -687,7 +687,7 @@ class ReceivablesReportService
         $missingRateCurrencies = [];
 
         $rows = $orders->map(function (AccountsSalesOrder $so) use ($empNames, $groupBy, $includeItems, &$missingRateCurrencies) {
-            $currency = strtoupper((string) ($so->currency ?: 'INR'));
+            $currency = strtoupper((string) ($so->currency ?: \App\Models\RegionalSetting::getDefaultCurrency()));
             $rate = $this->resolveExchangeRate($so->customer, $currency, $missingRateCurrencies);
             $customerName = $so->customer
                 ? ($this->resolveCustomerDisplayName($so->customer) ?: ($so->customer_name ?? '—'))
@@ -857,7 +857,7 @@ class ReceivablesReportService
             $query->where('customer_id', (int) $filters['customer_id']);
         }
         if (!empty($filters['currency']) && strtoupper((string) $filters['currency']) !== 'ALL') {
-            $query->whereRaw('UPPER(COALESCE(currency, ?)) = ?', ['INR', strtoupper(trim((string) $filters['currency']))]);
+            $query->whereRaw('UPPER(COALESCE(currency, ?)) = ?', [\App\Models\RegionalSetting::getDefaultCurrency($companyId), strtoupper(trim((string) $filters['currency']))]);
         }
         if (!empty($filters['search'])) {
             $s = trim((string) $filters['search']);
@@ -873,7 +873,7 @@ class ReceivablesReportService
         $missingRateCurrencies = [];
 
         $rows = $challans->map(function (DeliveryChallan $dc) use ($groupBy, $includeItems, &$missingRateCurrencies) {
-            $currency = strtoupper((string) ($dc->currency ?: 'INR'));
+            $currency = strtoupper((string) ($dc->currency ?: \App\Models\RegionalSetting::getDefaultCurrency()));
             $rate = $this->resolveExchangeRate($dc->customer, $currency, $missingRateCurrencies);
             $customerName = $dc->customer
                 ? ($this->resolveCustomerDisplayName($dc->customer) ?: ($dc->customer_name ?? '—'))
@@ -1037,7 +1037,7 @@ class ReceivablesReportService
                 $invQuery->where('salesperson_id', (int) $filters['salesperson_id']);
             }
             if (!empty($filters['currency']) && strtoupper((string) $filters['currency']) !== 'ALL') {
-                $invQuery->whereRaw('UPPER(COALESCE(currency, ?)) = ?', ['INR', strtoupper(trim((string) $filters['currency']))]);
+                $invQuery->whereRaw('UPPER(COALESCE(currency, ?)) = ?', [\App\Models\RegionalSetting::getDefaultCurrency($companyId), strtoupper(trim((string) $filters['currency']))]);
             }
             if (!empty($filters['status']) && strtolower((string) $filters['status']) !== 'all') {
                 $invQuery->whereRaw('LOWER(status) = ?', [strtolower(trim((string) $filters['status']))]);
@@ -1071,7 +1071,7 @@ class ReceivablesReportService
                     continue;
                 }
 
-                $currency = strtoupper((string) ($inv->currency ?: 'INR'));
+                $currency = strtoupper((string) ($inv->currency ?: \App\Models\RegionalSetting::getDefaultCurrency()));
                 $rate = $this->resolveExchangeRate($inv->customer, $currency, $missingRateCurrencies);
 
                 $basisDate = ($agingBy === 'due_date' && $inv->due_date)
@@ -1133,7 +1133,7 @@ class ReceivablesReportService
                 $cnQuery->where('salesperson_id', (int) $filters['salesperson_id']);
             }
             if (!empty($filters['currency']) && strtoupper((string) $filters['currency']) !== 'ALL') {
-                $cnQuery->whereRaw('UPPER(COALESCE(currency, ?)) = ?', ['INR', strtoupper(trim((string) $filters['currency']))]);
+                $cnQuery->whereRaw('UPPER(COALESCE(currency, ?)) = ?', [\App\Models\RegionalSetting::getDefaultCurrency($companyId), strtoupper(trim((string) $filters['currency']))]);
             }
             if (!empty($filters['search'])) {
                 $s = trim((string) $filters['search']);
@@ -1156,7 +1156,7 @@ class ReceivablesReportService
                     continue;
                 }
 
-                $currency = strtoupper((string) ($cn->currency ?: 'INR'));
+                $currency = strtoupper((string) ($cn->currency ?: \App\Models\RegionalSetting::getDefaultCurrency()));
                 $rate = $this->resolveExchangeRate($cn->customer, $currency, $missingRateCurrencies);
                 $basisDate = $cn->credit_note_date->copy()->startOfDay();
                 $ageDays = (int) $basisDate->diffInDays($asOf, false);
@@ -1360,7 +1360,8 @@ class ReceivablesReportService
 
     private function resolveExchangeRate(?AccountsCustomer $customer, string $currency, array &$missingRateCurrencies): float
     {
-        if ($currency === '' || $currency === 'INR') {
+        $baseCurrency = \App\Models\RegionalSetting::getDefaultCurrency($customer?->company_id);
+        if ($currency === '' || $currency === $baseCurrency) {
             return 1.0;
         }
 
@@ -1564,7 +1565,7 @@ class ReceivablesReportService
                 'date_from'      => $startDate?->toDateString(),
                 'date_to'        => $endDate?->toDateString(),
                 'display_period' => $displayPeriod,
-                'base_currency'  => 'INR',
+                'base_currency'  => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
             ],
             'columns'           => $columns,
             'available_columns' => $availableColumns,

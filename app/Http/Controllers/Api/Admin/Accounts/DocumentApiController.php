@@ -576,7 +576,7 @@ class DocumentApiController extends ApiController
                 'expense_account' => $validated['expense_account'],
                 'paid_through' => $validated['paid_through'] ?? null,
                 'amount' => $validated['amount'],
-                'currency' => strtoupper($validated['currency'] ?? 'INR'),
+                'currency' => strtoupper($validated['currency'] ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId)),
                 'invoice_number' => $validated['invoice_number'] ?? null,
                 'status' => 'recorded',
                 'notes' => $validated['notes'] ?? null,
@@ -641,7 +641,7 @@ class DocumentApiController extends ApiController
         $bill = DB::transaction(function () use ($validated, $document, $vendor, $user, $companyId) {
             $subtotal = 0.0;
             $taxTotal = 0.0;
-            $currency = strtoupper($validated['currency'] ?? 'INR');
+            $currency = strtoupper($validated['currency'] ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId));
             $linePayloads = [];
 
             foreach ($validated['items'] as $idx => $item) {
@@ -678,7 +678,7 @@ class DocumentApiController extends ApiController
                 'bill_date' => $validated['bill_date'],
                 'due_date' => $validated['due_date'] ?? $validated['bill_date'],
                 'status' => 'open',
-                'currency' => strtoupper($validated['currency'] ?? 'INR'),
+                'currency' => strtoupper($validated['currency'] ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId)),
                 'subtotal' => $subtotal,
                 'tax_total' => $taxTotal,
                 'total' => $total,

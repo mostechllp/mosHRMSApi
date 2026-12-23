@@ -109,7 +109,7 @@ class PayablesReportService
             'paid_through_accounts'   => $paidThroughAccounts,
             'vendors'                 => $vendors,
             'currencies'              => $currencies,
-            'base_currency'           => 'INR',
+            'base_currency'           => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
             'default_interval_days'   => 15,
             'default_interval_count'  => 3,
         ];
@@ -221,7 +221,7 @@ class PayablesReportService
                 ? $this->resolveVendorDisplayName($vendor)
                 : ($vBills->first()?->vendor_name ?: ($vPm->first()?->vendor_name ?: "Vendor #{$vid}"));
 
-            $vendorCurrency = strtoupper((string) ($vendor?->currency ?: ($vBills->first()?->currency ?: 'INR')));
+            $vendorCurrency = strtoupper((string) ($vendor?->currency ?: ($vBills->first()?->currency ?: \App\Models\RegionalSetting::getDefaultCurrency())));
             $vendorRate = $this->resolveExchangeRate($vendorCurrency, $exchangeRates, $missingRateCurrencies);
 
             $openingFcy = (float) ($vendor?->opening_balance ?? 0);
@@ -229,19 +229,19 @@ class PayablesReportService
 
             $billedFcy = (float) $vBills->sum('total');
             $billedBcy = round((float) $vBills->sum(function (AccountsBill $b) use ($exchangeRates, &$missingRateCurrencies) {
-                $cur = strtoupper((string) ($b->currency ?: 'INR'));
+                $cur = strtoupper((string) ($b->currency ?: \App\Models\RegionalSetting::getDefaultCurrency()));
                 return (float) $b->total * $this->resolveExchangeRate($cur, $exchangeRates, $missingRateCurrencies);
             }), 2);
 
             $pmPaidFcy = (float) $vPm->sum('amount_paid');
             $pmPaidBcy = (float) $vPm->sum(function (AccountsPaymentMade $p) use ($exchangeRates, &$missingRateCurrencies) {
-                $cur = strtoupper((string) ($p->currency ?: 'INR'));
+                $cur = strtoupper((string) ($p->currency ?: \App\Models\RegionalSetting::getDefaultCurrency()));
                 return (float) $p->amount_paid * $this->resolveExchangeRate($cur, $exchangeRates, $missingRateCurrencies);
             });
 
             $bpPaidFcy = (float) $vBp->sum('amount');
             $bpPaidBcy = (float) $vBp->sum(function (AccountsBillPayment $bp) use ($exchangeRates, &$missingRateCurrencies) {
-                $cur = strtoupper((string) ($bp->bill?->currency ?: 'INR'));
+                $cur = strtoupper((string) ($bp->bill?->currency ?: \App\Models\RegionalSetting::getDefaultCurrency()));
                 return (float) $bp->amount * $this->resolveExchangeRate($cur, $exchangeRates, $missingRateCurrencies);
             });
 
@@ -252,12 +252,12 @@ class PayablesReportService
             $closingBcy = round($billedBcy - $amountPaidBcy, 2);
 
             $creditsBcy = round((float) $vVc->sum(function (AccountsVendorCredit $vc) use ($exchangeRates, &$missingRateCurrencies) {
-                $cur = strtoupper((string) ($vc->currency ?: 'INR'));
+                $cur = strtoupper((string) ($vc->currency ?: \App\Models\RegionalSetting::getDefaultCurrency()));
                 return (float) $vc->total * $this->resolveExchangeRate($cur, $exchangeRates, $missingRateCurrencies);
             }), 2);
 
             $unusedAdvanceBcy = round((float) $vPm->sum(function (AccountsPaymentMade $p) use ($exchangeRates, &$missingRateCurrencies) {
-                $cur = strtoupper((string) ($p->currency ?: 'INR'));
+                $cur = strtoupper((string) ($p->currency ?: \App\Models\RegionalSetting::getDefaultCurrency()));
                 return (float) $p->excess_amount * $this->resolveExchangeRate($cur, $exchangeRates, $missingRateCurrencies);
             }), 2);
 
@@ -416,7 +416,7 @@ class PayablesReportService
 
             foreach ($credits->groupBy('vendor_id') as $vid => $vCredits) {
                 $creditBcy = round((float) $vCredits->sum(function (AccountsVendorCredit $vc) use ($exchangeRates, &$missingRateCurrencies) {
-                    $cur = strtoupper((string) ($vc->currency ?: 'INR'));
+                    $cur = strtoupper((string) ($vc->currency ?: \App\Models\RegionalSetting::getDefaultCurrency()));
                     return (float) $vc->credits_remaining * $this->resolveExchangeRate($cur, $exchangeRates, $missingRateCurrencies);
                 }), 2);
 
@@ -668,7 +668,7 @@ class PayablesReportService
         $missingRateCurrencies = [];
 
         $rows = $bills->map(function (AccountsBill $bill) use ($exchangeRates, &$missingRateCurrencies, $groupBy) {
-            $currency = strtoupper((string) ($bill->currency ?: 'INR'));
+            $currency = strtoupper((string) ($bill->currency ?: \App\Models\RegionalSetting::getDefaultCurrency()));
             $rate = $this->resolveExchangeRate($currency, $exchangeRates, $missingRateCurrencies);
             $vendorName = $bill->vendor
                 ? $this->resolveVendorDisplayName($bill->vendor)
@@ -831,7 +831,7 @@ class PayablesReportService
         $missingRateCurrencies = [];
 
         $rows = $credits->map(function (AccountsVendorCredit $vc) use ($exchangeRates, &$missingRateCurrencies, $groupBy) {
-            $currency = strtoupper((string) ($vc->currency ?: 'INR'));
+            $currency = strtoupper((string) ($vc->currency ?: \App\Models\RegionalSetting::getDefaultCurrency()));
             $rate = $this->resolveExchangeRate($currency, $exchangeRates, $missingRateCurrencies);
             $vendorName = $vc->vendor
                 ? $this->resolveVendorDisplayName($vc->vendor)
@@ -1005,7 +1005,7 @@ class PayablesReportService
             }
 
             $rows = $rows->merge($pmQuery->get()->map(function (AccountsPaymentMade $p) use ($exchangeRates, &$missingRateCurrencies, $groupBy) {
-                $currency = strtoupper((string) ($p->currency ?: 'INR'));
+                $currency = strtoupper((string) ($p->currency ?: \App\Models\RegionalSetting::getDefaultCurrency()));
                 $rate = $this->resolveExchangeRate($currency, $exchangeRates, $missingRateCurrencies);
                 $vendorName = $p->vendor
                     ? $this->resolveVendorDisplayName($p->vendor)
@@ -1077,9 +1077,9 @@ class PayablesReportService
                 if (!$currencyFilter) {
                     return true;
                 }
-                return strtoupper((string) ($bp->bill?->currency ?: 'INR')) === $currencyFilter;
+                return strtoupper((string) ($bp->bill?->currency ?: \App\Models\RegionalSetting::getDefaultCurrency())) === $currencyFilter;
             })->map(function (AccountsBillPayment $bp) use ($exchangeRates, &$missingRateCurrencies, $groupBy) {
-                $currency = strtoupper((string) ($bp->bill?->currency ?: 'INR'));
+                $currency = strtoupper((string) ($bp->bill?->currency ?: \App\Models\RegionalSetting::getDefaultCurrency()));
                 $rate = $this->resolveExchangeRate($currency, $exchangeRates, $missingRateCurrencies);
                 $vendorName = $bp->vendor
                     ? $this->resolveVendorDisplayName($bp->vendor)
@@ -1274,7 +1274,7 @@ class PayablesReportService
                 return null;
             }
 
-            $currency = strtoupper((string) ($bill->currency ?: 'INR'));
+            $currency = strtoupper((string) ($bill->currency ?: \App\Models\RegionalSetting::getDefaultCurrency()));
             $rate = $this->resolveExchangeRate($currency, $exchangeRates, $missingRateCurrencies);
             $amountBcy = round((float) $bill->total * $rate, 2);
             $balanceBcy = round($balanceFcy * $rate, 2);
@@ -1438,7 +1438,8 @@ class PayablesReportService
     private function resolveExchangeRate(string $currency, array $exchangeRates, array &$missingRateCurrencies): float
     {
         $code = strtoupper(trim($currency));
-        if ($code === '' || $code === 'INR') {
+        $baseCurrency = \App\Models\RegionalSetting::getDefaultCurrency();
+        if ($code === '' || $code === $baseCurrency) {
             return 1.0;
         }
 
@@ -1614,7 +1615,7 @@ class PayablesReportService
                 'date_from'      => $startDate?->toDateString(),
                 'date_to'        => $endDate?->toDateString(),
                 'display_period' => $displayPeriod,
-                'base_currency'  => 'INR',
+                'base_currency'  => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
             ],
             'columns'           => $columns,
             'available_columns' => $availableColumns,

@@ -13,6 +13,8 @@ use App\Models\AccountsManualJournalLine;
 use App\Models\AccountsManualJournalSetting;
 use App\Models\AccountsTransactionLock;
 use App\Models\AccountsVendor;
+use App\Models\RegionalSetting;
+use App\Services\CurrencyConversionService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -213,14 +215,16 @@ class ManualJournalApiController extends ApiController
             ->unique('currency_code')
             ->keyBy('currency_code');
 
-        $currencies = array_map(function ($curr) use ($latestRates) {
+        $baseCurrency = RegionalSetting::getDefaultCurrency($companyId);
+
+        $currencies = array_map(function ($curr) use ($latestRates, $baseCurrency) {
             $last = $latestRates->get($curr['code']);
             return [
                 'code'          => $curr['code'],
                 'label'         => $curr['label'],
-                'exchange_rate' => $curr['code'] === self::BASE_CURRENCY
+                'exchange_rate' => $curr['code'] === $baseCurrency
                     ? 1.0
-                    : (float) ($last ? $last->exchange_rate : $curr['default_rate']),
+                    : (float) ($last ? $last->exchange_rate : (app(CurrencyConversionService::class)->getExchangeRate($curr['code'], $baseCurrency)['rate'] ?? $curr['default_rate'])),
             ];
         }, self::DEFAULT_CURRENCIES);
 
@@ -228,7 +232,7 @@ class ManualJournalApiController extends ApiController
         $nextJournalNumber = $this->peekNextJournalNumber($settings, $companyId);
 
         return $this->success([
-            'base_currency'     => self::BASE_CURRENCY,
+            'base_currency'     => $baseCurrency,
             'reporting_methods' => self::REPORTING_METHODS,
             'currencies'        => $currencies,
             'accounts'          => $accounts->map(fn ($a) => [
@@ -892,15 +896,16 @@ class ManualJournalApiController extends ApiController
         ?int $companyId,
         ?AccountsManualJournal $existing = null
     ): array|JsonResponse {
-        $rawCurrency = trim((string) $request->input('currency_code', $request->input('currency', 'INR- Indian Rupee')));
-        [$currencyCode, $currencyLabel] = $this->parseCurrency($rawCurrency);
+        $baseCurrency = RegionalSetting::getDefaultCurrency($companyId);
+        $rawCurrency = trim((string) $request->input('currency_code', $request->input('currency', $baseCurrency)));
+        [$currencyCode, $currencyLabel] = $this->parseCurrency($rawCurrency, $baseCurrency);
 
-        $defaultRate = $currencyCode === self::BASE_CURRENCY
+        $defaultRate = $currencyCode === $baseCurrency
             ? 1.0
             : $this->resolveExchangeRate($currencyCode, $companyId);
 
         $exchangeRate = (float) $request->input('exchange_rate', $request->input('exchangeRate', $defaultRate));
-        if ($currencyCode === self::BASE_CURRENCY) {
+        if ($currencyCode === $baseCurrency) {
             $exchangeRate = 1.0;
         }
 
@@ -1376,11 +1381,12 @@ class ManualJournalApiController extends ApiController
     /**
      * Parse currency input like "INR- Indian Rupee" or "USD".
      */
-    private function parseCurrency(string $raw): array
+    private function parseCurrency(string $raw, ?string $baseCurrency = null): array
     {
-        $code = strtoupper(trim(explode('-', $raw)[0] ?? self::BASE_CURRENCY));
+        $defaultCurr = $baseCurrency ?: RegionalSetting::getDefaultCurrency();
+        $code = strtoupper(trim(explode('-', $raw)[0] ?? $defaultCurr));
         if ($code === '') {
-            $code = self::BASE_CURRENCY;
+            $code = $defaultCurr;
         }
 
         foreach (self::DEFAULT_CURRENCIES as $curr) {
@@ -1397,7 +1403,8 @@ class ManualJournalApiController extends ApiController
      */
     private function resolveExchangeRate(string $currencyCode, ?int $companyId): float
     {
-        if ($currencyCode === self::BASE_CURRENCY) {
+        $baseCurrency = RegionalSetting::getDefaultCurrency($companyId);
+        if ($currencyCode === $baseCurrency) {
             return 1.0;
         }
 
@@ -1416,13 +1423,7 @@ class ManualJournalApiController extends ApiController
             return (float) $latest->exchange_rate;
         }
 
-        foreach (self::DEFAULT_CURRENCIES as $curr) {
-            if ($curr['code'] === $currencyCode) {
-                return (float) $curr['default_rate'];
-            }
-        }
-
-        return 1.0;
+        return (float) (app(CurrencyConversionService::class)->getExchangeRate($currencyCode, $baseCurrency)['rate'] ?? 1.0);
     }
 
     private function applyCompanyScope($query, ?int $companyId): void

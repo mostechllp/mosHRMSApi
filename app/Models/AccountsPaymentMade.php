@@ -88,25 +88,30 @@ class AccountsPaymentMade extends Model
      */
     public function getAmountInWordsAttribute(): string
     {
-        return static::formatAmountInWords((float) ($this->amount_paid ?? 0), $this->currency ?? 'INR');
+        return static::formatAmountInWords(
+            (float) ($this->amount_paid ?? 0),
+            $this->currency ?? RegionalSetting::getDefaultCurrency($this->company_id ?? null)
+        );
     }
 
     /**
      * Convert a numeric amount and currency code to human-readable words.
      */
-    public static function formatAmountInWords(float $amount, string $currency = 'INR'): string
+    public static function formatAmountInWords(float $amount, ?string $currency = null): string
     {
-        $currencyLabel = match (strtoupper(trim($currency))) {
+        $resolvedCurrency = strtoupper(trim((string) ($currency ?: RegionalSetting::getDefaultCurrency())));
+
+        $currencyLabel = match ($resolvedCurrency) {
             'INR' => 'Indian Rupee',
             'USD' => 'US Dollar',
             'EUR' => 'Euro',
             'GBP' => 'British Pound',
             'AED' => 'UAE Dirham',
             'SAR' => 'Saudi Riyal',
-            default => strtoupper(trim($currency)) ?: 'Indian Rupee',
+            default => $resolvedCurrency ?: 'Indian Rupee',
         };
 
-        $subUnitLabel = match (strtoupper(trim($currency))) {
+        $subUnitLabel = match ($resolvedCurrency) {
             'INR' => 'Paise',
             default => 'Cents',
         };

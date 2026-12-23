@@ -97,7 +97,7 @@ class RecurringInvoiceReportService
             'customers'        => $customers,
             'salespersons'     => $salespersons,
             'currencies'       => $currencies,
-            'base_currency'    => 'INR',
+            'base_currency'    => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
         ];
     }
 
@@ -163,7 +163,7 @@ class RecurringInvoiceReportService
             $query->whereRaw('LOWER(COALESCE(repeat_every, ?)) = ?', ['', strtolower(trim((string) $filters['frequency']))]);
         }
         if (!empty($filters['currency']) && strtoupper((string) $filters['currency']) !== 'ALL') {
-            $query->whereRaw('UPPER(COALESCE(currency, ?)) = ?', ['INR', strtoupper(trim((string) $filters['currency']))]);
+            $query->whereRaw('UPPER(COALESCE(currency, ?)) = ?', [\App\Models\RegionalSetting::getDefaultCurrency($companyId), strtoupper(trim((string) $filters['currency']))]);
         }
         if (!empty($filters['search'])) {
             $s = trim((string) $filters['search']);
@@ -182,7 +182,7 @@ class RecurringInvoiceReportService
         $missingRateCurrencies = [];
 
         $rows = $profiles->map(function (AccountsRecurringInvoice $profile) use ($empNames, $groupBy, &$missingRateCurrencies) {
-            $currency = strtoupper((string) ($profile->currency ?: 'INR'));
+            $currency = strtoupper((string) ($profile->currency ?: \App\Models\RegionalSetting::getDefaultCurrency()));
             $rate = $this->resolveExchangeRate($profile->customer, $currency, $missingRateCurrencies);
 
             $customerName = $profile->customer
@@ -410,7 +410,8 @@ class RecurringInvoiceReportService
 
     private function resolveExchangeRate(?AccountsCustomer $customer, string $currency, array &$missingRateCurrencies): float
     {
-        if ($currency === '' || $currency === 'INR') {
+        $baseCurrency = \App\Models\RegionalSetting::getDefaultCurrency($customer?->company_id);
+        if ($currency === '' || $currency === $baseCurrency) {
             return 1.0;
         }
 
@@ -618,7 +619,7 @@ class RecurringInvoiceReportService
                 'date_from'      => $startDate?->toDateString(),
                 'date_to'        => $endDate?->toDateString(),
                 'display_period' => $displayPeriod,
-                'base_currency'  => 'INR',
+                'base_currency'  => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
             ],
             'columns'           => $columns,
             'available_columns' => $availableColumns,

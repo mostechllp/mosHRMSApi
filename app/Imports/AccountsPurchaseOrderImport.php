@@ -85,7 +85,7 @@ class AccountsPurchaseOrderImport implements ToCollection, WithHeadingRow, Skips
             $poDate = $this->parseDate($this->val($header, ['po_date', 'po date', 'date'])) ?? Carbon::today()->toDateString();
             $deliveryDate = $this->parseDate($this->val($header, ['delivery_date', 'delivery date']));
             $deliveryAddress = $this->val($header, ['delivery_address', 'delivery address', 'address']) ?: ($vendor?->country ?? 'Default Address');
-            $currency = strtoupper($this->val($header, ['currency']) ?: ($vendor?->currency ?? 'INR'));
+            $currency = strtoupper($this->val($header, ['currency']) ?: ($vendor?->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($this->companyId ?? null)));
             $discount = $this->num($this->val($header, ['discount']));
             $discountType = strtolower((string) $this->val($header, ['discount_type', 'discount type'])) === 'amount' ? 'amount' : 'percentage';
             $taxType = $this->normalizeTaxType($this->val($header, ['tax_type', 'tax type']));

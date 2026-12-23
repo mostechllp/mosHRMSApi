@@ -182,7 +182,7 @@ class PaymentReceiptApiController extends ApiController
         $paymentNumber = $request->input('paymentNumber') ?? $request->input('payment_number');
         $paymentDate = $request->input('paymentDate') ?? $request->input('payment_date');
         $amountReceived = (float) ($request->input('amountReceived') ?? $request->input('amount_received', 0));
-        $currency = $request->input('currency', $customer?->base_currency ?? 'INR');
+        $currency = $request->input('currency', $customer?->base_currency ?? \App\Models\RegionalSetting::getDefaultCurrency($user?->company_id));
 
         $bankCharges = (float) ($request->input('bankCharges') ?? $request->input('bank_charges', 0));
         $paymentMode = $request->input('paymentMode') ?? $request->input('payment_mode', 'Cash');
@@ -513,7 +513,7 @@ class PaymentReceiptApiController extends ApiController
                 $r->payment_date ? $r->payment_date->format('Y-m-d') : '-',
                 $r->customer?->display_name ?? ($r->customer_name ?? '-'),
                 number_format((float) ($r->amount_received ?? 0), 2),
-                $r->currency ?? 'INR',
+                $r->currency ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                 $r->payment_mode ?? 'Cash',
                 $r->deposit_to ?? 'Petty cash',
                 $r->reference_number ?? '',
@@ -550,7 +550,7 @@ class PaymentReceiptApiController extends ApiController
 
         $rows = [];
         foreach ($receipts as $r) {
-            $sym = $this->getCurrencySymbol($r->currency ?? 'INR');
+            $sym = $this->getCurrencySymbol($r->currency ?? \App\Models\RegionalSetting::getDefaultCurrency());
             $customerName = $r->customer?->display_name ?? ($r->customer_name ?? '-');
 
             $row = [];
@@ -560,7 +560,7 @@ class PaymentReceiptApiController extends ApiController
                     'paymentdate', 'date' => $r->payment_date ? $r->payment_date->format('Y-m-d') : '-',
                     'customername', 'customer' => $customerName,
                     'amountreceived', 'amount' => $sym . number_format((float) ($r->amount_received ?? 0), 2),
-                    'currency' => $r->currency ?? 'INR',
+                    'currency' => $r->currency ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                     'paymentmode', 'mode' => $r->payment_mode ?? 'Cash',
                     'depositto', 'account' => $r->deposit_to ?? 'Petty cash',
                     'referencenumber', 'reference', 'referenceno' => $r->reference_number ?? '',
@@ -583,17 +583,7 @@ class PaymentReceiptApiController extends ApiController
 
     private function getCurrencySymbol(?string $currencyCode): string
     {
-        $code = strtoupper(trim((string) $currencyCode));
-
-        return match ($code) {
-            'INR' => '₹',
-            'USD' => '$',
-            'EUR' => '€',
-            'GBP' => '£',
-            'AED' => 'AED ',
-            'SAR' => 'SAR ',
-            default => $code ? ($code . ' ') : '₹',
-        };
+        return \App\Models\RegionalSetting::getCurrencySymbol($currencyCode);
     }
 
     private function authenticateFromToken(Request $request): void

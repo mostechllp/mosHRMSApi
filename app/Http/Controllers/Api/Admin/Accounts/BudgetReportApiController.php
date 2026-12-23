@@ -59,7 +59,7 @@ class BudgetReportApiController extends ApiController
                 'start_date'            => $b->start_date?->toDateString(),
                 'end_date'              => $b->end_date?->toDateString(),
                 'include_balance_sheet' => (bool) $b->include_balance_sheet,
-                'currency_code'         => $b->currency_code ?? 'INR',
+                'currency_code'         => $b->currency_code ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId),
             ])
             ->values();
 
@@ -176,7 +176,7 @@ class BudgetReportApiController extends ApiController
                     'basis'           => $basis,
                     'date_from'       => $today->copy()->startOfMonth()->toDateString(),
                     'date_to'         => $today->copy()->endOfMonth()->toDateString(),
-                    'currency_code'   => 'INR',
+                    'currency_code'   => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
                 ],
                 'periods' => [],
                 'summary' => [
@@ -438,7 +438,7 @@ class BudgetReportApiController extends ApiController
                 'basis'         => $basis,
                 'date_from'     => $startDate->toDateString(),
                 'date_to'       => $endDate->toDateString(),
-                'currency_code' => $budget->currency_code ?? 'INR',
+                'currency_code' => $budget->currency_code ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId),
             ],
             'periods' => $periodLabels,
             'summary' => [

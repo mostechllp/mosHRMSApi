@@ -64,7 +64,7 @@ class AccountsSalesOrderImport implements ToCollection, WithHeadingRow, SkipsEmp
             $orderDate = $this->parseDate($orderDateRaw) ?? now()->format('Y-m-d');
             $shipmentDate = $this->parseDate($shipmentDateRaw);
 
-            $currency = strtoupper($this->val($rowArr, ['currency']) ?: ($customer->base_currency ?? 'INR'));
+            $currency = strtoupper($this->val($rowArr, ['currency']) ?: ($customer->base_currency ?? \App\Models\RegionalSetting::getDefaultCurrency($this->companyId ?? null)));
             $status = strtolower($this->val($rowArr, ['status']) ?: AccountsSalesOrder::STATUS_DRAFT);
             if (!in_array($status, AccountsSalesOrder::STATUSES, true)) {
                 $status = AccountsSalesOrder::STATUS_DRAFT;

@@ -1284,12 +1284,13 @@ class PayrollController extends Controller
             return (float) ($rateInfo['rate'] ?? 1.0);
         };
 
+        $defaultCurrency = RegionalSetting::getDefaultCurrency($employee->user?->company_id);
         $convertedGross = 0;
         // Check step_2 first, fallback to step_1
         $locationBreakdown = $data['step_2']['location_breakdown'] ?? $data['step_1']['location_breakdown'] ?? [];
         foreach ($locationBreakdown as $loc) {
             $subtotal = $loc['subtotal'] ?? 0;
-            $currency = $loc['currency']['code'] ?? 'AED';
+            $currency = $loc['currency']['code'] ?? ($payroll->currency ?? $defaultCurrency);
             $rate = $getRate($currency);
             $convertedGross += ($subtotal * $rate);
         }
@@ -1298,7 +1299,7 @@ class PayrollController extends Controller
         $overtimeDetails = $data['step_3']['overtime_details'] ?? $data['step_3']['days'] ?? [];
         foreach ($overtimeDetails as $ot) {
             $amount = $ot['amount'] ?? 0;
-            $currency = $ot['currency'] ?? 'AED';
+            $currency = $ot['currency'] ?? ($payroll->currency ?? $defaultCurrency);
             $rate = $getRate($currency);
             $convertedOvertime += ($amount * $rate);
         }
@@ -1308,7 +1309,7 @@ class PayrollController extends Controller
         foreach ($deductionsDetails as $deduction) {
             if (strtolower($deduction['is_statutory']) === 'yes') {
                 $amount = $deduction['amount'] ?? 0;
-                $currency = $deduction['currency'] ?? 'AED';
+                $currency = $deduction['currency'] ?? ($payroll->currency ?? $defaultCurrency);
                 $rate = $getRate($currency);
                 $convertedDeductions += ($amount * $rate);
             }

@@ -115,7 +115,7 @@ class AccountsVendorCreditImport implements ToCollection, WithHeadingRow, SkipsE
                     'vendor_credit_date' => $creditDate,
                     'accounts_payable' => $this->val($rowArr, ['accounts_payable', 'accounts payable']) ?: 'Accounts Payable',
                     'status' => $status,
-                    'currency' => strtoupper($this->val($rowArr, ['currency']) ?: ($vendor?->currency ?? 'INR')),
+                    'currency' => strtoupper($this->val($rowArr, ['currency']) ?: ($vendor?->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($this->companyId ?? null))),
                     'subtotal' => $subtotal,
                     'discount' => $discountAmount,
                     'discount_type' => 'amount',

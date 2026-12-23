@@ -90,7 +90,7 @@ class RetentionReportService
             'customers'        => $customers,
             'profiles'         => $profiles,
             'currencies'       => $currencies,
-            'base_currency'    => 'INR',
+            'base_currency'    => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
         ];
     }
 
@@ -170,7 +170,7 @@ class RetentionReportService
             $query->where('recurring_invoice_id', (int) $filters['recurring_invoice_id']);
         }
         if (!empty($filters['currency']) && strtoupper((string) $filters['currency']) !== 'ALL') {
-            $query->whereRaw('UPPER(COALESCE(currency, ?)) = ?', ['INR', strtoupper(trim((string) $filters['currency']))]);
+            $query->whereRaw('UPPER(COALESCE(currency, ?)) = ?', [\App\Models\RegionalSetting::getDefaultCurrency($companyId), strtoupper(trim((string) $filters['currency']))]);
         }
         if (!empty($filters['search'])) {
             $s = trim((string) $filters['search']);
@@ -187,7 +187,7 @@ class RetentionReportService
         $missingRateCurrencies = [];
 
         $rows = $failures->map(function (AccountsRenewalFailure $failure) use ($groupBy, &$missingRateCurrencies) {
-            $currency = strtoupper((string) ($failure->currency ?: 'INR'));
+            $currency = strtoupper((string) ($failure->currency ?: \App\Models\RegionalSetting::getDefaultCurrency($companyId)));
             $rate = $this->resolveExchangeRate($failure->customer, $currency, $missingRateCurrencies);
 
             $customerName = $failure->customer
@@ -306,7 +306,7 @@ class RetentionReportService
                 'error_code'       => $errorCode,
                 'user_notified_on' => $userNotifiedOn,
                 'amount'           => (float) $profile->total,
-                'currency'         => $profile->currency ?: 'INR',
+                'currency'         => $profile->currency ?: \App\Models\RegionalSetting::getDefaultCurrency($companyId),
             ]
         );
     }
@@ -385,8 +385,9 @@ class RetentionReportService
 
     private function resolveExchangeRate(?AccountsCustomer $customer, string $currency, array &$missingRateCurrencies): float
     {
-        $cur = strtoupper(trim($currency ?: 'INR'));
-        if ($cur === 'INR') {
+        $baseCurrency = \App\Models\RegionalSetting::getDefaultCurrency($customer?->company_id);
+        $cur = strtoupper(trim($currency ?: $baseCurrency));
+        if ($cur === $baseCurrency) {
             return 1.0;
         }
 
@@ -529,7 +530,7 @@ class RetentionReportService
                 'date_from'      => $startDate?->toDateString(),
                 'date_to'        => $endDate?->toDateString(),
                 'display_period' => $displayPeriod,
-                'base_currency'  => 'INR',
+                'base_currency'  => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
             ],
             'columns'           => $columns,
             'available_columns' => $availableColumns,

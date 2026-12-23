@@ -108,30 +108,8 @@ class Opportunity extends Model
     public function getFormattedValueAttribute(): string
     {
         $val = (float) ($this->estimated_value ?? 0);
-        $curr = strtoupper($this->currency ?? 'INR');
-        $symbol = ($curr === 'INR') ? '₹' : ($curr === 'USD' ? '$' : ($curr === 'EUR' ? '€' : ($curr === 'GBP' ? '£' : $curr . ' ')));
-
-        if ($curr === 'INR') {
-            if ($val >= 10000000) {
-                return $symbol . number_format($val / 10000000, 2) . 'Cr';
-            }
-            if ($val >= 100000) {
-                return $symbol . number_format($val / 100000, 2) . 'L';
-            }
-            if ($val >= 1000) {
-                return $symbol . round($val / 1000) . 'K';
-            }
-            return $symbol . number_format($val, 2);
-        }
-
-        // Global formatting for other currencies (e.g. $10K, $1.5M)
-        if ($val >= 1000000) {
-            return $symbol . number_format($val / 1000000, 2) . 'M';
-        }
-        if ($val >= 1000) {
-            return $symbol . round($val / 1000) . 'K';
-        }
-        return $symbol . number_format($val, 2);
+        $curr = strtoupper($this->currency ?: RegionalSetting::getDefaultCurrency());
+        return RegionalSetting::formatCompactCurrency($val, $curr, 2);
     }
 
     public function getFormattedExpectedClosingDateAttribute(): ?string

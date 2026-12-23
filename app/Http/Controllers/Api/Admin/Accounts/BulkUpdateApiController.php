@@ -543,7 +543,7 @@ class BulkUpdateApiController extends ApiController
                     'account_id' => $row->account_id ? (int) $row->account_id : null,
                     'account_name' => $row->account_name,
                     'description' => $row->description ?? '',
-                    'currency_code' => $row->currency_code ?? 'INR',
+                    'currency_code' => $row->currency_code ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                     'debit' => round($debit, 2),
                     'credit' => round($credit, 2),
                     'amount' => round($amount, 2),

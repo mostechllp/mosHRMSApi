@@ -110,7 +110,7 @@ class AccountsRecurringExpenseImport implements ToCollection, WithHeadingRow, Sk
                     'expense_account' => trim($expenseAccount),
                     'paid_through' => $this->val($rowArr, ['paid_through', 'paid through']) ?: 'Bank Account',
                     'amount' => round((float) $amountVal, 2),
-                    'currency' => $this->val($rowArr, ['currency']) ?: 'INR',
+                    'currency' => $this->val($rowArr, ['currency']) ?: \App\Models\RegionalSetting::getDefaultCurrency($this->companyId ?? null),
                     'is_billable' => $isBillable,
                     'status' => $status,
                     'notes' => $this->val($rowArr, ['notes']),

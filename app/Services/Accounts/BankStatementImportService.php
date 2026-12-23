@@ -46,7 +46,7 @@ class BankStatementImportService
                     'transaction_type' => $row['transaction_type'],
                     'amount' => $row['amount'],
                     'running_balance' => $row['running_balance'],
-                    'currency' => $row['currency'] ?? $bankAccount->currency ?? 'INR',
+                    'currency' => $row['currency'] ?? $bankAccount->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($bankAccount->company_id ?? null),
                     'status' => 'uncategorized',
                     'created_by' => $userId,
                     'updated_by' => $userId,

@@ -145,7 +145,7 @@ class PurchasesExpensesReportService
             'expense_accounts'        => $expenseAccounts->all(),
             'paid_through_accounts'   => $paidThroughAccounts,
             'currencies'              => $currencies,
-            'base_currency'           => 'INR',
+            'base_currency'           => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
         ];
     }
 
@@ -396,7 +396,7 @@ class PurchasesExpensesReportService
                 $vendorName = $this->resolveExpenseVendorName($expense);
                 $customerName = $expense->customer?->display_name
                     ?: ($expense->customer_name ?: '—');
-                $currency = $expense->currency ?: 'INR';
+                $currency = $expense->currency ?: \App\Models\RegionalSetting::getDefaultCurrency();
                 $statusLabel = $this->resolveExpenseStatusLabel($expense);
                 $expDate = $expense->expense_date ? Carbon::parse($expense->expense_date)->format('Y-m-d') : null;
 
@@ -646,7 +646,7 @@ class PurchasesExpensesReportService
                 $groups[$gKey]['expense_count']++;
                 $groups[$gKey]['amount'] += $amt;
                 $groups[$gKey]['amount_with_tax'] += $amt;
-                $currencies[$exp->currency ?: 'INR'] = true;
+                $currencies[$exp->currency ?: \App\Models\RegionalSetting::getDefaultCurrency()] = true;
             }
         }
 
@@ -670,7 +670,7 @@ class PurchasesExpensesReportService
                 $groups[$gKey]['bill_count']++;
                 $groups[$gKey]['amount'] += $net;
                 $groups[$gKey]['amount_with_tax'] += $gross;
-                $currencies[$bill->currency ?: 'INR'] = true;
+                $currencies[$bill->currency ?: \App\Models\RegionalSetting::getDefaultCurrency()] = true;
             }
         }
 
@@ -694,7 +694,7 @@ class PurchasesExpensesReportService
                 $groups[$gKey]['vendor_credit_count']++;
                 $groups[$gKey]['amount'] -= $net;
                 $groups[$gKey]['amount_with_tax'] -= $gross;
-                $currencies[$vc->currency ?: 'INR'] = true;
+                $currencies[$vc->currency ?: \App\Models\RegionalSetting::getDefaultCurrency()] = true;
             }
         }
 
@@ -742,7 +742,7 @@ class PurchasesExpensesReportService
                 }
                 $groups[$gKey]['amount'] += $net;
                 $groups[$gKey]['amount_with_tax'] += $net;
-                $currencies[$line->journal?->currency_code ?: 'INR'] = true;
+                $currencies[$line->journal?->currency_code ?: \App\Models\RegionalSetting::getDefaultCurrency()] = true;
             }
         }
 
@@ -813,7 +813,7 @@ class PurchasesExpensesReportService
             foreach ($billQ->get() as $bill) {
                 $billSubtotal = (float) $bill->items->sum('amount');
                 $billDiscount = (float) ($bill->discount_amount ?? 0);
-                $currency = $bill->currency ?: 'INR';
+                $currency = $bill->currency ?: \App\Models\RegionalSetting::getDefaultCurrency();
 
                 foreach ($bill->items as $bItem) {
                     if ($itemFilter && (int) $bItem->item_id !== $itemFilter) {
@@ -857,7 +857,7 @@ class PurchasesExpensesReportService
                 $vcSub = (float) $vc->items->sum('amount');
                 $vcDiscount = (float) ($vc->discount_amount ?? 0);
                 $vcTax = (float) ($vc->tax_amount ?? 0);
-                $currency = $vc->currency ?: 'INR';
+                $currency = $vc->currency ?: \App\Models\RegionalSetting::getDefaultCurrency();
 
                 foreach ($vc->items as $vcItem) {
                     if ($itemFilter && (int) $vcItem->item_id !== $itemFilter) {
@@ -965,7 +965,7 @@ class PurchasesExpensesReportService
             }
 
             foreach ($expQ->get() as $exp) {
-                $currencies[$exp->currency ?: 'INR'] = true;
+                $currencies[$exp->currency ?: \App\Models\RegionalSetting::getDefaultCurrency()] = true;
                 if ($exp->expense_type === 'itemized' && $exp->items->isNotEmpty()) {
                     foreach ($exp->items as $item) {
                         $cat = $item->expense_account ?: ($exp->expense_account ?: 'Other Expenses');
@@ -994,7 +994,7 @@ class PurchasesExpensesReportService
                 }
 
                 foreach ($billQ->get() as $bill) {
-                    $currencies[$bill->currency ?: 'INR'] = true;
+                    $currencies[$bill->currency ?: \App\Models\RegionalSetting::getDefaultCurrency()] = true;
                     if ($bill->items->isEmpty()) {
                         $net = (float) ($bill->subtotal ?: ((float) $bill->total - (float) ($bill->tax_total ?? 0))) - (float) ($bill->discount_amount ?? 0);
                         $addToCategory('Cost of Goods Sold', $net, (float) $bill->total);
@@ -1038,7 +1038,7 @@ class PurchasesExpensesReportService
                     }
                     $net = (float) ($line->base_debit ?: $line->debit) - (float) ($line->base_credit ?: $line->credit);
                     $addToCategory($accName, $net, $net);
-                    $currencies[$line->journal?->currency_code ?: 'INR'] = true;
+                    $currencies[$line->journal?->currency_code ?: \App\Models\RegionalSetting::getDefaultCurrency()] = true;
                 }
             }
         }
@@ -1301,7 +1301,7 @@ class PurchasesExpensesReportService
                 'date_from'      => $startDate?->toDateString(),
                 'date_to'        => $endDate?->toDateString(),
                 'display_period' => $displayPeriod,
-                'base_currency'  => 'INR',
+                'base_currency'  => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
             ],
             'columns'    => $columns,
             'summary'    => $summary,

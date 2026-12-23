@@ -88,7 +88,7 @@ class AccountsDashboardApiController extends ApiController
         $user = auth('api')->user();
         $companyId = $user?->company_id;
         $companyName = $companyId ? (Company::find($companyId)?->company_name ?? Company::find($companyId)?->name ?? config('app.name', 'Company')) : config('app.name', 'Company');
-        $baseCurrency = strtoupper((string) ($request->input('currency') ?: 'INR'));
+        $baseCurrency = strtoupper((string) ($request->input('currency') ?: \App\Models\RegionalSetting::getDefaultCurrency($companyId)));
 
         $dateRangeKey = strtolower(str_replace(' ', '_', (string) $request->input('date_range', 'this_fiscal_year')));
         [$startDate, $endDate] = $this->resolveFiscalRange(
@@ -359,7 +359,7 @@ class AccountsDashboardApiController extends ApiController
                     'id'                => $b->id,
                     'account_name'      => $b->account_name,
                     'bank_name'         => $b->bank_name,
-                    'currency'          => $b->currency ?: 'INR',
+                    'currency'          => $b->currency ?: \App\Models\RegionalSetting::getDefaultCurrency($companyId),
                     'statement_balance' => $bal,
                 ];
             }

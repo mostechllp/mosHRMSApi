@@ -15,11 +15,11 @@ class ProjectCostExport implements FromArray, WithHeadings, WithStyles, ShouldAu
     protected string $title;
     protected string $currency;
 
-    public function __construct(array $rows, string $title = 'Project Cost Report', string $currency = 'AED')
+    public function __construct(array $rows, string $title = 'Project Cost Report', ?string $currency = null)
     {
         $this->rows = $rows;
         $this->title = $title;
-        $this->currency = strtoupper(trim($currency ?: 'AED'));
+        $this->currency = strtoupper(trim($currency ?: \App\Models\RegionalSetting::getDefaultCurrency()));
     }
 
     public function array(): array

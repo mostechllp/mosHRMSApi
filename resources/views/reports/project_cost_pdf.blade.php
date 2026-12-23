@@ -170,7 +170,7 @@
 
     <div class="report-header">
         <h1>{{ $title }}</h1>
-        @php($activeCurrency = strtoupper($currency ?? ($summary['currency'] ?? 'AED')))
+        @php($activeCurrency = strtoupper($currency ?? ($summary['currency'] ?? \App\Models\RegionalSetting::getDefaultCurrency())))
         <div class="subtitle">Project-wise employees, hours, cost, budget and variance in {{ $activeCurrency }} &bull; <strong>{{ $period_label }}</strong></div>
         <div class="meta">Generated on: {{ now()->format('d M Y, h:i A') }} &bull; Currency: {{ $activeCurrency }}</div>
     </div>

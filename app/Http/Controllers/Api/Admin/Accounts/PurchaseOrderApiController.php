@@ -240,7 +240,7 @@ class PurchaseOrderApiController extends ApiController
                 (float) ($validated['adjustment'] ?? 0)
             );
 
-            $primaryCurrency = strtoupper((string) ($validated['currency'] ?? ($validated['items'][0]['currency'] ?? 'INR')));
+            $primaryCurrency = strtoupper((string) ($validated['currency'] ?? ($validated['items'][0]['currency'] ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId))));
 
             $po = AccountsPurchaseOrder::create([
                 'company_id'          => $companyId,
@@ -506,7 +506,7 @@ class PurchaseOrderApiController extends ApiController
                 'payment_terms'    => $po->payment_terms ?? 'Due on receipt',
                 'accounts_payable' => 'Accounts Payable',
                 'status'           => 'Draft',
-                'currency'         => $po->currency ?? 'INR',
+                'currency'         => $po->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($po->company_id),
                 'subtotal'         => $po->subtotal,
                 'discount'         => $po->discount,
                 'discount_type'    => $po->discount_type,
@@ -726,7 +726,7 @@ class PurchaseOrderApiController extends ApiController
         $vendorName = $po->vendor?->display_name ?: ($po->vendor?->name ?? $po->vendor_name);
         $toEmail = $po->vendor_email ?: ($po->vendor?->email ?? '');
         $dateFormatted = $po->po_date ? $po->po_date->format('d/m/Y') : now()->format('d/m/Y');
-        $currency = $po->currency ?? 'INR';
+        $currency = $po->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($po->company_id);
         $totalFormatted = number_format((float) $po->total, 2);
 
         $subject = "Purchase Order {$poNumber}";
@@ -785,7 +785,7 @@ class PurchaseOrderApiController extends ApiController
         $poNumber = $po->po_number ?? ('#' . $po->id);
         $vendorName = $po->vendor?->display_name ?: ($po->vendor?->name ?? $po->vendor_name);
         $dateFormatted = $po->po_date ? $po->po_date->format('d/m/Y') : now()->format('d/m/Y');
-        $currency = $po->currency ?? 'INR';
+        $currency = $po->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($po->company_id);
         $totalFormatted = number_format((float) $po->total, 2);
 
         $subject = $request->filled('subject')
@@ -1086,7 +1086,7 @@ class PurchaseOrderApiController extends ApiController
                 'Due on receipt',
                 'Courier',
                 'Draft',
-                'INR',
+                \App\Models\RegionalSetting::getDefaultCurrency(),
                 'Office Chair',
                 'Ergonomic mesh chair',
                 'Cost of Goods Sold',
@@ -1319,7 +1319,7 @@ class PurchaseOrderApiController extends ApiController
                 'qty'         => $qty,
                 'rate'        => $rate,
                 'discount'    => $itemDiscountPct,
-                'currency'    => $item['currency'] ?? 'INR',
+                'currency'    => $item['currency'] ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                 'tax'         => $taxPct,
                 'tax_amount'  => $lineTax,
                 'amount'      => $lineAmount,
@@ -1402,7 +1402,7 @@ class PurchaseOrderApiController extends ApiController
             $po->payment_terms ?? 'Due on receipt',
             $po->shipment_preference ?? '',
             $po->status ?? 'Draft',
-            $po->currency ?? 'INR',
+            $po->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($po->company_id),
             $item ? $item->name : '',
             $item ? ($item->description ?? '') : '',
             $item ? ($item->account ?? '') : '',
@@ -1439,7 +1439,7 @@ class PurchaseOrderApiController extends ApiController
 
         $rows = [];
         foreach ($orders as $po) {
-            $sym = $this->getCurrencySymbol($po->currency ?? 'INR');
+            $sym = $this->getCurrencySymbol($po->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($po->company_id));
             $itemSummary = $po->items->map(fn ($it) => $it->name . ' (x' . (float) $it->qty . ')')->join(', ');
 
             $row = [];
@@ -1461,7 +1461,7 @@ class PurchaseOrderApiController extends ApiController
                     'tax', 'taxtotal', 'tdstcs' => ($po->tax_type === 'TDS' && (float) $po->tax_total > 0 ? '-' : '') . $sym . number_format((float) $po->tax_total, 2),
                     'adjustment' => $sym . number_format((float) $po->adjustment, 2),
                     'total', 'totalbcy', 'amount' => $sym . number_format((float) $po->total, 2),
-                    'currency' => $po->currency ?? 'INR',
+                    'currency' => $po->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($po->company_id),
                     'status' => $po->status ?? 'Draft',
                     'source' => $po->source ?? 'user',
                     'notes' => $po->notes ?? '',
@@ -1477,20 +1477,7 @@ class PurchaseOrderApiController extends ApiController
 
     private function getCurrencySymbol(?string $currencyCode): string
     {
-        $code = strtoupper(trim((string) $currencyCode));
-
-        return match ($code) {
-            'INR' => '₹',
-            'USD' => '$',
-            'EUR' => '€',
-            'GBP' => '£',
-            'AED' => 'AED ',
-            'SAR' => 'SAR ',
-            'JPY' => '¥',
-            'RUB' => '₽',
-            'CNY' => '¥',
-            default => $code ? ($code . ' ') : '₹',
-        };
+        return \App\Models\RegionalSetting::getCurrencySymbol($currencyCode);
     }
 
     private function authenticateFromToken(Request $request): void

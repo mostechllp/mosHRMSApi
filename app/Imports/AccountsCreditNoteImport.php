@@ -62,7 +62,7 @@ class AccountsCreditNoteImport implements ToCollection, WithHeadingRow, SkipsEmp
             $dateRaw = $this->val($rowArr, ['credit_note_date', 'credit note date', 'date']);
             $creditNoteDate = $this->parseDate($dateRaw) ?? now()->format('Y-m-d');
 
-            $currency = strtoupper($this->val($rowArr, ['currency']) ?: ($customer->base_currency ?? 'INR'));
+            $currency = strtoupper($this->val($rowArr, ['currency']) ?: ($customer->base_currency ?? \App\Models\RegionalSetting::getDefaultCurrency($this->companyId ?? null)));
             $status = strtolower($this->val($rowArr, ['status']) ?: AccountsCreditNote::STATUS_DRAFT);
             if (!in_array($status, AccountsCreditNote::STATUSES, true)) {
                 $status = AccountsCreditNote::STATUS_DRAFT;

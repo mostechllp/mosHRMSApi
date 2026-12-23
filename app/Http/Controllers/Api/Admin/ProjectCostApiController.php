@@ -174,8 +174,9 @@ class ProjectCostApiController extends ApiController
     /**
      * Build Project-wise Summary Data.
      */
-    private function buildProjectCostData(Request $request, Carbon $startDate, Carbon $endDate, string $currency = 'AED'): array
+    private function buildProjectCostData(Request $request, Carbon $startDate, Carbon $endDate, ?string $currency = null): array
     {
+        $currency = $currency ?: RegionalSetting::getDefaultCurrency();
         $projectsQuery = Project::query();
 
         if ($request->filled('search')) {
@@ -310,8 +311,9 @@ class ProjectCostApiController extends ApiController
     /**
      * Build Single Project Cost Details (Modal / Drawer view in UI Image 2).
      */
-    private function buildSingleProjectCostDetails(Project $project, Carbon $startDate, Carbon $endDate, string $periodLabel, string $currency = 'AED'): array
+    private function buildSingleProjectCostDetails(Project $project, Carbon $startDate, Carbon $endDate, string $periodLabel, ?string $currency = null): array
     {
+        $currency = $currency ?: RegionalSetting::getDefaultCurrency();
         $timeLogs = ProjectTimeLog::with(['employee.user.designation'])
             ->where('project_id', $project->id)
             ->whereBetween('date', [$startDate->format('Y-m-d'), $endDate->format('Y-m-d')])
@@ -509,8 +511,9 @@ class ProjectCostApiController extends ApiController
     /**
      * Resolve employee hourly rate with fallback logic.
      */
-    private function resolveEmployeeHourlyRate(?Employee $employee, $pivotHourlyRate = null, string $targetCurrency = 'AED'): float
+    private function resolveEmployeeHourlyRate(?Employee $employee, $pivotHourlyRate = null, ?string $targetCurrency = null): float
     {
+        $targetCurrency = $targetCurrency ?: RegionalSetting::getDefaultCurrency($employee?->user?->company_id);
         if ($pivotHourlyRate !== null && (float) $pivotHourlyRate > 0) {
             return (float) $pivotHourlyRate;
         }

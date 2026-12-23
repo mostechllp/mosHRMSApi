@@ -196,7 +196,7 @@ class DeliveryChallanApiController extends ApiController
         $challanNumber = $request->input('challanNumber') ?? $request->input('challan_number');
         $challanDate = $request->input('challanDate') ?? $request->input('challan_date');
         $challanType = $request->input('challanType') ?? $request->input('challan_type', 'Job work');
-        $currency = $request->input('currency', $customer?->base_currency ?? 'INR');
+        $currency = $request->input('currency', $customer?->base_currency ?? \App\Models\RegionalSetting::getDefaultCurrency($user?->company_id));
 
         DB::beginTransaction();
         try {
@@ -528,7 +528,7 @@ class DeliveryChallanApiController extends ApiController
                     '',
                     0,
                     0,
-                    $c->currency ?? 'INR',
+                    $c->currency ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                     0,
                     0,
                     0,
@@ -553,7 +553,7 @@ class DeliveryChallanApiController extends ApiController
                     $it->description ?? '',
                     (float) ($it->quantity ?? 1),
                     number_format((float) ($it->rate ?? 0), 2),
-                    $it->currency ?? ($c->currency ?? 'INR'),
+                    $it->currency ?? ($c->currency ?? \App\Models\RegionalSetting::getDefaultCurrency()),
                     (float) ($it->gst_rate ?? 0),
                     number_format((float) ($it->gst_amount ?? 0), 2),
                     number_format((float) ($it->amount ?? 0), 2),
@@ -588,7 +588,7 @@ class DeliveryChallanApiController extends ApiController
 
         $rows = [];
         foreach ($challans as $c) {
-            $sym = $this->getCurrencySymbol($c->currency ?? 'INR');
+            $sym = $this->getCurrencySymbol($c->currency ?? \App\Models\RegionalSetting::getDefaultCurrency());
             $customerName = $c->customer?->display_name ?? ($c->customer_name ?? '-');
             $itemCount = $c->items->count();
             $itemSummary = $c->items->map(fn($it) => $it->item_name . ' (x' . (float) $it->quantity . ')')->join(', ');
@@ -606,7 +606,7 @@ class DeliveryChallanApiController extends ApiController
                     'subtotal' => $sym . number_format((float) ($c->subtotal ?? 0), 2),
                     'gst', 'gstamount', 'totalgst' => $sym . number_format((float) ($c->gst_amount ?? 0), 2),
                     'total', 'totalbcy', 'amount' => $sym . number_format((float) ($c->total ?? 0), 2),
-                    'currency' => $c->currency ?? 'INR',
+                    'currency' => $c->currency ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                     'status' => ucfirst($c->status ?? 'draft'),
                     'customernotes', 'notes' => $c->customer_notes ?? '',
                     'terms', 'termsandconditions' => $c->terms_and_conditions ?? '',
@@ -621,17 +621,7 @@ class DeliveryChallanApiController extends ApiController
 
     private function getCurrencySymbol(?string $currencyCode): string
     {
-        $code = strtoupper(trim((string) $currencyCode));
-
-        return match ($code) {
-            'INR' => '₹',
-            'USD' => '$',
-            'EUR' => '€',
-            'GBP' => '£',
-            'AED' => 'AED ',
-            'SAR' => 'SAR ',
-            default => $code ? ($code . ' ') : '₹',
-        };
+        return \App\Models\RegionalSetting::getCurrencySymbol($currencyCode);
     }
 
     private function authenticateFromToken(Request $request): void

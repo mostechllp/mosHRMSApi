@@ -209,7 +209,7 @@ class CreditNoteApiController extends ApiController
                 'credit_note_date'     => now()->format('Y-m-d'),
                 'accounts_receivable'  => 'Accounts Receivable',
                 'item_account'         => 'Sales',
-                'currency'             => 'INR',
+                'currency'             => \App\Models\RegionalSetting::getDefaultCurrency($companyId),
                 'discount_type'        => 'percent',
                 'customer_notes'       => '',
                 'terms_and_conditions' => '',
@@ -366,7 +366,7 @@ class CreditNoteApiController extends ApiController
         [$salespersonId, $salespersonName] = $this->resolveSalesperson($request, $companyId);
 
         $itemsInput = $request->input('items', []);
-        $currency = strtoupper((string) $request->input('currency', $customer->base_currency ?? 'INR'));
+        $currency = strtoupper((string) $request->input('currency', $customer->base_currency ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId)));
         $discountType = $this->normalizeDiscountType($request->input('discount_type') ?? $request->input('discountType'));
         $discountValue = (float) ($request->input('discount_value') ?? $request->input('discountValue') ?? $request->input('discount') ?? 0);
         $adjustment = (float) ($request->input('adjustment', 0));
@@ -528,7 +528,7 @@ class CreditNoteApiController extends ApiController
 
         [$salespersonId, $salespersonName] = $this->resolveSalesperson($request, $companyId, $creditNote);
 
-        $currency = strtoupper((string) $request->input('currency', $creditNote->currency ?? 'INR'));
+        $currency = strtoupper((string) $request->input('currency', $creditNote->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($companyId)));
         $discountType = $request->has('discount_type') || $request->has('discountType')
             ? $this->normalizeDiscountType($request->input('discount_type') ?? $request->input('discountType'))
             : $creditNote->discount_type;
@@ -1357,7 +1357,7 @@ class CreditNoteApiController extends ApiController
                 $cn->credit_note_date ? $cn->credit_note_date->format('Y-m-d') : '-',
                 $cn->accounts_receivable ?? 'Accounts Receivable',
                 $cn->salesperson_name ?? '-',
-                $cn->currency ?? 'INR',
+                $cn->currency ?? \App\Models\RegionalSetting::getDefaultCurrency(),
                 number_format((float) $cn->subtotal, 2),
                 number_format((float) $cn->discount_amount, 2),
                 number_format((float) $cn->gst_total, 2),
@@ -1393,7 +1393,7 @@ class CreditNoteApiController extends ApiController
 
         $rows = [];
         foreach ($creditNotes as $cn) {
-            $currency = strtoupper($cn->currency ?? 'INR');
+            $currency = strtoupper($cn->currency ?? \App\Models\RegionalSetting::getDefaultCurrency());
             $row = [];
             foreach ($columnKeys as $normKey) {
                 $row[] = match ($normKey) {
