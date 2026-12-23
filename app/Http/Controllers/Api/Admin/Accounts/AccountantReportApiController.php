@@ -112,7 +112,7 @@ class AccountantReportApiController extends ApiController
                 'Currency Adjustment',
             ],
             'accounts'           => $accounts,
-            'base_currency'      => 'INR',
+            'base_currency'      => 'AED',
         ]);
     }
 
@@ -679,7 +679,7 @@ class AccountantReportApiController extends ApiController
 
         $basisInput = strtolower((string) ($request->input('report_basis') ?? $request->input('basis', 'accrual')));
         $basis = $basisInput === 'cash' ? 'Cash' : 'Accrual';
-        $baseCurrency = strtoupper((string) ($request->input('currency') ?: 'INR'));
+        $baseCurrency = strtoupper((string) ($request->input('currency') ?: 'AED'));
         $showZeroRows = filter_var($request->input('show_zero_rows', $request->input('include_zero_balance', false)), FILTER_VALIDATE_BOOLEAN);
 
         $chartIndex = $this->ledgerService->loadChartOfAccounts($companyId);
@@ -1198,7 +1198,7 @@ class AccountantReportApiController extends ApiController
 
         $basisInput = strtolower((string) ($request->input('report_basis') ?? $request->input('basis', 'accrual')));
         $basis = $basisInput === 'cash' ? 'Cash' : 'Accrual';
-        $baseCurrency = strtoupper((string) ($request->input('currency') ?: 'INR'));
+        $baseCurrency = strtoupper((string) ($request->input('currency') ?: 'AED'));
 
         return [$companyId, $companyName, $dateRangeKey, $startDate, $endDate, $basis, $baseCurrency];
     }
@@ -1327,7 +1327,7 @@ class AccountantReportApiController extends ApiController
             'JPY' => '¥',
             'RUB' => '₽',
             'CNY' => '¥',
-            default => $code ? ($code . ' ') : '₹',
+            default => $code ? ($code . ' ') : 'AED ',
         };
     }
 
