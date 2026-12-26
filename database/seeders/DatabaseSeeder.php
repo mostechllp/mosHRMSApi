@@ -39,6 +39,10 @@ class DatabaseSeeder extends Seeder
             // Working hours
             WorkingHoursSeeder::class,
 
+            // Accounts Reports Hub (built-in definitions + sample mock data)
+            AccountsReportDefinitionSeeder::class,
+            AccountsReportsHubMockSeeder::class,
+
             // Documents & folders
             // FolderDocumentSeeder::class,
 
