@@ -51,4 +51,13 @@ return [
         'default_salesperson_id' => env('CRM_DEFAULT_SALESPERSON_ID'),
     ],
 
+    // Used only by "php artisan biometric:test-connection" when no server ID is given.
+    'biotime' => [
+        'base_url' => env('BIOTIME_URL'),
+        'auth_type' => env('BIOTIME_AUTH_TYPE', 'jwt'),
+        'username' => env('BIOTIME_USERNAME'),
+        'password' => env('BIOTIME_PASSWORD'),
+        'timezone' => env('BIOTIME_TIMEZONE', 'Asia/Dubai'),
+    ],
+
 ];
