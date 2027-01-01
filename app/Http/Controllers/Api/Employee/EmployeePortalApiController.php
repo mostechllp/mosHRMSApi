@@ -699,7 +699,7 @@ class EmployeePortalApiController extends ApiController
         $dayName = $now->format('l');
 
         // Strictly 10:00:00 (10:00 AM) cutoff for all locations (India and UAE)
-        $lateCutoffTime = '10:00:00';
+        $lateCutoffTime = '09:00:00';
         $cutoffDateTime = Carbon::createFromFormat('Y-m-d H:i:s', "{$today} {$lateCutoffTime}", $tz);
         $isBeforeOpenTime = $now->lessThan($cutoffDateTime);
         $isPastCutoff = $now->greaterThan($cutoffDateTime);
@@ -748,8 +748,8 @@ class EmployeePortalApiController extends ApiController
             'punch_in_time'    => ($attendance && $attendance->punch_in) ? $this->formatStoredTime($attendance->punch_in, $storedTz, $tz, 'h:i A') : null,
             'raw_punch_in'     => ($attendance && $attendance->punch_in) ? $this->formatStoredTime($attendance->punch_in, $storedTz, $tz, 'Y-m-d H:i:s') : null,
             'current_time'          => $now->format('h:i A'),
-            'cutoff_time'           => '10:00 AM',
-            'punch_in_enabled_from' => '10:00 AM',
+            'cutoff_time'           => '09:00 AM',
+            'punch_in_enabled_from' => '09:00 AM',
             'is_before_open_time'   => $isBeforeOpenTime,
             'is_late'               => ($hasLeaveToday || $leaveState['exempt_from_late']) ? false : $isPastCutoff,
             'exempt_from_late' => (bool) $leaveState['exempt_from_late'],
@@ -793,7 +793,7 @@ class EmployeePortalApiController extends ApiController
             ->first();
 
         if ($missingPunchOut) {
-            return $this->error("You have a pending punch-out for {$missingPunchOut->log_date}. Please complete your project timings and punch out for that day first.", 403);
+            return $this->error("You have a pending punch-out for {$missingPunchOut->log_date}. Please complete punch out for that day first.", 403);
         }
 
         $tz = $request->timezone ?: ($request->header('X-Timezone') ?: 'Asia/Dubai');
@@ -822,14 +822,49 @@ class EmployeePortalApiController extends ApiController
         }
 
         // Strictly 10:00:00 (10:00 AM) cutoff for working morning sessions; exempt when punching in afternoon after morning leave
-        $lateCutoffTime = '10:00:00';
-        $cutoffDateTime = Carbon::createFromFormat('Y-m-d H:i:s', "{$today} {$lateCutoffTime}", $tz);
+        // $lateCutoffTime = '09:06';
+        // $cutoffDateTime = Carbon::createFromFormat('Y-m-d H:i', "{$today} {$lateCutoffTime}", $tz);
 
-        // Disable punch-in before 10:00 AM
-        if ($now->lessThan($cutoffDateTime)) {
+        // // Disable punch-in before 10:00 AM
+        // if ($now->lessThan($cutoffDateTime)) {
+        //     return response()->json([
+        //         'status' => 'error',
+        //         'message' => 'Punch-in is disabled before 09:00 AM. Please try again at or after 09:00 AM.',
+        //         'data' => [
+        //             'can_punch_in' => false,
+        //             'is_before_open_time' => true,
+        //             'punch_in_enabled_from' => '09:00 AM',
+        //             'current_time' => $now->format('h:i A'),
+        //         ]
+        //     ], 403);
+        // }
+
+        // $isLate = $leaveState['exempt_from_late'] ? false : $now->greaterThan($cutoffDateTime);
+
+
+        // Punch-in opening time
+        $openTime = '10:00';
+
+        // Late punch-in cutoff time
+        $lateCutoffTime = '10:15';
+
+        $openDateTime = Carbon::createFromFormat(
+            'Y-m-d H:i',
+            "{$today} {$openTime}",
+            $tz
+        );
+
+        $cutoffDateTime = Carbon::createFromFormat(
+            'Y-m-d H:i',
+            "{$today} {$lateCutoffTime}",
+            $tz
+        );
+
+        // Disable punch-in before 09:00 AM
+        if ($now->lt($openDateTime)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Punch-in is disabled before 10:00 AM. Please try again at or after 10:00 AM.',
+                'message' => 'Punch-in is disabled before 10:00 AM.',
                 'data' => [
                     'can_punch_in' => false,
                     'is_before_open_time' => true,
@@ -839,22 +874,25 @@ class EmployeePortalApiController extends ApiController
             ], 403);
         }
 
-        $isLate = $leaveState['exempt_from_late'] ? false : $now->greaterThan($cutoffDateTime);
+        // Determine late status
+        $isLate = $leaveState['exempt_from_late']
+            ? false
+            : $now->format('H:i') > $cutoffDateTime->format('H:i');
 
         if ($isLate) {
-            $reason = $request->input('reason') ?? $request->input('late_reason');
+            $reason = $request->input('reason') ?: $request->input('late_reason') ?: 'Late punch-in after 10:00 AM';
 
             if (empty(trim((string)$reason))) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Late Punch-in: You are attempting to punch in after 10:00 AM. HR approval is required. Please provide your reason to request HR approval.',
+                    'message' => 'Late Punch-in: You are attempting to punch in after 09:00 AM. HR approval is required. Please provide your reason to request HR approval.',
                     'data' => [
                         'is_late' => true,
                         'requires_reason' => true,
-                        'cutoff_time' => '10:00 AM',
+                        'cutoff_time' => '09:00 AM',
                         'can_punch_in' => false,
                     ]
-                ], 403);
+                ], 500);
             }
 
             // 1. Create the late request for HR
@@ -902,11 +940,14 @@ class EmployeePortalApiController extends ApiController
                 'message' => 'Punch-in recorded at ' . $now->format('h:i A') . '. Late approval request has been sent to HR. Waiting for HR approval.',
                 'data'    => [
                     'attendance'      => $log,
+                    'timezone' => $tz,
                     'is_late'         => true,
-                    'cutoff_time'     => '10:00 AM',
+                    'cutoff_time'     => '09:00 AM',
                     'punch_in_time'   => $now->format('h:i A'),
                     'raw_punch_in'    => $now->toDateTimeString(),
                     'approval_status' => 'pending',
+                    'isLate' => $isLate,
+                    'cutoff' => $cutoffDateTime,
                     'show_timer'      => false,
                     'request_id'      => $newRequest->id,
                 ]

@@ -578,8 +578,10 @@ class ReportApiController extends ApiController
                     $workedMinutes = Carbon::parse($punchIn)
                         ->diffInMinutes(Carbon::parse($punchOut));
 
+                    $excessBreakMinutes = max(0, $breakMinutes - 60);
+
                     // Deduct break duration
-                    $workedMinutes = max(0, $workedMinutes - $breakMinutes);
+                    $workedMinutes = max(0, $workedMinutes - $excessBreakMinutes);
 
                     $workedHours = round($workedMinutes / 60, 2);
 

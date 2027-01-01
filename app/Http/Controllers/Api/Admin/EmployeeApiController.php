@@ -21,7 +21,7 @@ class EmployeeApiController extends ApiController
 {
     public function index(Request $request): JsonResponse
     {
-        $status = $request->get('status', 'active');
+        $status = $request->status ?? 'active';
         $perPage = 100;
 
         $query = Employee::with(['user.company', 'user.department', 'user.designation', 'salaryComponents', 'bankDetails'])
@@ -30,7 +30,9 @@ class EmployeeApiController extends ApiController
             });
 
         if ($status === 'inactive') {
-            $query = $query->onlyInactive();
+            $query = $query->whereHas('user', function ($q) {
+                $q->where('status', 'inactive');
+            });
         } elseif ($status === 'onboarding') {
             $query = $query->whereHas('user', function ($q) {
                 $q->where('status', 'onboarding');
