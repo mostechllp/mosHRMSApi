@@ -273,6 +273,7 @@ class EmployeePortalApiController extends ApiController
         // Leave stats - cumulative carry-forward across years
         $totalLeavesTaken = (float) LeaveRequest::where('employee_id', $user->employee->id)
             ->where('status', 'approved')
+            ->where('leave_type_id', '!=', 2)
             ->sum('duration_days');
 
         $totalAllocatedDays = (float) LeaveAllocation::where('employee_id', $employee->id)
@@ -796,11 +797,11 @@ class EmployeePortalApiController extends ApiController
             return $this->error("You have a pending punch-out for {$missingPunchOut->log_date}. Please complete punch out for that day first.", 403);
         }
 
-        $tz = $request->timezone ?: ($request->header('X-Timezone') ?: 'Asia/Dubai');
+        $tz = $request->timezone ?: ($request->header('X-Timezone') ?: 'Asia/Kolkata');
         try {
             $now = Carbon::now($tz);
         } catch (\Throwable $e) {
-            $tz = 'Asia/Dubai';
+            $tz = 'Asia/Kolkata';
             $now = Carbon::now($tz);
         }
         $today = $now->toDateString();
@@ -818,7 +819,7 @@ class EmployeePortalApiController extends ApiController
 
         // If employee has leave for the current session (or full day), punch-in is NOT permitted
         if ($leaveState['is_blocked_by_leave']) {
-            return $this->error('You have applied for leave for this session. Punch-in is not permitted.', 403);
+            return $this->error('You have applied for leave for this session. Punch-in is not permitted before.', 403);
         }
 
         // Strictly 10:00:00 (10:00 AM) cutoff for working morning sessions; exempt when punching in afternoon after morning leave
@@ -842,23 +843,28 @@ class EmployeePortalApiController extends ApiController
         // $isLate = $leaveState['exempt_from_late'] ? false : $now->greaterThan($cutoffDateTime);
 
 
-        // Punch-in opening time
-        $openTime = '10:00';
+       // Company attendance schedule is based on India time
+        $companyTimezone = 'Asia/Kolkata';
 
-        // Late punch-in cutoff time
+        $openTime = '10:00';
         $lateCutoffTime = '10:15';
 
+        // Create schedule in India timezone
         $openDateTime = Carbon::createFromFormat(
             'Y-m-d H:i',
             "{$today} {$openTime}",
-            $tz
+            $companyTimezone
         );
 
         $cutoffDateTime = Carbon::createFromFormat(
             'Y-m-d H:i',
             "{$today} {$lateCutoffTime}",
-            $tz
+            $companyTimezone
         );
+
+        // Convert to employee's timezone
+        $openDateTime->setTimezone($tz);
+        $cutoffDateTime->setTimezone($tz);
 
         // Disable punch-in before 09:00 AM
         if ($now->lt($openDateTime)) {
@@ -877,7 +883,7 @@ class EmployeePortalApiController extends ApiController
         // Determine late status
         $isLate = $leaveState['exempt_from_late']
             ? false
-            : $now->format('H:i') > $cutoffDateTime->format('H:i');
+            : $now->gt($cutoffDateTime);
 
         if ($isLate) {
             $reason = $request->input('reason') ?: $request->input('late_reason') ?: 'Late punch-in after 10:00 AM';
@@ -885,17 +891,35 @@ class EmployeePortalApiController extends ApiController
             if (empty(trim((string)$reason))) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Late Punch-in: You are attempting to punch in after 09:00 AM. HR approval is required. Please provide your reason to request HR approval.',
+                    'message' => 'Late Punch-in: You are attempting to punch in after 10:00 AM. HR approval is required.',
                     'data' => [
                         'is_late' => true,
                         'requires_reason' => true,
-                        'cutoff_time' => '09:00 AM',
+                        'cutoff_time' => '10:00 AM',
                         'can_punch_in' => false,
                     ]
-                ], 500);
+                ], 403);
             }
 
             // 1. Create the late request for HR
+            $existingRequest = AttendanceRequest::where('employee_id', $employee->id)
+                ->where('type', 'late_check_in')
+                ->where('request_date', $today)
+                ->first();
+
+            if ($existingRequest) {
+                // Stops execution here. No new request will be created.
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Late punch-in request already submitted for today.',
+                    'data' => [
+                        'request_id' => $existingRequest->id,
+                        'approval_status' => $existingRequest->status,
+                    ]
+                ], 409);
+            }
+
+            // Reaches here ONLY if no existing request is found.
             $newRequest = AttendanceRequest::create([
                 'employee_id'  => $employee->id,
                 'type'         => 'late_check_in',
@@ -903,21 +927,22 @@ class EmployeePortalApiController extends ApiController
                 'request_time' => $now->format('H:i:s'),
                 'reason'       => trim($reason),
                 'status'       => 'pending',
+                'timezone'     => $tz
             ]);
 
             // 2. IMMEDIATELY create the AttendanceLog with the exact current punch-in time!
-            $log = AttendanceLog::create([
-                'userid'              => $user->id,
-                'log_date'            => $now->toDateString(),
-                'punch_in'            => $now,
-                'status'              => 1,
-                'log_status'          => 'IN',
-                'attendance_status'   => 'late',
-                'punch_in_latitude'   => $request->punch_in_latitude,
-                'punch_in_longitude'  => $request->punch_in_longitude,
-                'punch_in_address'    => $request->punch_in_address,
-                'timezone'            => $tz
-            ]);
+            // $log = AttendanceLog::create([
+            //     'userid'              => $user->id,
+            //     'log_date'            => $now->toDateString(),
+            //     'punch_in'            => $now,
+            //     'status'              => 1,
+            //     'log_status'          => 'IN',
+            //     'attendance_status'   => 'late',
+            //     'punch_in_latitude'   => $request->punch_in_latitude,
+            //     'punch_in_longitude'  => $request->punch_in_longitude,
+            //     'punch_in_address'    => $request->punch_in_address,
+            //     'timezone'            => $tz
+            // ]);
 
             // 3. Notify HR / Admins
             try {
@@ -937,9 +962,9 @@ class EmployeePortalApiController extends ApiController
 
             return response()->json([
                 'status'  => 'success',
-                'message' => 'Punch-in recorded at ' . $now->format('h:i A') . '. Late approval request has been sent to HR. Waiting for HR approval.',
+                'message' => 'Late Punch-in at '.$now->format('h:i A').': HR approval is required. Once your request is approved, your attendance will automatically be recorded using your requested punch-in time. Please wait for HR approval.',
                 'data'    => [
-                    'attendance'      => $log,
+                    // 'attendance'      => $log,
                     'timezone' => $tz,
                     'is_late'         => true,
                     'cutoff_time'     => '09:00 AM',
@@ -947,9 +972,10 @@ class EmployeePortalApiController extends ApiController
                     'raw_punch_in'    => $now->toDateTimeString(),
                     'approval_status' => 'pending',
                     'isLate' => $isLate,
-                    'cutoff' => $cutoffDateTime,
                     'show_timer'      => false,
                     'request_id'      => $newRequest->id,
+                    'now' => $now->format('H:i'),
+                    'cutoff' => $cutoffDateTime->format('H:i')
                 ]
             ], 201);
         }

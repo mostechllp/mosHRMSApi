@@ -2096,12 +2096,12 @@ class OffboardingApiController extends ApiController
             );
         }
 
-        if (!$this->isLettersGenerated($offboarding)) {
-            return $this->error(
-                'At least one letter must be generated or uploaded before proceeding.',
-                422
-            );
-        }
+        // if (!$this->isLettersGenerated($offboarding)) {
+        //     return $this->error(
+        //         'At least one letter must be generated or uploaded before proceeding.',
+        //         422
+        //     );
+        // }
 
         $offboarding->update(['status' => 'completed']);
 

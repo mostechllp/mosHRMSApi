@@ -40,6 +40,7 @@ return new class extends Migration
             $table->string('type');
             $table->date('request_date');
             $table->time('request_time');
+            $table->text('timezone');
             $table->text('reason');
             $table->string('status')->default('pending');
             $table->timestamps();

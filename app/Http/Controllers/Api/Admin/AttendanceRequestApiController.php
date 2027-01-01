@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Api\ApiController;
 use App\Models\AttendanceRequest;
+use App\Models\AttendanceLog;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Carbon\Carbon;
 
 //albin
 
@@ -34,17 +36,70 @@ class AttendanceRequestApiController extends ApiController
         ]);
 
         // If a late check-in request is rejected by HR, void/cancel that day's attendance log
-        if ($attendanceRequest->type === 'late_check_in' && $request->status === 'rejected') {
+        // if ($attendanceRequest->type === 'late_check_in' && $request->status === 'rejected') {
+        //     $employee = $attendanceRequest->employee;
+        //     if ($employee && $employee->user_id) {
+        //         $log = \App\Models\AttendanceLog::where('userid', $employee->user_id)
+        //             ->whereDate('log_date', $attendanceRequest->request_date)
+        //             ->first();
+        //         if ($log) {
+        //             $log->update([
+        //                 'attendance_status' => 'absent',
+        //                 'status'            => 0,
+        //             ]);
+        //         }
+        //     }
+        // }
+
+        if ($attendanceRequest->type === 'late_check_in') {
+
             $employee = $attendanceRequest->employee;
+
             if ($employee && $employee->user_id) {
-                $log = \App\Models\AttendanceLog::where('userid', $employee->user_id)
-                    ->whereDate('log_date', $attendanceRequest->request_date)
-                    ->first();
-                if ($log) {
-                    $log->update([
-                        'attendance_status' => 'absent',
-                        'status'            => 0,
-                    ]);
+
+                if ($request->status === 'approved') {
+
+                    // Check whether attendance log already exists
+                    $log = AttendanceLog::where('userid', $employee->user_id)
+                        ->whereDate('log_date', $attendanceRequest->request_date)
+                        ->first();
+
+                    $punchInDateTime = Carbon::parse(
+                        $attendanceRequest->request_date . ' ' . $attendanceRequest->request_time,
+                        $attendanceRequest->timezone ?? 'Asia/Dubai'
+                    );
+
+                    if ($log) {
+                        $log->update([
+                            'punch_in'          => $punchInDateTime,
+                            'status'            => 1,
+                            'log_status'        => 'IN',
+                            'attendance_status' => 'present',
+                        ]);
+                    } else {
+                        $log = AttendanceLog::create([
+                            'userid'              => $employee->user_id,
+                            'log_date'            => $attendanceRequest->request_date,
+                            'punch_in'            => $punchInDateTime,
+                            'status'              => 1,
+                            'log_status'          => 'IN',
+                            'timezone'            => $attendanceRequest->timezone,
+                            'attendance_status'   => 'present',
+                        ]);
+                    }
+
+                } elseif ($request->status === 'rejected') {
+
+                    $log = AttendanceLog::where('userid', $employee->user_id)
+                        ->whereDate('log_date', $attendanceRequest->request_date)
+                        ->first();
+
+                    if ($log) {
+                        $log->update([
+                            'attendance_status' => 'absent',
+                            'status' => 0,
+                        ]);
+                    }
                 }
             }
         }

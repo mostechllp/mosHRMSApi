@@ -13,6 +13,7 @@ class AttendanceRequest extends Model
         'request_time',
         'reason',
         'status',
+        'timezone'
     ];
 
     public function employee()
