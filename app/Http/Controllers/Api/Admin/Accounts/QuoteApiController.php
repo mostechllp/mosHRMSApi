@@ -1374,7 +1374,7 @@ class QuoteApiController extends ApiController
                     'currency'                                 => $currency,
                     'subtotal'                                 => $currency . ' ' . number_format((float) $q->subtotal, 2),
                     'discount', 'discountamount'               => $currency . ' ' . number_format((float) $q->discount_amount, 2),
-                    'gst', 'gsttotal'                          => $currency . ' ' . number_format((float) $q->gst_total, 2),
+                    'gst', 'gsttotal', 'vat', 'vattotal'         => $currency . ' ' . number_format((float) $q->gst_total, 2),
                     'adjustment'                               => $currency . ' ' . number_format((float) $q->adjustment, 2),
                     'amount', 'total', 'totalprice'            => $currency . ' ' . number_format((float) $q->total, 2),
                     'status'                                   => ucfirst($q->status ?? 'draft'),
