@@ -83,6 +83,52 @@ class AccountsPurchaseOrder extends Model
         return $this->hasMany(AccountsPurchaseOrderAttachment::class, 'purchase_order_id');
     }
 
+    public function bills(): HasMany
+    {
+        return $this->hasMany(AccountsBill::class, 'purchase_order_id');
+    }
+
+    /**
+     * Compute billing summary (billing_status, bills, and per-item billed/remaining qty).
+     */
+    public function syncBillingStatus(?int $updatedBy = null): string
+    {
+        $this->loadMissing(['items.billItems']);
+
+        $totalBilled = 0.0;
+        $allBilled = $this->items->isNotEmpty();
+
+        foreach ($this->items as $item) {
+            $qty = (float) $item->qty;
+            $billedQty = (float) $item->billItems->sum('qty');
+            $remainingQty = max(0.0, $qty - $billedQty);
+
+            $totalBilled += $billedQty;
+            if ($remainingQty > 0.0001) {
+                $allBilled = false;
+            }
+        }
+
+        $billingStatus = 'not_billed';
+        if ($totalBilled > 0.0001) {
+            $billingStatus = $allBilled ? 'billed' : 'partially_billed';
+        }
+
+        if ($billingStatus === 'billed' && $this->status !== 'Billed') {
+            $this->update([
+                'status'     => 'Billed',
+                'updated_by' => $updatedBy ?? $this->updated_by,
+            ]);
+        } elseif ($billingStatus !== 'billed' && $this->status === 'Billed') {
+            $this->update([
+                'status'     => 'Issued',
+                'updated_by' => $updatedBy ?? $this->updated_by,
+            ]);
+        }
+
+        return $billingStatus;
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

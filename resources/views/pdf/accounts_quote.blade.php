@@ -143,8 +143,8 @@
         @if($quote->customer?->email)
             <div>{{ $quote->customer->email }}</div>
         @endif
-        @if($quote->customer?->gstin_pan)
-            <div>GSTIN / PAN: {{ $quote->customer->gstin_pan }}</div>
+        @if($quote->customer?->trn || $quote->customer?->gstin_pan)
+            <div>TRN: {{ $quote->customer->trn ?? $quote->customer->gstin_pan }}</div>
         @endif
         @if($quote->customer?->billing_street1 || $quote->customer?->billing_city)
             <div>
@@ -162,7 +162,7 @@
                 <th class="text-right" style="width: 10%;">Qty</th>
                 <th class="text-right" style="width: 14%;">Rate</th>
                 <th class="text-center" style="width: 10%;">Currency</th>
-                <th class="text-right" style="width: 10%;">GST %</th>
+                <th class="text-right" style="width: 10%;">VAT %</th>
                 <th class="text-right" style="width: 12%;">Amount</th>
             </tr>
         </thead>
@@ -203,7 +203,7 @@
         </tr>
         @endif
         <tr>
-            <td>GST</td>
+            <td>VAT</td>
             <td class="text-right">{{ number_format((float) $quote->gst_total, 2) }}</td>
         </tr>
         @if((float) $quote->adjustment != 0)

@@ -94,6 +94,7 @@ class PurchaseOrderApiController extends ApiController
 
         $perPage = max(1, (int) $request->input('per_page', 15));
         $orders = $query->paginate($perPage);
+        $orders->getCollection()->transform(fn (AccountsPurchaseOrder $po) => $this->appendBillingMetadata($po));
 
         $countsQuery = AccountsPurchaseOrder::query();
         $this->scopeCompany($countsQuery, $user);
@@ -295,7 +296,16 @@ class PurchaseOrderApiController extends ApiController
     public function show($id): JsonResponse
     {
         $user = auth('api')->user();
-        $query = AccountsPurchaseOrder::with(['items.item', 'attachments', 'documents', 'vendor', 'creator:id,username,email', 'updater:id,username,email']);
+        $query = AccountsPurchaseOrder::with([
+            'items.item',
+            'items.billItems',
+            'bills:id,purchase_order_id,bill_number',
+            'attachments',
+            'documents',
+            'vendor',
+            'creator:id,username,email',
+            'updater:id,username,email',
+        ]);
         $this->scopeCompany($query, $user);
 
         $po = $query->find($id);
@@ -303,7 +313,7 @@ class PurchaseOrderApiController extends ApiController
             return $this->error('Purchase order not found', 404);
         }
 
-        return $this->success($po);
+        return $this->success($this->appendBillingMetadata($po));
     }
 
     /**
@@ -481,7 +491,7 @@ class PurchaseOrderApiController extends ApiController
         $user = auth('api')->user();
         $companyId = $user?->company_id;
 
-        $query = AccountsPurchaseOrder::with(['items', 'vendor']);
+        $query = AccountsPurchaseOrder::with(['items.billItems', 'vendor']);
         $this->scopeCompany($query, $user);
 
         $po = $query->find($id);
@@ -489,67 +499,108 @@ class PurchaseOrderApiController extends ApiController
             return $this->error('Purchase order not found', 404);
         }
 
-        $bill = DB::transaction(function () use ($po, $user, $companyId) {
+        $remainingItems = $po->items->map(function ($item) {
+            $billedQty = (float) $item->billItems->sum('qty');
+            $remainingQty = max(0.0, (float) $item->qty - $billedQty);
+            return ['item' => $item, 'remaining_qty' => $remainingQty];
+        })->filter(fn ($entry) => $entry['remaining_qty'] > 0.0001)->values();
+
+        if ($remainingItems->isEmpty()) {
+            return $this->error('Purchase order is already fully billed', 422);
+        }
+
+        $bill = DB::transaction(function () use ($po, $remainingItems, $user, $companyId) {
             $billSetting = AccountsTransactionNumberSetting::forModule($companyId, 'bill', 'BILL-');
             $billNumber = $billSetting->formatNextNumber();
 
+            $subtotal = 0.0;
+            $lineTaxTotal = 0.0;
+            $preparedItems = [];
+
+            foreach ($remainingItems as $idx => $entry) {
+                $item = $entry['item'];
+                $qty = round($entry['remaining_qty'], 2);
+                $rate = (float) $item->rate;
+                $itemDiscountPct = (float) $item->discount;
+                $taxPct = (float) $item->tax;
+
+                $lineAmount = round($qty * $rate * (1 - ($itemDiscountPct / 100)), 2);
+                $lineTax = round($lineAmount * ($taxPct / 100), 2);
+                $subtotal += $lineAmount;
+                $lineTaxTotal += $lineTax;
+
+                $preparedItems[] = [
+                    'item_id'                => $item->item_id,
+                    'purchase_order_item_id' => $item->id,
+                    'name'                   => $item->name,
+                    'description'            => $item->description,
+                    'account'                => $item->account ?? 'Cost of Goods Sold',
+                    'qty'                    => $qty,
+                    'rate'                   => $rate,
+                    'discount'               => $itemDiscountPct,
+                    'currency'               => $item->currency,
+                    'tax'                    => $taxPct,
+                    'tax_amount'             => $lineTax,
+                    'amount'                 => $lineAmount,
+                    'sort_order'             => $idx,
+                ];
+            }
+
+            $discount = (float) $po->discount;
+            $discountType = $po->discount_type ?? 'percentage';
+            $isFirstBill = $po->bills()->count() === 0;
+            $discountAmount = $discountType === 'percentage'
+                ? round($subtotal * ($discount / 100), 2)
+                : ($isFirstBill ? round($discount, 2) : 0.0);
+
+            $taxRate = (float) $po->tax_rate;
+            $taxableBase = max(0.0, $subtotal - $discountAmount);
+            $billTaxAmount = $taxRate > 0 ? round($taxableBase * ($taxRate / 100), 2) : 0.0;
+            $totalTax = round($lineTaxTotal + $billTaxAmount, 2);
+            $signedBillTax = $po->tax_type === 'TDS' ? -$billTaxAmount : $billTaxAmount;
+            $adjustment = $isFirstBill ? (float) $po->adjustment : 0.0;
+            $total = round($subtotal - $discountAmount + $lineTaxTotal + $signedBillTax + $adjustment, 2);
+
             $bill = AccountsBill::create([
-                'company_id'       => $companyId,
-                'vendor_id'        => $po->vendor_id,
-                'vendor_name'      => $po->vendor_name,
-                'vendor_email'     => $po->vendor_email,
-                'bill_number'      => $billNumber,
-                'order_number'     => $po->po_number,
-                'subject'          => "Converted from Purchase Order {$po->po_number}",
-                'bill_date'        => Carbon::today()->toDateString(),
-                'due_date'         => $po->delivery_date ? $po->delivery_date->format('Y-m-d') : null,
-                'payment_terms'    => $po->payment_terms ?? 'Due on receipt',
-                'accounts_payable' => 'Accounts Payable',
-                'status'           => 'Draft',
-                'currency'         => $po->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($po->company_id),
-                'subtotal'         => $po->subtotal,
-                'discount'         => $po->discount,
-                'discount_type'    => $po->discount_type,
-                'discount_amount'  => $po->discount_amount,
-                'tax_type'         => $po->tax_type,
-                'tax_name'         => $po->tax_name,
-                'tax_rate'         => $po->tax_rate,
-                'tax_total'        => $po->tax_total,
-                'adjustment'       => $po->adjustment,
-                'total'            => $po->total,
-                'amount_paid'      => 0.00,
-                'balance_due'      => $po->total,
-                'notes'            => $po->notes,
-                'terms'            => $po->terms,
-                'created_by'       => $user?->id,
-                'updated_by'       => $user?->id,
+                'company_id'        => $companyId,
+                'vendor_id'         => $po->vendor_id,
+                'purchase_order_id' => $po->id,
+                'vendor_name'       => $po->vendor_name,
+                'vendor_email'      => $po->vendor_email,
+                'bill_number'       => $billNumber,
+                'order_number'      => $po->po_number,
+                'subject'           => "Converted from Purchase Order {$po->po_number}",
+                'bill_date'         => Carbon::today()->toDateString(),
+                'due_date'          => $po->delivery_date ? $po->delivery_date->format('Y-m-d') : null,
+                'payment_terms'     => $po->payment_terms ?? 'Due on receipt',
+                'accounts_payable'  => 'Accounts Payable',
+                'status'            => 'Draft',
+                'currency'          => $po->currency ?? \App\Models\RegionalSetting::getDefaultCurrency($po->company_id),
+                'subtotal'          => round($subtotal, 2),
+                'discount'          => $discountType === 'percentage' ? $discount : ($isFirstBill ? $discount : 0.0),
+                'discount_type'     => $discountType,
+                'discount_amount'   => $discountAmount,
+                'tax_type'          => $po->tax_type,
+                'tax_name'          => $po->tax_name,
+                'tax_rate'          => $taxRate,
+                'tax_total'         => $totalTax,
+                'adjustment'        => $adjustment,
+                'total'             => $total,
+                'amount_paid'       => 0.00,
+                'balance_due'       => $total,
+                'notes'             => $po->notes,
+                'terms'             => $po->terms,
+                'created_by'        => $user?->id,
+                'updated_by'        => $user?->id,
             ]);
 
-            foreach ($po->items as $idx => $item) {
-                $bill->items()->create([
-                    'item_id'     => $item->item_id,
-                    'name'        => $item->name,
-                    'description' => $item->description,
-                    'account'     => $item->account ?? 'Cost of Goods Sold',
-                    'qty'         => $item->qty,
-                    'rate'        => $item->rate,
-                    'discount'    => $item->discount,
-                    'currency'    => $item->currency,
-                    'tax'         => $item->tax,
-                    'tax_amount'  => $item->tax_amount,
-                    'amount'      => $item->amount,
-                    'sort_order'  => $idx,
-                ]);
-            }
+            $bill->items()->createMany($preparedItems);
 
             if ($billSetting->auto_generate) {
                 $billSetting->incrementNextNumber();
             }
 
-            $po->update([
-                'status'     => 'Billed',
-                'updated_by' => $user?->id,
-            ]);
+            $po->refresh()->syncBillingStatus($user?->id);
 
             return $bill->load(['items', 'vendor']);
         });
@@ -1146,7 +1197,13 @@ class PurchaseOrderApiController extends ApiController
     private function buildFilteredQuery(Request $request)
     {
         $user = auth('api')->user();
-        $query = AccountsPurchaseOrder::with(['items', 'attachments', 'documents', 'vendor:id,name,display_name,company_name,email']);
+        $query = AccountsPurchaseOrder::with([
+            'items.billItems',
+            'bills:id,purchase_order_id,bill_number',
+            'attachments',
+            'documents',
+            'vendor:id,name,display_name,company_name,email',
+        ]);
         $this->scopeCompany($query, $user);
 
         if ($search = trim((string) $request->input('search', ''))) {
@@ -1185,6 +1242,43 @@ class PurchaseOrderApiController extends ApiController
         };
 
         return $query;
+    }
+
+    private function appendBillingMetadata(AccountsPurchaseOrder $po): AccountsPurchaseOrder
+    {
+        $totalBilled = 0.0;
+        $allBilled = $po->items->isNotEmpty();
+
+        foreach ($po->items as $item) {
+            $qty = (float) $item->qty;
+            $billedQty = (float) $item->billItems->sum('qty');
+            $remainingQty = max(0.0, $qty - $billedQty);
+
+            $totalBilled += $billedQty;
+            if ($remainingQty > 0.0001) {
+                $allBilled = false;
+            }
+
+            $item->setAttribute('billed_qty', number_format($billedQty, 2, '.', ''));
+            $item->setAttribute('remaining_qty', number_format($remainingQty, 2, '.', ''));
+            $item->unsetRelation('billItems');
+        }
+
+        $billingStatus = 'not_billed';
+        if ($totalBilled > 0.0001) {
+            $billingStatus = $allBilled ? 'billed' : 'partially_billed';
+        }
+
+        $bills = $po->bills->map(fn ($b) => [
+            'id'          => $b->id,
+            'bill_number' => $b->bill_number,
+        ])->values()->all();
+
+        $po->unsetRelation('bills');
+        $po->setAttribute('billing_status', $billingStatus);
+        $po->setAttribute('bills', $bills);
+
+        return $po;
     }
 
     private function scopeCompany($query, $user): void

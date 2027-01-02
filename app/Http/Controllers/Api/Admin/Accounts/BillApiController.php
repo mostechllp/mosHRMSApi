@@ -11,6 +11,7 @@ use App\Models\AccountsBillAttachment;
 use App\Models\AccountsBillPayment;
 use App\Models\AccountsCustomer;
 use App\Models\AccountsItem;
+use App\Models\AccountsPurchaseOrder;
 use App\Models\AccountsTransactionNumberSetting;
 use App\Models\AccountsVendor;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -237,6 +238,7 @@ class BillApiController extends ApiController
 
         $validated = $request->validate([
             'vendor_id' => 'nullable|exists:accounts_vendors,id',
+            'purchase_order_id' => 'nullable|exists:accounts_purchase_orders,id',
             'vendor_name' => 'required_without:vendor_id|string|max:255',
             'vendor_email' => 'nullable|email|max:255',
             'bill_number' => [
@@ -265,6 +267,7 @@ class BillApiController extends ApiController
             'terms' => 'nullable|string',
             'items' => 'required|array|min:1',
             'items.*.item_id' => 'nullable|exists:accounts_items,id',
+            'items.*.purchase_order_item_id' => 'nullable|exists:accounts_purchase_order_items,id',
             'items.*.customer_id' => 'nullable|exists:accounts_customers,id',
             'items.*.name' => 'required|string|max:255',
             'items.*.description' => 'nullable|string',
@@ -309,6 +312,7 @@ class BillApiController extends ApiController
             $bill = AccountsBill::create([
                 'company_id' => $companyId,
                 'vendor_id' => $vendorData['vendor_id'],
+                'purchase_order_id' => $validated['purchase_order_id'] ?? null,
                 'vendor_name' => $vendorData['vendor_name'],
                 'vendor_email' => $vendorData['vendor_email'],
                 'bill_number' => $billNumber,
@@ -346,6 +350,10 @@ class BillApiController extends ApiController
 
             if ($numberSetting->auto_generate && $billNumber === $numberSetting->formatNextNumber()) {
                 $numberSetting->incrementNextNumber();
+            }
+
+            if ($bill->purchase_order_id) {
+                AccountsPurchaseOrder::find($bill->purchase_order_id)?->syncBillingStatus($user?->id);
             }
 
             return $bill->load(['items', 'attachments', 'documents', 'vendor']);
@@ -419,6 +427,7 @@ class BillApiController extends ApiController
             'terms' => 'nullable|string',
             'items' => 'nullable|array|min:1',
             'items.*.item_id' => 'nullable|exists:accounts_items,id',
+            'items.*.purchase_order_item_id' => 'nullable|exists:accounts_purchase_order_items,id',
             'items.*.customer_id' => 'nullable|exists:accounts_customers,id',
             'items.*.name' => 'required_with:items|string|max:255',
             'items.*.description' => 'nullable|string',
@@ -453,6 +462,7 @@ class BillApiController extends ApiController
 
             $itemsInput = $validated['items'] ?? $bill->items()->get()->map(fn ($i) => [
                 'item_id' => $i->item_id,
+                'purchase_order_item_id' => $i->purchase_order_item_id,
                 'customer_id' => $i->customer_id,
                 'name' => $i->name,
                 'description' => $i->description,
@@ -474,8 +484,11 @@ class BillApiController extends ApiController
 
             $totals = $this->calculateTotals($itemsInput, $discount, $discountType, $taxType, $taxRate, $adjustment, $amountPaid);
 
+            $previousPoId = $bill->purchase_order_id;
+
             $bill->update([
                 'vendor_id' => $vendorData['vendor_id'],
+                'purchase_order_id' => array_key_exists('purchase_order_id', $validated) ? $validated['purchase_order_id'] : $bill->purchase_order_id,
                 'vendor_name' => $vendorData['vendor_name'],
                 'vendor_email' => $vendorData['vendor_email'],
                 'bill_number' => $validated['bill_number'] ?? $bill->bill_number,
@@ -513,6 +526,11 @@ class BillApiController extends ApiController
                 $this->syncAttachmentDocument($bill, $attachmentDocumentId, $user?->id, true);
             }
 
+            $poIdsToSync = array_unique(array_filter([$previousPoId, $bill->purchase_order_id]));
+            foreach ($poIdsToSync as $poId) {
+                AccountsPurchaseOrder::find($poId)?->syncBillingStatus($user?->id);
+            }
+
             return $bill->fresh(['items', 'attachments', 'documents', 'vendor']);
         });
 
@@ -533,7 +551,13 @@ class BillApiController extends ApiController
             return $this->error('Bill not found', 404);
         }
 
+        $poId = $bill->purchase_order_id;
         $bill->delete();
+
+        if ($poId) {
+            AccountsPurchaseOrder::find($poId)?->syncBillingStatus($user?->id);
+        }
+
         return $this->success(null, 'Bill deleted successfully');
     }
 
@@ -868,6 +892,7 @@ class BillApiController extends ApiController
     {
         $aliases = [
             'vendorId' => 'vendor_id',
+            'purchaseOrderId' => 'purchase_order_id',
             'vendorName' => 'vendor_name',
             'vendor' => 'vendor_name',
             'vendorEmail' => 'vendor_email',
@@ -903,6 +928,9 @@ class BillApiController extends ApiController
                     }
                     if (isset($item['itemId']) && !isset($item['item_id'])) {
                         $item['item_id'] = $item['itemId'];
+                    }
+                    if (isset($item['poItemId']) && !isset($item['purchase_order_item_id'])) {
+                        $item['purchase_order_item_id'] = $item['poItemId'];
                     }
                     if (isset($item['customerId']) && !isset($item['customer_id'])) {
                         $item['customer_id'] = $item['customerId'];
@@ -976,6 +1004,7 @@ class BillApiController extends ApiController
 
             $preparedItems[] = [
                 'item_id' => $item['item_id'] ?? null,
+                'purchase_order_item_id' => $item['purchase_order_item_id'] ?? null,
                 'customer_id' => $item['customer_id'] ?? null,
                 'name' => $item['name'],
                 'description' => $item['description'] ?? null,
