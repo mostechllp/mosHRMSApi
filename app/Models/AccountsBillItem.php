@@ -15,6 +15,7 @@ class AccountsBillItem extends Model
     protected $fillable = [
         'bill_id',
         'item_id',
+        'purchase_order_item_id',
         'customer_id',
         'name',
         'description',
@@ -48,6 +49,11 @@ class AccountsBillItem extends Model
     public function item(): BelongsTo
     {
         return $this->belongsTo(AccountsItem::class, 'item_id');
+    }
+
+    public function purchaseOrderItem(): BelongsTo
+    {
+        return $this->belongsTo(AccountsPurchaseOrderItem::class, 'purchase_order_item_id');
     }
 
     public function customerModel(): BelongsTo

@@ -19,6 +19,7 @@ class AccountsBill extends Model
         'company_id',
         'vendor_id',
         'recurring_bill_id',
+        'purchase_order_id',
         'vendor_name',
         'vendor_email',
         'bill_number',
@@ -75,6 +76,11 @@ class AccountsBill extends Model
     public function recurringBill(): BelongsTo
     {
         return $this->belongsTo(AccountsRecurringBill::class, 'recurring_bill_id');
+    }
+
+    public function purchaseOrder(): BelongsTo
+    {
+        return $this->belongsTo(AccountsPurchaseOrder::class, 'purchase_order_id');
     }
 
     public function items(): HasMany
